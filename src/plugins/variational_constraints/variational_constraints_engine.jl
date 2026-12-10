@@ -515,13 +515,24 @@ const ResolvedConstraint = Union{ResolvedFactorizationConstraint, ResolvedFuncti
 struct ConstraintStack
     constraints::Vector{ResolvedConstraint}
     context_counts::Dict{Context, Int}
+    # The functional form of a factor => `true` if the node is stochastic. `get_node_behaviour` is a runtime dispatch
+    # on the functional form (type `Any` in the node data), so the pass computes it once for each form.
+    stochastic::IdDict{Any, Bool}
 end
 
 constraints(stack::ConstraintStack) = Iterators.reverse(stack.constraints)
 context_counts(stack::ConstraintStack) = stack.context_counts
 Base.getindex(stack::ConstraintStack, context::Context) = context_counts(stack)[context]
 
-ConstraintStack() = ConstraintStack(ResolvedConstraint[], Dict{Context, Int}())
+ConstraintStack() = ConstraintStack(ResolvedConstraint[], Dict{Context, Int}(), IdDict{Any, Bool}())
+
+function is_stochastic_node!(stack::ConstraintStack, model::Model, fform)
+    cached = get(stack.stochastic, fform, nothing)
+    cached === nothing || return cached::Bool
+    stochastic = get_node_behaviour(model, fform) isa Stochastic
+    stack.stochastic[fform] = stochastic
+    return stochastic
+end
 
 function Base.push!(stack::ConstraintStack, constraint::Any, context::Context)
     push!(stack.constraints, constraint)
@@ -748,6 +759,9 @@ end
 unroll_no_create(something) = unroll(set_may_create(something, False()))
 
 function resolve(model::Model, context::Context, variable::IndexedVariable{Nothing})
+    # Fast path: a single variable of this context (type-stable, no proxy to unroll)
+    label = get(context.individual_variables, get_name(variable), nothing)
+    label !== nothing && return __resolve(model, label)
     global_label = unroll_no_create(get_variable(context, get_name(variable)))
     return __resolve(model, global_label)
 end
@@ -961,7 +975,7 @@ function apply_constraints!(model::Model, context::Context, constraint_set::Cons
     foreach(message_form_constraints(constraint_set)) do mc
         apply_constraints!(model, context, mc)
     end
-    apply_factorization_constraints!(model, context, constraints(stack))
+    apply_factorization_constraints!(model, context, constraints(stack), stack)
     for (factor_id, child) in pairs(children(context))
         inline_constraints = get(get_options(child), :constraints, nothing)
         if factor_id ∈ keys(specific_submodel_constraints(constraint_set))
@@ -1008,17 +1022,16 @@ end
 # outer loop, so the node behaviour (a runtime dispatch on the functional form) and the neighbor data are computed once
 # for each factor, not once for each factor and each constraint. The result does not depend on the order of the
 # constraints, because each constraint intersects the bitset of the factor.
-function apply_factorization_constraints!(model::Model, context::Context, rfcs)
+function apply_factorization_constraints!(model::Model, context::Context, rfcs, stack::ConstraintStack = ConstraintStack())
     isempty(rfcs) && return nothing
-    # The factors of a context often have the same functional form. Keep the last form and its behaviour,
-    # so that the runtime dispatch of `get_node_behaviour` runs only when the form changes.
+    # The factors of a context often have the same functional form: check the last form first (no lookup)
     last_fform = nothing
     last_stochastic = false
     for node in values(factor_nodes(context))
         node_data = get_factor_data(model, node)
         fform = get_functional_form(node_data)
         if last_fform === nothing || fform !== last_fform
-            last_stochastic = get_node_behaviour(model, fform) isa Stochastic
+            last_stochastic = is_stochastic_node!(stack, model, fform)
             last_fform = fform
         end
         last_stochastic && apply_factorization_constraints!(Stochastic(), model, node, node_data, rfcs)
