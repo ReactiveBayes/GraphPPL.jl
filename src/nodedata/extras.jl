@@ -16,6 +16,8 @@ struct EmptyExtra end
 # One slot for each declared key. `T` is the declared type.
 mutable struct ExtraSlot{T}
     value::Union{EmptyExtra, T}
+    # Only this constructor: the default `ExtraSlot(value)` has an unbound `T` (Aqua)
+    ExtraSlot{T}(value) where {T} = new{T}(value)
 end
 
 """

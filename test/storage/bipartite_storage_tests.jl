@@ -19,3 +19,26 @@ end
     @test_throws GraphPPLInterfaceNotImplemented add_variable!(IncompleteStorage(), 1)
     @test_throws GraphPPLInterfaceNotImplemented num_edges(IncompleteStorage())
 end
+
+@testitem "BipartiteStorage finds the edge data of a factor with many neighbors" begin
+    import GraphPPL: BipartiteStorage, create_storage, add_variable!, add_factor!, add_edge!, has_edge, get_edge_data, variable_neighbors, factor_neighbors, num_edges
+
+    s = create_storage(BipartiteStorage, Int, Symbol, Int)
+    small = add_factor!(s, :small)
+    big = add_factor!(s, :big)
+    # Add the variables in a mixed order, so that the vertex IDs are not the positions
+    vars = [add_variable!(s, i) for i in 1:100]
+    order = vcat(100:-2:2, 1:2:99)
+    for (k, i) in enumerate(order)
+        @test add_edge!(s, vars[i], big, 1000 + k)
+    end
+    @test !add_edge!(s, vars[order[1]], big, 0)
+    @test add_edge!(s, vars[1], small, 7)
+    @test num_edges(s) == 101
+    @test variable_neighbors(s, big) == vars[order]
+    @test [get_edge_data(s, v, big) for v in variable_neighbors(s, big)] == 1000 .+ (1:100)
+    @test get_edge_data(s, vars[1], small) == 7
+    @test factor_neighbors(s, vars[1]) == [big, small]
+    @test_throws KeyError get_edge_data(s, vars[2], small)
+    @test !has_edge(s, vars[2], small)
+end

@@ -81,8 +81,11 @@ Context() = Context(identity)
 
 # The next index of `fform` in `context`. Factor nodes and children of one `fform` share one counter (C2).
 function next_factor_id!(context::Context, fform::F) where {F}
-    index = get(context.submodel_counts, factor_key(fform), 0) + 1
-    set!(context.submodel_counts, factor_key(fform), index)
+    # One hash lookup: `gettoken!` inserts the key if it is not there
+    counts = context.submodel_counts
+    (found, token) = gettoken!(counts, factor_key(fform))
+    index = found ? gettokenvalue(counts, token) + 1 : 1
+    settokenvalue!(counts, token, index)
     return FactorID(fform, index)
 end
 
