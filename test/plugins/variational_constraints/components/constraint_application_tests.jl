@@ -165,8 +165,7 @@ end
         ResolvedIndexedVariable,
         SplittedRange,
         CombinedRange,
-        apply_constraints!,
-        getproperties
+        apply_constraints!
 
     model = create_model(GraphPPL.with_plugins(TestUtils.outer(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
     context = GraphPPL.get_context(model)
@@ -455,7 +454,6 @@ end
         with_plugins,
         get_extra,
         mean_field_constraint!,
-        getproperties,
         VariationalConstraintsPlugin,
         PluginsCollection,
         VariationalConstraintsFactorizationBitSetKey
@@ -484,9 +482,7 @@ end
         create_model,
         with_plugins,
         materialize_constraints!,
-        EdgeLabel,
         get_constraint_names,
-        getproperties,
         get_extra,
         set_extra!,
         VariationalConstraintsPlugin
@@ -542,7 +538,6 @@ end
 @testitem "Apply constraints to matrix variables" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
-        getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
         get_extra,
@@ -781,10 +776,8 @@ end
 @testitem "Test factorization constraint with automatically folded data/const variables" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
-        getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
-        NodeCreationOptions,
         get_or_create!,
         with_plugins,
         create_model,

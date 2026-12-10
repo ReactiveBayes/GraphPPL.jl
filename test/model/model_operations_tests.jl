@@ -24,7 +24,6 @@ end
         create_model,
         get_context,
         get_or_create!,
-        check_variate_compatability,
         VariableNodeLabel,
         ResizableArray,
         VariableNodeCreationOptions,
@@ -245,7 +244,6 @@ end
         AnonymousVariable,
         proxy_label,
         get_name,
-        label_for,
         edges,
         MixedArguments,
         get_functional_form,
@@ -452,7 +450,6 @@ end
         get_if_created,
         proxy_label,
         get_name,
-        label_for,
         edges,
         VariableNodeCreationOptions,
         FactorNodeCreationOptions

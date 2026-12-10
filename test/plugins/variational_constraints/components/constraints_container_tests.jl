@@ -67,7 +67,6 @@ end
 @testitem "push!(::SubModelConstraints, c::Constraint)" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
-        Constraint,
         GeneralSubModelConstraints,
         SpecificSubModelConstraints,
         FactorizationConstraint,

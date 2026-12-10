@@ -3,7 +3,6 @@
 
     import GraphPPL:
         NodeTagPlugin,
-        EmptyID,
         VariableNodeCreationOptions,
         FactorNodeCreationOptions,
         PluginsCollection,

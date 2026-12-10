@@ -340,7 +340,6 @@ end
         has_extra,
         as_node,
         VariableNodeCreationOptions,
-        getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
         with_plugins,
@@ -431,7 +430,6 @@ end
         has_extra,
         as_node,
         VariableNodeCreationOptions,
-        getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
         with_plugins
@@ -489,7 +487,6 @@ end
         has_extra,
         as_node,
         VariableNodeCreationOptions,
-        getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
         with_plugins,
@@ -587,7 +584,6 @@ end
     import GraphPPL:
         create_model,
         add_toplevel_model!,
-        variable_nodes,
         get_extra,
         has_extra,
         as_variable,

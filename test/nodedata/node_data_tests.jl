@@ -166,10 +166,11 @@ end
         get_count(v)
         @test (@allocated get_count(v)) == 0
         set_weight(e) = set_extra!(e, NodeDataExtraKey{:weight, Float64}(), 2.0)
-        _, _, e2 = records()
-        set_weight(e2)
-        e3 = records()[3]
-        @test (@allocated set_weight(e3)) == 0
+        # Measure inside a function: at the scope of the test set, Julia 1.10 counts 16 bytes that are not from `set_extra!`.
+        # A slot is written once only, so each call uses a new record.
+        allocated_set_weight(e) = @allocated set_weight(e)
+        allocated_set_weight(records()[3])
+        @test allocated_set_weight(records()[3]) == 0
     end
 
     @testset "N8: concrete records" begin

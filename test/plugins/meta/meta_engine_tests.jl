@@ -62,8 +62,7 @@ end
         MetaSpecification,
         IndexedVariable,
         FactorMetaDescriptor,
-        MetaObject,
-        getgeneralssubmodelmeta
+        MetaObject
 
     struct SomeMeta end
 

@@ -3,7 +3,6 @@
         create_model,
         with_plugins,
         default_constraints,
-        getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
         has_extra,
