@@ -37,20 +37,20 @@ Keeps the names and the hierarchy of one model call or submodel call: the variab
 the factor nodes and the child contexts by [`FactorID`](@ref), the node creation options of the call,
 and its return value. See `architecture/05-building-blocks/context.md`.
 """
-struct Context
-    depth::Int64
-    fform::Function
-    prefix::String
-    parent::Union{Context, Nothing}
-    submodel_counts::UnorderedDictionary{Any, Int}
-    children::UnorderedDictionary{FactorID, Context}
-    factor_nodes::UnorderedDictionary{FactorID, FactorNodeLabel}
-    individual_variables::UnorderedDictionary{Symbol, VariableNodeLabel}
-    vector_variables::UnorderedDictionary{Symbol, ResizableArray{VariableNodeLabel, Vector{VariableNodeLabel}, 1}}
-    tensor_variables::UnorderedDictionary{Symbol, ResizableArray{VariableNodeLabel}}
-    proxies::UnorderedDictionary{Symbol, ProxyLabel}
-    returnval::Ref{Any}
-    options::FactorNodeCreationOptions
+mutable struct Context
+    const depth::Int64
+    const fform::Function
+    const prefix::String
+    const parent::Union{Context, Nothing}
+    const submodel_counts::UnorderedDictionary{Any, Int}
+    const children::UnorderedDictionary{FactorID, Context}
+    const factor_nodes::UnorderedDictionary{FactorID, FactorNodeLabel}
+    const individual_variables::UnorderedDictionary{Symbol, VariableNodeLabel}
+    const vector_variables::UnorderedDictionary{Symbol, ResizableArray{VariableNodeLabel, Vector{VariableNodeLabel}, 1}}
+    const tensor_variables::UnorderedDictionary{Symbol, ResizableArray{VariableNodeLabel}}
+    const proxies::UnorderedDictionary{Symbol, ProxyLabel}
+    const returnval::Ref{Any}
+    const options::FactorNodeCreationOptions
 end
 
 function Context(depth::Int, fform::Function, prefix::String, parent::Union{Context, Nothing}, options::FactorNodeCreationOptions)

@@ -680,7 +680,15 @@ __resolve(model::Model, label::AbstractArray{T}) where {T <: VariableRef} = __re
 
 function __resolve(model::Model, label::VariableNodeLabel)
     data = get_variable_data(model, label)
-    return __resolve(model, data, get_index(data))
+    # The index field has type `Any`. Branch on the common types to avoid a dynamic dispatch.
+    i = get_index(data)
+    if i isa Nothing
+        return __resolve(model, data, i)
+    elseif i isa Int
+        return __resolve(model, data, i)
+    else
+        return __resolve(model, data, i)
+    end
 end
 
 function __resolve(::Model, data::VariableNodeData, i::Union{Nothing, Int})
@@ -1002,9 +1010,18 @@ end
 # constraints, because each constraint intersects the bitset of the factor.
 function apply_factorization_constraints!(model::Model, context::Context, rfcs)
     isempty(rfcs) && return nothing
+    # The factors of a context often have the same functional form. Keep the last form and its behaviour,
+    # so that the runtime dispatch of `get_node_behaviour` runs only when the form changes.
+    last_fform = nothing
+    last_stochastic = false
     for node in values(factor_nodes(context))
         node_data = get_factor_data(model, node)
-        apply_factorization_constraints!(get_node_behaviour(model, get_functional_form(node_data)), model, node, node_data, rfcs)
+        fform = get_functional_form(node_data)
+        if last_fform === nothing || fform !== last_fform
+            last_stochastic = get_node_behaviour(model, fform) isa Stochastic
+            last_fform = fform
+        end
+        last_stochastic && apply_factorization_constraints!(Stochastic(), model, node, node_data, rfcs)
     end
     return nothing
 end
