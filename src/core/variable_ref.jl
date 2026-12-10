@@ -1,5 +1,5 @@
 """
-    VariableRef(model::FactorGraphModelInterface, context::Context, name::Symbol, index, external_collection = nothing)
+    VariableRef(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index, external_collection = nothing)
 
 `VariableRef` implements a lazy reference to a variable in the model. 
 The reference does not create an actual variable in the model immediatelly, but postpones the creation 
@@ -15,14 +15,14 @@ The `index` is always a `Tuple`. By default, `(nothing, )` is used, to indicate 
 If "non-nothing" index is supplied, e.g. `(1, )` the shape of the udnerlying collection will be fixed to match the index 
 (1-dimensional in case of `(1, )`, 2-dimensional in case of `(1, 1)` and so on).
 """
-struct VariableRef{M, C, I, E, L}
+struct VariableRef{M, C, O, I, E, L}
     model::M
     context::C
+    options::O
     name::Symbol
     index::I
     external_collection::E
     internal_collection::L
-    kind::UInt8
 end
 
 Base.:(==)(left::VariableRef, right::VariableRef) =
@@ -30,7 +30,7 @@ Base.:(==)(left::VariableRef, right::VariableRef) =
     left.context == right.context &&
     left.name == right.name &&
     left.index == right.index &&
-    left.kind == right.kind
+    left.options == right.options
 
 function Base.:(==)(left::VariableRef, right)
     error(
@@ -39,19 +39,16 @@ function Base.:(==)(left::VariableRef, right)
 end
 Base.:(==)(left, right::VariableRef) = right == left
 
-Base.:(>)(left::VariableRef, right) = left == right
-Base.:(>)(left, right::VariableRef) = left == right
+# `>` and `>=` fall back to `<` and `<=` in Base, so methods for them are not necessary (main 9364f7c).
 Base.:(<)(left::VariableRef, right) = left == right
 Base.:(<)(left, right::VariableRef) = left == right
-Base.:(>=)(left::VariableRef, right) = left == right
-Base.:(>=)(left, right::VariableRef) = left == right
 Base.:(<=)(left::VariableRef, right) = left == right
 Base.:(<=)(left, right::VariableRef) = left == right
 
 is_proxied(::Type{T}) where {T <: VariableRef} = True()
 
-external_collection_typeof(::Type{VariableRef{M, C, I, E, L}}) where {M, C, I, E, L} = E
-internal_collection_typeof(::Type{VariableRef{M, C, I, E, L}}) where {M, C, I, E, L} = L
+external_collection_typeof(::Type{VariableRef{M, C, O, I, E, L}}) where {M, C, O, I, E, L} = E
+internal_collection_typeof(::Type{VariableRef{M, C, O, I, E, L}}) where {M, C, O, I, E, L} = L
 
 external_collection(ref::VariableRef) = ref.external_collection
 internal_collection(ref::VariableRef) = ref.internal_collection
@@ -63,87 +60,88 @@ variable_ref_show(io::IO, name::Symbol, index::Tuple) = print(io, name, "[", joi
 variable_ref_show(io::IO, name::Symbol, index::Any) = print(io, name, "[", index, "]")
 
 """
-    makevarref(fform::F, model::FactorGraphModelInterface, context::Context, name::Symbol, index::Tuple)
+    make_variable_ref(fform::F, model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple)
 
 A function that creates `VariableRef`, but takes the `fform` into account. When `fform` happens to be `Atomic` creates 
 the underlying variable immediatelly without postponing. When `fform` is `Composite` does not create the actual variable, 
 but waits until strictly necessarily.
 """
-function makevarref end
+function make_variable_ref end
 
-function makevarref(fform::F, model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, index::Tuple) where {F}
-    return makevarref(get_node_type(model, fform), model, context, name, index)
+function make_variable_ref(fform::F, model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple) where {F}
+    return make_variable_ref(get_node_type(model, fform), model, context, options, name, index)
 end
 
-function makevarref(::Atomic, model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, index::Tuple)
+function make_variable_ref(::Atomic, model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple)
     # In the case of `Atomic` variable reference, we always create the variable 
     # (unless the index is empty, which may happen during broadcasting)
-    internal_collection = isempty(index) ? nothing : getorcreate!(model, context, name, index...)
-    return VariableRef(model, context, name, index, nothing, internal_collection, VariableNodeKind.Random)
+    internal_collection = isempty(index) ? nothing : get_or_create!(model, context, options, name, index...)
+    return VariableRef(model, context, options, name, index, nothing, internal_collection)
 end
 
-function makevarref(::Composite, model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, index::Tuple)
+function make_variable_ref(::Composite, model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple)
     # In the case of `Composite` variable reference, we create it immediatelly only when the variable is instantiated 
     # with indexing operation
     internal_collection = if !all(isnothing, index)
-        getorcreate!(model, context, name, index...)
+        get_or_create!(model, context, options, name, index...)
     else
         nothing
     end
-    return VariableRef(model, context, name, index, nothing, internal_collection, VariableNodeKind.Random)
+    return VariableRef(model, context, options, name, index, nothing, internal_collection)
 end
 
 function VariableRef(
-    model::FactorGraphModelInterface,
-    context::ContextInterface,
+    model::Model,
+    context::Context,
+    options::VariableNodeCreationOptions,
     name::Symbol,
     index::Tuple,
     external_collection = nothing,
-    internal_collection = nothing,
-    kind::UInt8 = VariableNodeKind.Random
+    internal_collection = nothing
 )
     M = typeof(model)
     C = typeof(context)
+    O = typeof(options)
     I = typeof(index)
     E = typeof(external_collection)
     L = typeof(internal_collection)
-    return VariableRef{M, C, I, E, L}(model, context, name, index, external_collection, internal_collection, kind)
+    return VariableRef{M, C, O, I, E, L}(model, context, options, name, index, external_collection, internal_collection)
 end
 
 function unroll(p::ProxyLabel, ref::VariableRef, index, maycreate, liftedindex)
     liftedindex = lift_index(maycreate, index, liftedindex)
     if maycreate === False()
-        return checked_getindex(getifcreated(ref.model, ref.context, ref, liftedindex), index)
+        return checked_getindex(get_if_created(ref.model, ref.context, ref, liftedindex), index, ref.name)
     elseif maycreate === True()
-        return checked_getindex(getorcreate!(ref.model, ref.context, ref, liftedindex), index)
+        return checked_getindex(get_or_create!(ref.model, ref.context, ref, liftedindex), index, ref.name)
     end
     error("Unreachable. The `maycreate` argument in the `unroll` function for the `VariableRef` must be either `True` or `False`.")
 end
 
-function getifcreated(model::FactorGraphModelInterface, context::ContextInterface, ref::VariableRef)
-    return getifcreated(model, context, ref, ref.index)
+function get_if_created(model::Model, context::Context, ref::VariableRef)
+    return get_if_created(model, context, ref, ref.index)
 end
 
-function getifcreated(model::FactorGraphModelInterface, context::ContextInterface, ref::VariableRef, index)
+function get_if_created(model::Model, context::Context, ref::VariableRef, index)
     if !isnothing(ref.external_collection)
-        return getorcreate!(ref.model, ref.context, ref, index)
+        return get_or_create!(ref.model, ref.context, ref, index)
     elseif !isnothing(ref.internal_collection)
         return ref.internal_collection
-    elseif haskey(ref.context, ref.name)
-        return ref.context[ref.name]
+    elseif has_variable(ref.context, ref.name)
+        return get_variable(ref.context, ref.name)
     else
         error(lazy"The variable `$ref` has been used, but has not been instantiated.")
     end
 end
 
-function getorcreate!(model::FactorGraphModelInterface, context::ContextInterface, ref::VariableRef, index::Nothing)
+function get_or_create!(model::Model, context::Context, ref::VariableRef, index::Nothing)
     check_external_collection_compatibility(ref, index)
-    return getorcreate!(model, context, ref.name, index)
+    return get_or_create!(model, context, ref.options, ref.name, index)
 end
 
-function getorcreate!(model::FactorGraphModelInterface, context::ContextInterface, ref::VariableRef, index::Tuple)
+function get_or_create!(model::Model, context::Context, ref::VariableRef, index::Tuple)
     check_external_collection_compatibility(ref, index)
-    return getorcreate!(model, context, ref.name, index...)
+    return get_or_create!(model, context, ref.options, ref.name, index...)
 end
 
 Base.IteratorSize(ref::VariableRef) = Base.IteratorSize(typeof(ref))
@@ -167,39 +165,35 @@ variable_ref_eltype(::Type{Nothing}, ::Type{Nothing}) = Any
 variable_ref_eltype(::Type{E}, ::Type{L}) where {E, L} = Base.eltype(E)
 variable_ref_eltype(::Type{Nothing}, ::Type{L}) where {L} = Base.eltype(L)
 
-function variableref_checked_collection_typeof(::VariableRef)
-    return variableref_checked_iterator_call(typeof, :typeof, ref)
-end
+Base.length(ref::VariableRef) = variable_ref_checked_iterator_call(Base.length, :length, ref)
+Base.firstindex(ref::VariableRef) = variable_ref_checked_iterator_call(Base.firstindex, :firstindex, ref)
+Base.lastindex(ref::VariableRef) = variable_ref_checked_iterator_call(Base.lastindex, :lastindex, ref)
+Base.eachindex(ref::VariableRef) = variable_ref_checked_iterator_call(Base.eachindex, :eachindex, ref)
+Base.axes(ref::VariableRef) = variable_ref_checked_iterator_call(Base.axes, :axes, ref)
 
-Base.length(ref::VariableRef) = variableref_checked_iterator_call(Base.length, :length, ref)
-Base.firstindex(ref::VariableRef) = variableref_checked_iterator_call(Base.firstindex, :firstindex, ref)
-Base.lastindex(ref::VariableRef) = variableref_checked_iterator_call(Base.lastindex, :lastindex, ref)
-Base.eachindex(ref::VariableRef) = variableref_checked_iterator_call(Base.eachindex, :eachindex, ref)
-Base.axes(ref::VariableRef) = variableref_checked_iterator_call(Base.axes, :axes, ref)
+Base.size(ref::VariableRef, dims...) = variable_ref_checked_iterator_call((c) -> Base.size(c, dims...), :size, ref)
+Base.getindex(ref::VariableRef, indices...) = variable_ref_checked_iterator_call((c) -> Base.getindex(c, indices...), :getindex, ref)
 
-Base.size(ref::VariableRef, dims...) = variableref_checked_iterator_call((c) -> Base.size(c, dims...), :size, ref)
-Base.getindex(ref::VariableRef, indices...) = variableref_checked_iterator_call((c) -> Base.getindex(c, indices...), :getindex, ref)
-
-function variableref_checked_iterator_call(f::F, fsymbol::Symbol, ref::VariableRef) where {F}
+function variable_ref_checked_iterator_call(f::F, fsymbol::Symbol, ref::VariableRef) where {F}
     if !isnothing(ref.external_collection)
         return f(ref.external_collection)
     elseif !isnothing(ref.internal_collection)
         return f(ref.internal_collection)
-    elseif haskey(ref.context, ref.name)
-        return f(ref.context[ref.name])
+    elseif has_variable(ref.context, ref.name)
+        return f(get_variable(ref.context, ref.name))
     end
     error(lazy"Cannot call `$(fsymbol)` on variable reference `$(ref.name)`. The variable `$(ref.name)` has not been instantiated.")
 end
 
 """
-    postprocess_returnval(context::ContextInterface, ref::VariableRef)
+    postprocess_return_value(ref::VariableRef)
 
 Postprocess the return value of a variable reference. If the variable has been instantiated, 
 return the variable node label. Otherwise, error.
 """
-function postprocess_returnval(context::ContextInterface, ref::VariableRef)
-    if has_variable(context, ref.name)
-        return get_variable(context, ref.name)
+function postprocess_return_value(ref::VariableRef)
+    if has_variable(ref.context, ref.name)
+        return get_variable(ref.context, ref.name)
     end
     error("Cannot `return $(ref)`. The variable has not been instantiated.")
 end
@@ -260,8 +254,8 @@ function Base.iterate(ref::VariableRef, state)
         return iterate(external_collection(ref), state)
     elseif !isnothing(internal_collection(ref))
         return iterate(internal_collection(ref), state)
-    elseif haskey(ref.context, ref.name)
-        return iterate(ref.context[ref.name], state)
+    elseif has_variable(ref.context, ref.name)
+        return iterate(get_variable(ref.context, ref.name), state)
     end
     error("Cannot iterate over $(ref.name). The underlying collection for `$(ref.name)` has undefined shape.")
 end
@@ -271,8 +265,8 @@ function Base.iterate(ref::VariableRef)
         return iterate(external_collection(ref))
     elseif !isnothing(internal_collection(ref))
         return iterate(internal_collection(ref))
-    elseif haskey(ref.context, ref.name)
-        return iterate(ref.context[ref.name])
+    elseif has_variable(ref.context, ref.name)
+        return iterate(get_variable(ref.context, ref.name))
     end
     error("Cannot iterate over $(ref.name). The underlying collection for `$(ref.name)` has undefined shape.")
 end
@@ -282,22 +276,27 @@ function Base.broadcastable(ref::VariableRef)
         # If we have an underlying collection (e.g. data), we should instantiate all variables at the point of broadcasting 
         # in order to support something like `y .~ ` where `y` is a data label
         return collect(
-            Iterators.map(I -> checked_getindex(getorcreate!(ref.model, ref.context, ref.name, I.I...), I.I), CartesianIndices(axes(ref)))
+            Iterators.map(I -> checked_getindex(get_or_create!(ref.model, ref.context, ref.options, ref.name, I.I...), I.I, ref.name), CartesianIndices(axes(ref)))
         )
     elseif !isnothing(internal_collection(ref))
         return Base.broadcastable(internal_collection(ref))
-    elseif haskey(ref.context, ref.name)
-        return Base.broadcastable(ref.context[ref.name])
+    elseif has_variable(ref.context, ref.name)
+        return Base.broadcastable(get_variable(ref.context, ref.name))
     end
     error("Cannot broadcast over $(ref.name). The underlying collection for `$(ref.name)` has undefined shape.")
 end
 
 """
-    datalabel(model, context, name, collection = MissingCollection())
+    data_label(model, context, options::VariableNodeCreationOptions, name, collection = MissingCollection())
 
-A function for creating proxy data labels to pass into the model upon creation. 
+A function for creating proxy data labels to pass into the model upon creation.
 Can be useful in combination with `AbstractModelGenerator` and `create_model`.
+The `options` must have `kind = VariableKindData`. Plugins can read other keys of `options`, for example `factorized`.
 """
-function datalabel(model, context, name, collection = MissingCollection())
-    return proxylabel(name, VariableRef(model, context, name, (nothing,), collection, nothing, VariableNodeKind.Data), nothing, True())
+function data_label(model, context, options::VariableNodeCreationOptions, name, collection = MissingCollection())
+    kind = get(options, :kind, VariableKindUnknown)
+    if !isequal(kind, VariableKindData)
+        error("`data_label` only supports `VariableKindData` in `VariableNodeCreationOptions`")
+    end
+    return proxy_label(name, VariableRef(model, context, options, name, (nothing,), collection), nothing, True())
 end

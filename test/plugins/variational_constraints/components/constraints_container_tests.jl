@@ -74,7 +74,7 @@ end
         FactorizationConstraintEntry,
         MarginalFormConstraint,
         MessageFormConstraint,
-        getconstraint,
+        get_constraint,
         Constraints,
         IndexedVariable
 
@@ -85,7 +85,7 @@ end
         (FactorizationConstraintEntry((IndexedVariable(:x, nothing), IndexedVariable(:y, nothing))),)
     )
     push!(constraints, constraint)
-    @test getconstraint(constraints) == Constraints([
+    @test get_constraint(constraints) == Constraints([
         FactorizationConstraint(
             (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing)),
             (FactorizationConstraintEntry((IndexedVariable(:x, nothing), IndexedVariable(:y, nothing)),),)
@@ -97,14 +97,14 @@ end
     constraints = GeneralSubModelConstraints(TestUtils.gcv)
     constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), Normal)
     push!(constraints, constraint)
-    @test getconstraint(constraints) == Constraints([MarginalFormConstraint(IndexedVariable(:x, nothing), Normal)],)
+    @test get_constraint(constraints) == Constraints([MarginalFormConstraint(IndexedVariable(:x, nothing), Normal)],)
     @test_throws MethodError push!(constraints, "string")
 
     # Test 3: Test push! with MessageFormConstraint
     constraints = GeneralSubModelConstraints(TestUtils.gcv)
     constraint = MessageFormConstraint(IndexedVariable(:x, nothing), Normal)
     push!(constraints, constraint)
-    @test getconstraint(constraints) == Constraints([MessageFormConstraint(IndexedVariable(:x, nothing), Normal)],)
+    @test get_constraint(constraints) == Constraints([MessageFormConstraint(IndexedVariable(:x, nothing), Normal)],)
     @test_throws MethodError push!(constraints, "string")
 
     # Test 4: Test push! with SpecificSubModelConstraints
@@ -114,7 +114,7 @@ end
         (FactorizationConstraintEntry((IndexedVariable(:x, nothing), IndexedVariable(:y, nothing))),)
     )
     push!(constraints, constraint)
-    @test getconstraint(constraints) == Constraints([
+    @test get_constraint(constraints) == Constraints([
         FactorizationConstraint(
             (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing)),
             (FactorizationConstraintEntry((IndexedVariable(:x, nothing), IndexedVariable(:y, nothing)),),)
@@ -126,18 +126,18 @@ end
     constraints = GeneralSubModelConstraints(TestUtils.gcv)
     constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), Normal)
     push!(constraints, constraint)
-    @test getconstraint(constraints) == Constraints([MarginalFormConstraint(IndexedVariable(:x, nothing), Normal)],)
+    @test get_constraint(constraints) == Constraints([MarginalFormConstraint(IndexedVariable(:x, nothing), Normal)],)
     @test_throws MethodError push!(constraints, "string")
 
     # Test 6: Test push! with MessageFormConstraint
     constraints = GeneralSubModelConstraints(TestUtils.gcv)
     constraint = MessageFormConstraint(IndexedVariable(:x, nothing), Normal)
     push!(constraints, constraint)
-    @test getconstraint(constraints) == Constraints([MessageFormConstraint(IndexedVariable(:x, nothing), Normal)],)
+    @test get_constraint(constraints) == Constraints([MessageFormConstraint(IndexedVariable(:x, nothing), Normal)],)
     @test_throws MethodError push!(constraints, "string")
 end
 
-@testitem "ConstraintStack" begin
+@testitem "constraints container: ConstraintStack" begin
     import GraphPPL:
         ConstraintStack, constraints, Context, ResolvedFunctionalFormConstraint, ResolvedConstraintLHS, ResolvedIndexedVariable, rhs
 

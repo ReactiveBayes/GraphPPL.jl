@@ -1,21 +1,21 @@
 @testitem "ResolvedIndexedVariable" setup = [TestUtils] begin
-    import GraphPPL: ResolvedIndexedVariable, IndexedVariable, getname, index, getcontext
+    import GraphPPL: ResolvedIndexedVariable, IndexedVariable, get_name, get_index, get_context
 
-    var = ResolvedIndexedVariable(IndexedVariable(:x, 1), Context())
-    @test getname(var) == :x
-    @test index(var) == 1
-    @test getcontext(var) isa Context
+    var = ResolvedIndexedVariable(IndexedVariable(:x, 1), GraphPPL.Context())
+    @test get_name(var) == :x
+    @test get_index(var) == 1
+    @test get_context(var) isa GraphPPL.Context
 end
 
 @testitem "ResolvedConstraintLHS" setup = [TestUtils] begin
-    import GraphPPL: ResolvedConstraintLHS, ResolvedIndexedVariable, IndexedVariable, getvariables
+    import GraphPPL: ResolvedConstraintLHS, ResolvedIndexedVariable, IndexedVariable, get_variables
 
-    ctx = Context()
+    ctx = GraphPPL.Context()
     var1 = ResolvedIndexedVariable(IndexedVariable(:x, 1), ctx)
     var2 = ResolvedIndexedVariable(IndexedVariable(:y, 2), ctx)
 
     lhs = ResolvedConstraintLHS((var1, var2))
-    @test getvariables(lhs) == (var1, var2)
+    @test get_variables(lhs) == (var1, var2)
 
     lhs1 = ResolvedConstraintLHS((var1, var2))
     lhs2 = ResolvedConstraintLHS((var1, var2))
@@ -26,14 +26,14 @@ end
 end
 
 @testitem "ResolvedFactorizationConstraintEntry" setup = [TestUtils] begin
-    import GraphPPL: ResolvedFactorizationConstraintEntry, ResolvedIndexedVariable, IndexedVariable, getvariables
+    import GraphPPL: ResolvedFactorizationConstraintEntry, ResolvedIndexedVariable, IndexedVariable, get_variables
 
-    ctx = Context()
+    ctx = GraphPPL.Context()
     var1 = ResolvedIndexedVariable(IndexedVariable(:x, 1), ctx)
     var2 = ResolvedIndexedVariable(IndexedVariable(:y, 2), ctx)
 
     entry = ResolvedFactorizationConstraintEntry((var1, var2))
-    @test getvariables(entry) == (var1, var2)
+    @test get_variables(entry) == (var1, var2)
 end
 
 @testitem "ResolvedFactorizationConstraint" setup = [TestUtils] begin
@@ -46,7 +46,7 @@ end
         lhs,
         rhs
 
-    ctx = Context()
+    ctx = GraphPPL.Context()
     var1 = ResolvedIndexedVariable(IndexedVariable(:x, 1), ctx)
     var2 = ResolvedIndexedVariable(IndexedVariable(:y, 2), ctx)
 
@@ -70,7 +70,7 @@ end
     import GraphPPL: ResolvedFunctionalFormConstraint, ResolvedConstraintLHS, ResolvedIndexedVariable, IndexedVariable, lhs, rhs
     using Distributions
 
-    ctx = Context()
+    ctx = GraphPPL.Context()
     var1 = ResolvedIndexedVariable(IndexedVariable(:x, 1), ctx)
     var2 = ResolvedIndexedVariable(IndexedVariable(:y, 2), ctx)
 
@@ -81,7 +81,7 @@ end
     @test rhs(constraint) == Normal
 end
 
-@testitem "ConstraintStack" setup = [TestUtils] begin
+@testitem "resolvers: ConstraintStack" setup = [TestUtils] begin
     import GraphPPL:
         ConstraintStack,
         ResolvedFactorizationConstraint,
@@ -92,8 +92,8 @@ end
         constraints,
         context_counts
 
-    ctx1 = Context()
-    ctx2 = Context()
+    ctx1 = GraphPPL.Context()
+    ctx2 = GraphPPL.Context()
     var1 = ResolvedIndexedVariable(IndexedVariable(:x, 1), ctx1)
     var2 = ResolvedIndexedVariable(IndexedVariable(:y, 2), ctx1)
 
@@ -149,9 +149,9 @@ end
         SplittedRange,
         @model
 
-    model = create_model(TestUtils.outer())
-    ctx = GraphPPL.getcontext(model)
-    inner_context = ctx[TestUtils.inner, 1]
+    model = create_model(GraphPPL.with_plugins(TestUtils.outer(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    ctx = GraphPPL.get_context(model)
+    inner_context = GraphPPL.get_child(ctx, TestUtils.inner, 1)
 
     # Test resolve constraint in child model
 
@@ -202,8 +202,8 @@ end
         @test resolve(model, ctx, constraint) == result
     end
 
-    model = create_model(TestUtils.filled_matrix_model())
-    ctx = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.filled_matrix_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    ctx = GraphPPL.get_context(model)
 
     let constraint = FactorizationConstraint(
             (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing)),
@@ -220,8 +220,8 @@ end
         )
         @test resolve(model, ctx, constraint) == result
     end
-    model = create_model(TestUtils.filled_matrix_model())
-    ctx = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.filled_matrix_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    ctx = GraphPPL.get_context(model)
 
     let constraint = FactorizationConstraint(
             (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing)),
@@ -255,7 +255,7 @@ end
     end
 
     model = create_model(uneven_matrix())
-    ctx = GraphPPL.getcontext(model)
+    ctx = GraphPPL.get_context(model)
     let constraint = GraphPPL.FactorizationConstraint(
             (IndexedVariable(:prec, [1, 3]), IndexedVariable(:y, nothing)),
             (
@@ -274,54 +274,39 @@ end
     end
 end
 
-@testitem "Resolved Constraints in" begin
-    import GraphPPL:
-        ResolvedFactorizationConstraint,
-        ResolvedConstraintLHS,
-        ResolvedFactorizationConstraintEntry,
-        ResolvedIndexedVariable,
-        SplittedRange,
-        getname,
-        index,
-        VariableNodeProperties,
-        NodeLabel,
-        ResizableArray
+@testitem "Resolved Constraints in" setup = [TestUtils] begin
+    import GraphPPL: ResolvedIndexedVariable, SplittedRange, get_or_create!, get_context, new_variable_data
 
-    context = GraphPPL.Context()
-    context[:w] = ResizableArray([NodeLabel(:w, 1), NodeLabel(:w, 2), NodeLabel(:w, 3), NodeLabel(:w, 4), NodeLabel(:w, 5)])
-    context[:prec] = ResizableArray([
-        [NodeLabel(:prec, 1), NodeLabel(:prec, 2), NodeLabel(:prec, 3)], [NodeLabel(:prec, 4), NodeLabel(:prec, 5), NodeLabel(:prec, 6)]
-    ])
+    # 4.9 wrote label arrays into the context with `setindex!`. 5.0 has no `setindex!` on `Context` (context.md),
+    # so the test creates the variables in a model.
+    model = TestUtils.create_test_model()
+    context = get_context(model)
+    get_or_create!(model, context, :w, 1:5)
+    get_or_create!(model, context, :prec, 1:2, 1:3)
+
+    vdata(ctx, name, index) = new_variable_data(model, ctx; name = name, index = index)
 
     variable = ResolvedIndexedVariable(:w, 2:3, context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :w, index = 2))
-    @test node_data ∈ variable
+    @test vdata(context, :w, 2) ∈ variable
 
     variable = ResolvedIndexedVariable(:w, 2:3, context)
-    node_data = GraphPPL.NodeData(GraphPPL.Context(), VariableNodeProperties(name = :w, index = 2))
-    @test !(node_data ∈ variable)
+    @test !(vdata(GraphPPL.Context(), :w, 2) ∈ variable)
 
     variable = ResolvedIndexedVariable(:w, 2, context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :w, index = 2))
-    @test node_data ∈ variable
+    @test vdata(context, :w, 2) ∈ variable
 
     variable = ResolvedIndexedVariable(:w, SplittedRange(2, 3), context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :w, index = 2))
-    @test node_data ∈ variable
+    @test vdata(context, :w, 2) ∈ variable
 
     variable = ResolvedIndexedVariable(:w, SplittedRange(10, 15), context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :w, index = 2))
-    @test !(node_data ∈ variable)
+    @test !(vdata(context, :w, 2) ∈ variable)
 
     variable = ResolvedIndexedVariable(:x, nothing, context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :x, index = 2))
-    @test node_data ∈ variable
+    @test vdata(context, :x, 2) ∈ variable
 
     variable = ResolvedIndexedVariable(:x, nothing, context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :x, index = nothing))
-    @test node_data ∈ variable
+    @test vdata(context, :x, nothing) ∈ variable
 
     variable = ResolvedIndexedVariable(:prec, 3, context)
-    node_data = GraphPPL.NodeData(context, VariableNodeProperties(name = :prec, index = (1, 3)))
-    @test node_data ∈ variable
+    @test vdata(context, :prec, (1, 3)) ∈ variable
 end

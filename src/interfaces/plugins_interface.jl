@@ -1,93 +1,41 @@
+# The plugin hooks. Specification: decision 0010 (`architecture/09-decisions/0010-plugin-hooks.md`).
+# A plugin is any object in a `PluginsCollection`. A plugin type can subtype `AbstractPlugin`, but it does not have to.
+# Each hook has a default method that does nothing. A plugin adds methods only for the hooks that it needs.
+# A plugin declares its extra fields with `variable_fields`, `factor_fields`, and `edge_fields` (`src/nodedata/extras.jl`).
+
 """
     AbstractPlugin
 
-Base abstract type for all plugins in the ReactiveBayes ecosystem. 
-Plugins extend the functionality of the core system by providing additional features
-that can be enabled or disabled as needed.
+An optional supertype for plugins.
 """
-abstract type PluginInterface end
+abstract type AbstractPlugin end
 
 """
-    is_factor_plugin(plugin::PluginInterface) 
+    on_variable!(plugin, model, label::VariableNodeLabel, options::VariableNodeCreationOptions)
 
-Returns whether this plugin should be applied to factor nodes.
-
-# Arguments
-- `plugin::PluginInterface`: The plugin to check
-
-# Returns
-- `Bool`: Whether this plugin should be applied to factor nodes.
+Runs after the model adds a variable node. `options` are the node creation options of the variable
+(for example `factorized` from `data_label`). Change the node data in place with `set_extra!`. Return `nothing`.
 """
-function is_factor_plugin(plugin::PluginInterface)
-    throw(GraphPPLInterfaceNotImplemented(is_factor_plugin, P, PluginInterface))
-end
+on_variable!(plugin, model, label, options) = nothing
 
 """
-    is_variable_plugin(plugin::PluginInterface) 
+    on_factor!(plugin, model, label::FactorNodeLabel, options::FactorNodeCreationOptions)
 
-Returns whether this plugin should be applied to variable nodes.
-
-# Arguments
-- `plugin::PluginInterface`: The plugin to check
-
-# Returns
-- `Bool`: Whether this plugin should be applied to variable nodes.
+Runs after the model adds a factor node. `options` are the node creation options of the statement
+(for example from a `where { ... }` block). Change the node data in place with `set_extra!`. Return `nothing`.
 """
-function is_variable_plugin(plugin::PluginInterface)
-    throw(GraphPPLInterfaceNotImplemented(is_variable_plugin, P, PluginInterface))
-end
+on_factor!(plugin, model, label, options) = nothing
 
 """
-    is_edge_plugin(plugin::PluginInterface)
+    on_edge!(plugin, model, variable::VariableNodeLabel, factor::FactorNodeLabel)
 
-Returns whether this plugin should be applied to edges.
-
-# Arguments
-- `plugin::PluginInterface`: The plugin to check
-
-# Returns
-- `Bool`: Whether this plugin should be applied to edges.
+Runs after the model adds an edge. Change the edge data in place with `set_extra!`. Return `nothing`.
 """
-function is_edge_plugin(plugin::PluginInterface)
-    throw(GraphPPLInterfaceNotImplemented(is_edge_plugin, P, PluginInterface))
-end
+on_edge!(plugin, model, variable, factor) = nothing
 
 """
-    preprocess_plugin(plugin, model::FactorGraphModelInterface, context::ContextInterface, nodedata::VariableNodeDataInterface)
+    on_model!(plugin, model)
 
-Call a plugin specific logic for a variable node with nodedata upon their creation.
+Runs one time, after `create_model` has added the complete model. Return `nothing`.
 """
-function preprocess_plugin(
-    plugin::P, model::FactorGraphModelInterface, context::ContextInterface, nodedata::VariableNodeDataInterface
-) where {P <: PluginInterface}
-    throw(GraphPPLInterfaceNotImplemented(preprocess_plugin, P, PluginInterface))
-end
-
-"""
-    preprocess_plugin(plugin, model::FactorGraphModelInterface, context::ContextInterface, nodedata::FactorNodeDataInterface, options)
-
-Call a plugin specific logic for a factor node with nodedata upon their creation.
-"""
-function preprocess_plugin(
-    plugin::P, model::FactorGraphModelInterface, context::ContextInterface, nodedata::FactorNodeDataInterface, options
-) where {P <: PluginInterface}
-    throw(GraphPPLInterfaceNotImplemented(preprocess_plugin, P, PluginInterface))
-end
-
-"""
-    preprocess_plugin(plugin, model::FactorGraphModelInterface, edgedata::EdgeDataInterface)
-
-Call a plugin specific logic for an edge upon its creation.
-"""
-function preprocess_plugin(plugin::P, model::FactorGraphModelInterface, edgedata::EdgeDataInterface) where {P <: PluginInterface}
-    throw(GraphPPLInterfaceNotImplemented(preprocess_plugin, P, PluginInterface))
-end
-
-"""
-    postprocess_plugin(plugin::AbstractPluginTraitType, model::FactorGraphModelInterface)
-
-Calls a plugin specific logic after the model has been created. By default does nothing.
-"""
-function postprocess_plugin(plugin::P, model::FactorGraphModelInterface) where {P <: PluginInterface}
-    throw(GraphPPLInterfaceNotImplemented(postprocess_plugin, P, PluginInterface))
-end
+on_model!(plugin, model) = nothing

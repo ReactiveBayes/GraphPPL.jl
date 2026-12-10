@@ -1,62 +1,31 @@
+# main: test/graph_engine_tests.jl, with the hooks of decision 0010.
+# main's item "Check that plugins may change the options" is not ported: in 4.9 a plugin could replace the node
+# data of a variable in `preprocess_plugin`. Decision 0010 removes this: the hooks run after the storage adds the
+# node, and a plugin writes only its declared extras. See architecture/migration-rxinfer.md, section 16.
 
 @testitem "Check that factor node plugins are uniquely recreated" setup = [TestUtils] begin
-    import GraphPPL: create_model, with_plugins, getplugins, factor_nodes, PluginsCollection, setextra!, getextra
+    import GraphPPL: create_model, with_plugins, get_factors, PluginsCollection, set_extra!, get_extra, get_factor_data
 
-    struct AnArbitraryPluginForTestUniqeness end
+    struct AnArbitraryPluginForTestUniqeness <: GraphPPL.AbstractPlugin
+        count::Base.RefValue{Int}
+    end
 
-    GraphPPL.plugin_type(::AnArbitraryPluginForTestUniqeness) = GraphPPL.FactorNodePlugin()
+    GraphPPL.factor_fields(::Type{AnArbitraryPluginForTestUniqeness}) = @NamedTuple{count::Int}
 
-    count = Ref(0)
-
-    function GraphPPL.preprocess_plugin(::AnArbitraryPluginForTestUniqeness, model, context, label, nodedata, options)
-        setextra!(nodedata, :count, count[])
-        count[] = count[] + 1
-        return label, nodedata
+    function GraphPPL.on_factor!(plugin::AnArbitraryPluginForTestUniqeness, model, label, options)
+        set_extra!(get_factor_data(model, label), :count, plugin.count[])
+        plugin.count[] = plugin.count[] + 1
+        return nothing
     end
 
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
-        model = create_model(with_plugins(model_fn(), PluginsCollection(AnArbitraryPluginForTestUniqeness())))
-        for f1 in factor_nodes(model), f2 in factor_nodes(model)
+        model = create_model(with_plugins(model_fn(), PluginsCollection(AnArbitraryPluginForTestUniqeness(Ref(0)))))
+        for f1 in get_factors(model), f2 in get_factors(model)
             if f1 !== f2
-                @test getextra(model[f1], :count) !== getextra(model[f2], :count)
+                @test get_extra(get_factor_data(model, f1), :count) !== get_extra(get_factor_data(model, f2), :count)
             else
-                @test getextra(model[f1], :count) === getextra(model[f2], :count)
+                @test get_extra(get_factor_data(model, f1), :count) === get_extra(get_factor_data(model, f2), :count)
             end
-        end
-    end
-end
-
-@testitem "Check that plugins may change the options" setup = [TestUtils] begin
-    import GraphPPL:
-        NodeData,
-        variable_nodes,
-        getname,
-        index,
-        is_constant,
-        getproperties,
-        value,
-        PluginsCollection,
-        VariableNodeProperties,
-        NodeCreationOptions,
-        create_model,
-        with_plugins
-
-    struct AnArbitraryPluginForChangingOptions end
-
-    GraphPPL.plugin_type(::AnArbitraryPluginForChangingOptions) = GraphPPL.VariableNodePlugin()
-
-    function GraphPPL.preprocess_plugin(::AnArbitraryPluginForChangingOptions, model, context, label, nodedata, options)
-        # Here we replace the original options entirely
-        return label, NodeData(context, convert(VariableNodeProperties, :x, nothing, NodeCreationOptions(kind = :constant, value = 1.0)))
-    end
-
-    for model_fn in TestUtils.ModelsInTheZooWithoutArguments
-        model = create_model(with_plugins(model_fn(), PluginsCollection(AnArbitraryPluginForChangingOptions())))
-        for v in variable_nodes(model)
-            @test getname(getproperties(model[v])) === :x
-            @test index(getproperties(model[v])) === nothing
-            @test is_constant(getproperties(model[v])) === true
-            @test value(getproperties(model[v])) === 1.0
         end
     end
 end

@@ -1,4 +1,4 @@
-@testitem "__guard_f" setup = [TestUtils] begin
+@testitem "__guard_f" begin
     import GraphPPL.__guard_f
 
     f(e::Expr) = 10
@@ -7,8 +7,9 @@
 end
 
 @testitem "apply_pipeline" setup = [TestUtils] begin
-    using MacroTools
     import GraphPPL: apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     @testset "Default `what_walk`" begin
         # `Pipeline` that finds all `Expr` nodes in the AST in the form of `:(x + 1)`
@@ -23,19 +24,19 @@ end
 
         input = :(x + 1)
         output = :(x + 2)
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline1) output
+        @test_expression_generating apply_pipeline(input, pipeline1) output
 
         input = :(x + y)
         output = :(x + y)
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline1) output
+        @test_expression_generating apply_pipeline(input, pipeline1) output
 
         input = :(x * 1)
         output = :(x * 1)
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline1) output
+        @test_expression_generating apply_pipeline(input, pipeline1) output
 
         input = :(y ~ Normal(x + 1, z))
         output = :(y ~ Normal(x + 2, z))
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline1) output
+        @test_expression_generating apply_pipeline(input, pipeline1) output
     end
 
     @testset "Guarded `what_walk`" begin
@@ -54,26 +55,27 @@ end
 
         input = :(x + 1)
         output = :(x + 2)
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline2) output
+        @test_expression_generating apply_pipeline(input, pipeline2) output
 
         input = :(x + y)
         output = :(x + y)
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline2) output
+        @test_expression_generating apply_pipeline(input, pipeline2) output
 
         input = :(x * 1)
         output = :(x * 1)
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline2) output
+        @test_expression_generating apply_pipeline(input, pipeline2) output
 
         # Should not modift this one, since its guarded walk
         input = :(y ~ Normal(x + 1, z))
         output = :(y ~ Normal(x + 1, z))
-        TestUtils.@test_expression_generating apply_pipeline(input, pipeline2) output
+        @test_expression_generating apply_pipeline(input, pipeline2) output
     end
 end
 
 @testitem "check_reserved_variable_names_model" setup = [TestUtils] begin
-    using Distributions
     import GraphPPL: apply_pipeline, check_reserved_variable_names_model
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: test that reserved variable name __parent_options__ throws an error
     input = quote
@@ -98,8 +100,9 @@ end
 end
 
 @testitem "check_incomplete_factorization_constraint" setup = [TestUtils] begin
-    using Distributions
     import GraphPPL: apply_pipeline, check_incomplete_factorization_constraint
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     input = quote
         q(x)q(y)
@@ -128,8 +131,10 @@ end
 end
 
 @testitem "guarded_walk" setup = [TestUtils] begin
-    using MacroTools
+    import MacroTools: @capture
     import GraphPPL: guarded_walk
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     #Test 1: walk with indexing operation as guard
     g_walk = guarded_walk((x) -> x isa Expr && x.head == :ref)
@@ -150,7 +155,7 @@ end
         end
     end
 
-    TestUtils.@test_expression_generating result output
+    @test_expression_generating result output
 
     #Test 2: walk with complexer guard function
     custom_guard(x) = x isa Expr && (x.head == :ref || x.head == :call)
@@ -173,7 +178,7 @@ end
         end
     end
 
-    TestUtils.@test_expression_generating result output
+    @test_expression_generating result output
 
     #Test 3: walk with guard function that always returns true
     g_walk = guarded_walk((x) -> true)
@@ -190,7 +195,7 @@ end
         end
     end
 
-    TestUtils.@test_expression_generating result input
+    @test_expression_generating result input
 
     #Test 4: walk with guard function that should not go into body if created_by is key
     g_walk = guarded_walk((x) -> x isa Expr && :created_by ∈ x.args)
@@ -209,17 +214,18 @@ end
             return x
         end
     end
-    TestUtils.@test_expression_generating result output
+    @test_expression_generating result output
 end
 
 @testitem "save_expression_in_tilde" setup = [TestUtils] begin
-    using MacroTools
     import GraphPPL: save_expression_in_tilde, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: save expression in tilde
     input = :(x ~ Normal(0, 1))
     output = :(x ~ Normal(0, 1) where {created_by = () -> :(x ~ Normal(0, 1))})
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 2: save expression in tilde with multiple expressions
     input = quote
@@ -230,12 +236,12 @@ end
         x ~ Normal(0, 1) where {created_by = () -> :(x ~ Normal(0, 1))}
         y ~ Normal(0, 1) where {created_by = () -> :(y ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
+    @test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
 
     # Test 3: save expression in tilde with broadcasted operation
     input = :(x .~ Normal(0, 1))
     output = :(x .~ Normal(0, 1) where {created_by = () -> :(x .~ Normal(0, 1))})
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 4: save expression in tilde with multiple broadcast expressions
     input = quote
@@ -248,12 +254,12 @@ end
         y .~ Normal(0, 1) where {created_by = () -> :(y .~ Normal(0, 1))}
     end
 
-    TestUtils.@test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
+    @test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
 
     # Test 5: save expression in tilde with deterministic operation
     input = :(x := Normal(0, 1))
     output = :(x := Normal(0, 1) where {created_by = () -> :(x := Normal(0, 1))})
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 6: save expression in tilde with multiple deterministic expressions
     input = quote
@@ -266,7 +272,7 @@ end
         y := Normal(0, 1) where {created_by = () -> :(y := Normal(0, 1))}
     end
 
-    TestUtils.@test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
+    @test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
 
     # Test 7: save expression in tilde with additional options
     input = quote
@@ -277,22 +283,22 @@ end
         x ~ Normal(0, 1) where {q = MeanField(), created_by = () -> :(x ~ Normal(0, 1) where {q = MeanField()})}
         y ~ Normal(0, 1) where {q = MeanField(), created_by = () -> :(y ~ Normal(0, 1) where {q = MeanField()})}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
+    @test_expression_generating apply_pipeline(input, save_expression_in_tilde) output
 
     # Test 8: with different variable names
     input = :(y ~ Normal(0, 1))
     output = :(y ~ Normal(0, 1) where {created_by = () -> :(y ~ Normal(0, 1))})
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 9: with different parameter options
     input = :(x ~ Normal(0, 1) where {mu = 2.0, sigma = 0.5})
     output = :(x ~ Normal(0, 1) where {mu = 2.0, sigma = 0.5, created_by = () -> :(x ~ Normal(0, 1) where {mu = 2.0, sigma = 0.5})})
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 10: with different parameter options
     input = :(y ~ Normal(0, 1) where {mu = 1.0})
     output = :(y ~ Normal(0, 1) where {mu = 1.0, created_by = () -> :(y ~ Normal(0, 1) where {mu = 1.0})})
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 11: with no parameter options
     input = :(x ~ Normal(0, 1) where {})
@@ -306,7 +312,7 @@ end
             x = i
         end
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) input
+    @test_expression_generating save_expression_in_tilde(input) input
 
     # Test 13: check matching pattern in loop
     input = quote
@@ -319,7 +325,7 @@ end
             x[i] ~ Normal(0, 1) where {created_by = () -> :(x[i] ~ Normal(0, 1))}
         end
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) input
+    @test_expression_generating save_expression_in_tilde(input) input
 
     # Test 14: check local statements
     input = quote
@@ -332,7 +338,7 @@ end
         local y ~ (Normal(0, 1)) where {created_by = () -> :(local y ~ Normal(0, 1))}
     end
 
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) input
+    @test_expression_generating save_expression_in_tilde(input) input
 
     # Test 15: check arithmetic operations
     input = quote
@@ -341,7 +347,7 @@ end
     output = quote
         x := (a + b) where {created_by = () -> :(x := a + b)}
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 16: test local for deterministic statement
     input = quote
@@ -350,7 +356,7 @@ end
     output = quote
         local x := (a + b) where {created_by = () -> :(local x := a + b)}
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 17: test local for deterministic statement
     input = quote
@@ -359,7 +365,7 @@ end
     output = quote
         local x := (a + b) where {q = q(x)q(a)q(b), created_by = () -> :(local x := (a + b) where {q = q(x)q(a)q(b)})}
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 18: test local for broadcasting statement
     input = quote
@@ -368,7 +374,7 @@ end
     output = quote
         local x .~ Normal(μ, σ) where {created_by = () -> :(local x .~ Normal(μ, σ))}
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 
     # Test 19: test local for broadcasting statement
     input = quote
@@ -377,12 +383,13 @@ end
     output = quote
         local x .~ Normal(μ, σ) where {q = q(x)q(μ)q(σ), created_by = () -> :(local x .~ Normal(μ, σ) where {q = q(x)q(μ)q(σ)})}
     end
-    TestUtils.@test_expression_generating save_expression_in_tilde(input) output
+    @test_expression_generating save_expression_in_tilde(input) output
 end
 
 @testitem "get_created_by" setup = [TestUtils] begin
-    using MacroTools
     import GraphPPL.get_created_by
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: only created by
     input = [:(created_by = (x ~ Normal(0, 1)))]
@@ -394,21 +401,22 @@ end
 
     # Test 3: created by and other parameters
     input = [:(created_by = (x ~ Normal(0, 1) where {q} = MeanField())), :(q = MeanField())]
-    TestUtils.@test_expression_generating get_created_by(input) :(x ~ Normal(0, 1) where {q} = MeanField())
+    @test_expression_generating get_created_by(input) :(x ~ Normal(0, 1) where {q} = MeanField())
 
     @test_throws ErrorException get_created_by([:(q = MeanField())])
 end
 
 @testitem "convert_deterministic_statement" setup = [TestUtils] begin
-    using MacroTools
     import GraphPPL: convert_deterministic_statement, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: no deterministic statement
     input = quote
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_deterministic_statement) input
+    @test_expression_generating apply_pipeline(input, convert_deterministic_statement) input
 
     # Test 2: deterministic statement
     input = quote
@@ -419,7 +427,7 @@ end
         x ~ Normal(0, 1) where {created_by = (x := Normal(0, 1)), is_deterministic = true}
         y ~ Normal(0, 1) where {created_by = (y := Normal(0, 1)), is_deterministic = true}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_deterministic_statement) output
+    @test_expression_generating apply_pipeline(input, convert_deterministic_statement) output
 
     # Test case 3: Input expression with multiple matching patterns
     input = quote
@@ -432,7 +440,7 @@ end
         y ~ Normal(0, 1) where {created_by = (y := Normal(0, 1)), is_deterministic = true}
         z ~ Bernoulli(0.5) where {created_by = (z := Bernoulli(0.5))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_deterministic_statement) output
+    @test_expression_generating apply_pipeline(input, convert_deterministic_statement) output
 
     # Test case 5: Input expression with multiple matching patterns
     input = quote
@@ -441,22 +449,23 @@ end
     output = quote
         x ~ (a + b) where {q = q(x)q(a)q(b), created_by = (x := a + b where {q = q(x)q(a)q(b)}), is_deterministic = true}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_deterministic_statement) output
+    @test_expression_generating apply_pipeline(input, convert_deterministic_statement) output
 end
 
 @testitem "convert_local_statement" setup = [TestUtils] begin
-    using MacroTools
     import GraphPPL: convert_local_statement, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: one local statement
     input = quote
         local x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
     output = quote
-        x = GraphPPL.add_variable_node!(__model__, __context__, gensym(__model__, :x))
+        x = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :x), nothing)
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_local_statement) output
+    @test_expression_generating apply_pipeline(input, convert_local_statement) output
 
     # Test 2: two local statements
     input = quote
@@ -464,12 +473,12 @@ end
         local y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
     output = quote
-        x = GraphPPL.add_variable_node!(__model__, __context__, gensym(__model__, :x))
+        x = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :x), nothing)
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
-        y = GraphPPL.add_variable_node!(__model__, __context__, gensym(__model__, :y))
+        y = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :y), nothing)
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_local_statement) output
+    @test_expression_generating apply_pipeline(input, convert_local_statement) output
 
     # Test 3: mixed local and non-local statements
     input = quote
@@ -478,20 +487,20 @@ end
     end
     output = quote
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
-        y = GraphPPL.add_variable_node!(__model__, __context__, gensym(__model__, :y))
+        y = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :y), nothing)
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
 
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_local_statement) output
+    @test_expression_generating apply_pipeline(input, convert_local_statement) output
     #Test 4: local statement with multiple matching patterns
     input = quote
         local x ~ Normal(a, b) where {q = q(x)q(a)q(b), created_by = (x ~ Normal(a, b) where {q = q(x)q(a)q(b)})}
     end
     output = quote
-        x = GraphPPL.add_variable_node!(__model__, __context__, gensym(__model__, :x))
+        x = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :x), nothing)
         x ~ Normal(a, b) where {q = q(x)q(a)q(b), created_by = (x ~ Normal(a, b) where {q = q(x)q(a)q(b)})}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_local_statement) output
+    @test_expression_generating apply_pipeline(input, convert_local_statement) output
 
     # Test 5: local statement with broadcasting statement
     input = quote
@@ -500,12 +509,14 @@ end
     output = quote
         x .~ Normal(μ, σ) where {created_by = (x .~ Normal(μ, σ))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_local_statement) output
+    @test_expression_generating apply_pipeline(input, convert_local_statement) output
 end
 
 @testitem "is_kwargs_expression(::AbstractArray)" setup = [TestUtils] begin
     import MacroTools: @capture
     import GraphPPL: is_kwargs_expression
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     func_def = :(foo(a, b))
     @capture(func_def, (f_(args__)))
@@ -540,51 +551,51 @@ end
 end
 
 @testitem "convert_to_kwargs_expression" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: convert_to_kwargs_expression, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: Input expression with ~ expression and args and kwargs expressions
     input = quote
         x ~ Normal(0, 1; a = 1, b = 2) where {created_by = (x ~ Normal(0, 1; a = 1, b = 2))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 2: Input expression with ~ expression and args and kwargs expressions with symbols
     input = quote
         x ~ Normal(μ, σ; a = τ, b = θ) where {created_by = (x ~ Normal(μ, σ; a = τ, b = θ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 3: Input expression with ~ expression and only kwargs expression
     input = quote
         x ~ Normal(; a = 1, b = 2) where {created_by = (x ~ Normal(; a = 1, b = 2))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 4: Input expression with ~ expression and only kwargs expression with symbols
     input = quote
         x ~ Normal(; a = τ, b = θ) where {created_by = (x ~ Normal(; a = τ, b = θ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 5: Input expression with ~ expression and only args expression
     input = quote
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 6: Input expression with ~ expression and only args expression with symbols
     input = quote
         x ~ Normal(μ, σ) where {created_by = (x ~ Normal(μ, σ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 7: Input expression with ~ expression and named args expression
     input = quote
@@ -593,7 +604,7 @@ end
     output = quote
         x ~ Normal(; μ = 0, σ = 1) where {created_by = (x ~ Normal(μ = 0, σ = 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 8: Input expression with ~ expression and named args expression with symbols
     input = quote
@@ -602,49 +613,49 @@ end
     output = quote
         x ~ Normal(; μ = μ, σ = σ) where {created_by = (x ~ Normal(μ = μ, σ = σ))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 9: Input expression with .~ expression and args and kwargs expressions
     input = quote
         x .~ Normal(0, 1; a = 1, b = 2) where {created_by = (x .~ Normal(0, 1; a = 1, b = 2))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 10: Input expression with .~ expression and args and kwargs expressions with symbols
     input = quote
         x .~ Normal(μ, σ; a = τ, b = θ) where {created_by = (x .~ Normal(μ, σ; a = τ, b = θ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 11: Input expression with .~ expression and only kwargs expression
     input = quote
         x .~ Normal(; a = 1, b = 2) where {created_by = (x .~ Normal(; a = 1, b = 2))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 12: Input expression with .~ expression and only kwargs expression with symbols
     input = quote
         x .~ Normal(; a = τ, b = θ) where {created_by = (x .~ Normal(; a = τ, b = θ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 13: Input expression with .~ expression and only args expression
     input = quote
         x .~ Normal(0, 1) where {created_by = (x .~ Normal(0, 1))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 14: Input expression with .~ expression and only args expression with symbols
     input = quote
         x .~ Normal(μ, σ) where {created_by = (x .~ Normal(μ, σ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 15: Input expression with .~ expression and named args expression
     input = quote
@@ -653,7 +664,7 @@ end
     output = quote
         x .~ Normal(; μ = 0, σ = 1) where {created_by = (x .~ Normal(μ = 0, σ = 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 16: Input expression with .~ expression and named args expression with symbols
     input = quote
@@ -662,49 +673,49 @@ end
     output = quote
         x .~ Normal(; μ = μ, σ = σ) where {created_by = (x .~ Normal(μ = μ, σ = σ))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 17: Input expression with := expression and args and kwargs expressions
     input = quote
         x := Normal(0, 1; a = 1, b = 2) where {created_by = (x := Normal(0, 1; a = 1, b = 2))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 18: Input expression with := expression and args and kwargs expressions with symbols
     input = quote
         x := Normal(μ, σ; a = τ, b = θ) where {created_by = (x := Normal(μ, σ; a = τ, b = θ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 19: Input expression with := expression and only kwargs expression
     input = quote
         x := Normal(; a = 1, b = 2) where {created_by = (x := Normal(; a = 1, b = 2))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 20: Input expression with := expression and only kwargs expression with symbols
     input = quote
         x := Normal(; a = τ, b = θ) where {created_by = (x := Normal(; a = τ, b = θ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 21: Input expression with := expression and only args expression
     input = quote
         x := Normal(0, 1) where {created_by = (x := Normal(0, 1))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 22: Input expression with := expression and only args expression with symbols
     input = quote
         x := Normal(μ, σ) where {created_by = (x := Normal(μ, σ))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 23: Input expression with := expression and named args as args expression
     input = quote
@@ -713,7 +724,7 @@ end
     output = quote
         x := Normal(; μ = 0, σ = 1) where {created_by = (x := Normal(μ = 0, σ = 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 24: Input expression with := expression and named args as args expression with symbols
     input = quote
@@ -722,21 +733,21 @@ end
     output = quote
         x := Normal(; μ = μ, σ = σ) where {created_by = (x := Normal(μ = μ, σ = σ))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 25: Input expression with ~ expression and additional arguments in where clause
     input = quote
         x ~ Normal(0, 1) where {q = MeanField(), created_by = (x ~ Normal(0, 1)) where {q} = MeanField()}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 26: Input expression with nested call in rhs
     input = quote
         x ~ Normal(Normal(0, 1)) where {created_by = (x ~ Normal(Normal(0, 1)))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 27: Input expression with additional where clause on rhs
     input = quote
@@ -745,7 +756,7 @@ end
     output = quote
         x ~ Normal(; μ = μ, σ = σ) where {created_by = (x ~ Normal(μ = μ, σ = σ) where {q = MeanField()}), q = MeanField()}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 28: mixed positional and keyword arguments written in the comma form are split into
     # the keyword form, exactly as if they had been written with an explicit `;`. Previously the
@@ -757,7 +768,7 @@ end
     output = quote
         x ~ Normal(m; var = v) where {created_by = (x ~ Normal(m, var = v))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 29: the same for `.~`
     input = quote
@@ -766,7 +777,7 @@ end
     output = quote
         x .~ Normal(m; var = v) where {created_by = (x .~ Normal(m, var = v))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 30: ... and for `:=`
     input = quote
@@ -775,7 +786,7 @@ end
     output = quote
         x := f(m; s = v) where {created_by = (x := f(m, s = v))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 31: both spellings at once collapse into a single keyword group. Julia puts the explicit
     # `;` group first in the argument list, so the keywords from it lead
@@ -785,7 +796,7 @@ end
     output = quote
         x ~ Normal(m; mean = q, var = v) where {created_by = (x ~ Normal(m, var = v; mean = q))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 
     # Test 32: a call with several positional arguments and several comma-form keywords
     input = quote
@@ -794,12 +805,14 @@ end
     output = quote
         x ~ Normal(μ, σ; a = τ, b = θ) where {created_by = (x ~ Normal(μ, σ, a = τ, b = θ))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
+    @test_expression_generating apply_pipeline(input, convert_to_kwargs_expression) output
 end
 
 @testitem "split_positional_and_keyword_args" setup = [TestUtils] begin
     import GraphPPL: split_positional_and_keyword_args
     import MacroTools: @capture
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     split_of(s) = (@capture(s, f_(args__)); split_positional_and_keyword_args(args))
 
@@ -820,9 +833,9 @@ end
 end
 
 @testitem "convert_to_anonymous" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: convert_to_anonymous, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: convert function to anonymous function
     input = quote
@@ -834,7 +847,7 @@ end
             var"#anon" ~ Normal(0, 1) where {anonymous = true, created_by = x ~ Normal(0, 1)}
         end
     end
-    TestUtils.@test_expression_generating convert_to_anonymous(input, created_by) output
+    @test_expression_generating convert_to_anonymous(input, created_by) output
 
     # Test 2: leave number expression
     input = quote
@@ -842,7 +855,7 @@ end
     end
     created_by = :(x ~ Normal(0, 1))
     output = input
-    TestUtils.@test_expression_generating convert_to_anonymous(input, created_by) output
+    @test_expression_generating convert_to_anonymous(input, created_by) output
 
     # Test 3: leave symbol expression
     input = quote
@@ -850,7 +863,7 @@ end
     end
     created_by = :(x ~ Normal(0, 1))
     output = input
-    TestUtils.@test_expression_generating convert_to_anonymous(input, created_by) output
+    @test_expression_generating convert_to_anonymous(input, created_by) output
 
     # Test 4: handle broadcasted expression
     input = quote
@@ -862,7 +875,7 @@ end
             var"#anon" .~ Normal(fill(0, 10), fill(1, 10)) where {anonymous = true, created_by = x ~ Normal(0, 1)}
         end
     end
-    TestUtils.@test_expression_generating convert_to_anonymous(input, created_by) output
+    @test_expression_generating convert_to_anonymous(input, created_by) output
 
     # Test 5: handle broadcasted expression with special cases
     input = quote
@@ -874,12 +887,13 @@ end
             var"#anon" .~ ((a + b) where {anonymous = true, created_by = x ~ Normal(0, 1)})
         end
     end
-    TestUtils.@test_expression_generating convert_to_anonymous(input, created_by) output
+    @test_expression_generating convert_to_anonymous(input, created_by) output
 end
 
 @testitem "not_enter_indexed_walk" setup = [TestUtils] begin
-    using MacroTools
     import GraphPPL: not_enter_indexed_walk
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: not enter indexed walk
     input = quote
@@ -901,9 +915,9 @@ end
 end
 
 @testitem "convert_anonymous_variables" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: convert_anonymous_variables, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     #Test 1: Input expression with a function call in rhs arguments
     input = quote
@@ -917,7 +931,7 @@ end
             1
         ) where {created_by = (x ~ Normal(Normal(0, 1), 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 2: Input expression without pattern matching
     input = quote
@@ -926,7 +940,7 @@ end
     output = quote
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 3: Input expression with a function call as kwargs
     input = quote
@@ -939,7 +953,7 @@ end
             end, σ = 1
         ) where {created_by = (x ~ Normal(; μ = Normal(0, 1), σ = 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 4: Input expression without pattern matching and kwargs
     input = quote
@@ -948,7 +962,7 @@ end
     output = quote
         x ~ Normal(; μ = 0, σ = 1) where {created_by = (x ~ Normal(μ = 0, σ = 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 5: Input expression with multiple function calls in rhs arguments
     input = quote
@@ -964,7 +978,7 @@ end
             end
         ) where {created_by = (x ~ Normal(Normal(0, 1), Normal(0, 1)))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 6: Input expression with multiple function calls in rhs arguments and kwargs
     input = quote
@@ -980,7 +994,7 @@ end
             end
         ) where {created_by = (x ~ Normal(; μ = Normal(0, 1), σ = Normal(0, 1)))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 7: Input expression with nested function call in rhs arguments
     input = quote
@@ -1000,7 +1014,7 @@ end
         ) where {created_by = (x ~ Normal(Normal(Normal(0, 1), 1), 1))}
     end
 
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     #Test 8: Input expression with nested function call in rhs arguments and kwargs and additional where clause
     input = quote
@@ -1023,14 +1037,14 @@ end
             1
         ) where {q = MeanField(), created_by = (x ~ Normal(Normal(Normal(0, 1), 1), 1) where {q = MeanField()})}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     # Test 9: Input expression with arithmetic indexed call on rhs
     input = quote
         x ~ Normal(x[i - 1], 1) where {created_by = (x ~ Normal(y[i - 1], 1))}
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     # Test 10: Input expression with broadcasted call
     input = quote
@@ -1053,7 +1067,7 @@ end
             1
         ) where {q = MeanField(), created_by = (x ~ Normal(Normal(Normal(0, 1), 1), 1) where {q = MeanField()})}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     # Test 11: Input expression with broadcasted call as anonymous variable
     input = quote
@@ -1067,7 +1081,7 @@ end
             1
         ) where {created_by = (x ~ Normal(f.(y), 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     # Test 12: Input expression with nested broadcasted call as anonymous variable
     input = quote
@@ -1085,7 +1099,7 @@ end
             1
         ) where {created_by = (x ~ Normal(f.(g.(y)), 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     input = quote
         y .~ Normal(a .* y .+ b, 1) where {created_by = y .~ Normal(a .* y .+ b, 1)}
@@ -1104,7 +1118,7 @@ end
             1
         ) where {(created_by = (y .~ Normal(a .* y .+ b, 1)))})
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
     input = quote
         y .~ Normal(
@@ -1210,50 +1224,50 @@ end
             ) where {(created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))))})
         )
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
+    @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 end
 
 @testitem "proxy_args_rhs" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: proxy_args_rhs, apply_pipeline, recursive_rhs_indexing
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: Input expression with a function call in rhs arguments
     input = :x
     output = quote
-        GraphPPL.proxylabel(:x, x, nothing, GraphPPL.False())
+        GraphPPL.proxy_label(:x, x, nothing, GraphPPL.False())
     end
-    TestUtils.@test_expression_generating proxy_args_rhs(input) output
+    @test_expression_generating proxy_args_rhs(input) output
 
     input = quote
         x[1]
     end
     output = quote
-        GraphPPL.proxylabel(:x, x, (1,), GraphPPL.False())
+        GraphPPL.proxy_label(:x, x, (1,), GraphPPL.False())
     end
-    TestUtils.@test_expression_generating proxy_args_rhs(input) output
+    @test_expression_generating proxy_args_rhs(input) output
 
     input = quote
         x[1, 2]
     end
     output = quote
-        GraphPPL.proxylabel(:x, x, (1, 2), GraphPPL.False())
+        GraphPPL.proxy_label(:x, x, (1, 2), GraphPPL.False())
     end
-    TestUtils.@test_expression_generating proxy_args_rhs(input) output
+    @test_expression_generating proxy_args_rhs(input) output
 
     input = quote
         x[1][1]
     end
     output = quote
-        GraphPPL.proxylabel(:x, GraphPPL.proxylabel(:x, x, (1,), GraphPPL.False()), (1,), GraphPPL.False())
+        GraphPPL.proxy_label(:x, GraphPPL.proxy_label(:x, x, (1,), GraphPPL.False()), (1,), GraphPPL.False())
     end
-    TestUtils.@test_expression_generating proxy_args_rhs(input) output
+    @test_expression_generating proxy_args_rhs(input) output
 end
 
 @testitem "add_get_or_create_expression" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: add_get_or_create_expression, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     #Test 1: test scalar variable
     input = quote
@@ -1261,13 +1275,13 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (nothing,))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (nothing,))
         else
             x
         end
         x ~ (Normal(0, 1) where {(created_by = (x ~ Normal(0, 1)))})
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     #Test 1.1: test scalar variable
     input = quote
@@ -1275,13 +1289,13 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Gamma, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (nothing,))
+            GraphPPL.make_variable_ref(Gamma, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (nothing,))
         else
             x
         end
         x ~ (Gamma(0, 1) where {(created_by = (x ~ Gamma(0, 1)))})
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     #Test 2: test vector variable 
     input = quote
@@ -1289,13 +1303,13 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (1,))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (1,))
         else
             x
         end
         x[1] ~ Normal(0, 1) where {created_by = (x[1] ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     #Test 3: test matrix variable
     input = quote
@@ -1303,13 +1317,13 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (1, 2))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (1, 2))
         else
             x
         end
         x[1, 2] ~ Normal(0, 1) where {created_by = (x[1, 2] ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     #Test 4: test vector variable with variable as index
     input = quote
@@ -1317,13 +1331,13 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (i,))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (i,))
         else
             x
         end
         x[i] ~ Normal(0, 1) where {created_by = (x[i] ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     #Test 5: test matrix variable with symbol as index
     input = quote
@@ -1331,13 +1345,13 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (i, j))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (i, j))
         else
             x
         end
         x[i, j] ~ Normal(0, 1) where {created_by = (x[i, j] ~ Normal(0, 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     #Test 4: test function call  in parameters on rhs
     sym = gensym(:anon)
@@ -1351,14 +1365,14 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (nothing,))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (nothing,))
         else
             x
         end
         x ~ Normal(
             begin
                 $sym = if !(@isdefined($sym))
-                    GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), $(QuoteNode(sym)), (nothing,))
+                    GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), $(QuoteNode(sym)), (nothing,))
                 else
                     $sym
                 end
@@ -1367,21 +1381,21 @@ end
             1
         ) where {created_by = (x ~ Normal(Normal(0, 1), 1))}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
-    # Test 5: Input expression with NodeLabel on rhs
+    # Test 5: Input expression with VariableNodeLabel on rhs
     input = quote
         y ~ x where {created_by = (y := x), is_deterministic = true}
     end
     output = quote
         y = if !(@isdefined(y))
-            GraphPPL.makevarref(GraphPPL.Composite(), __model__, __context__, GraphPPL.NodeCreationOptions(), :y, (nothing,))
+            GraphPPL.make_variable_ref(GraphPPL.Composite(), __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :y, (nothing,))
         else
             y
         end
         y ~ x where {created_by = (y := x), is_deterministic = true}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
     # Test 6: Input expression with additional options on rhs
     input = quote
@@ -1389,85 +1403,85 @@ end
     end
     output = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (nothing,))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (nothing,))
         else
             x
         end
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1) where {q = q(x)q(y)}), q = q(x)q(y)}
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
+    @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 end
 
 @testitem "generate_get_or_create" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: generate_get_or_create, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: test scalar variable
     output = generate_get_or_create(:x, nothing, :(Normal(0, 1)))
     desired_result = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (nothing,))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (nothing,))
         else
             x
         end
     end
-    TestUtils.@test_expression_generating output desired_result
+    @test_expression_generating output desired_result
 
     # Test 2: test vector variable
     output = generate_get_or_create(:x, [1], :(Gamma(0, 1)))
     desired_result = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(Gamma, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (1,))
+            GraphPPL.make_variable_ref(Gamma, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (1,))
         else
             x
         end
     end
-    TestUtils.@test_expression_generating output desired_result
+    @test_expression_generating output desired_result
 
     # Test 3: test matrix variable
     output = generate_get_or_create(:x, [1, 2], :(unknownsymbol))
     desired_result = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(GraphPPL.Composite(), __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (1, 2))
+            GraphPPL.make_variable_ref(GraphPPL.Composite(), __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (1, 2))
         else
             x
         end
     end
-    TestUtils.@test_expression_generating output desired_result
+    @test_expression_generating output desired_result
 
     # Test 5: test symbol-indexed variable
     output = generate_get_or_create(:x, [:i, :j], :(unknownsymbol))
     desired_result = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(GraphPPL.Composite(), __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (i, j))
+            GraphPPL.make_variable_ref(GraphPPL.Composite(), __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (i, j))
         else
             x
         end
     end
-    TestUtils.@test_expression_generating output desired_result
+    @test_expression_generating output desired_result
 
     # Test 6: test vector of single symbol
     output = generate_get_or_create(:x, [:i], :(f(argument)))
     desired_result = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(f, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (i,))
+            GraphPPL.make_variable_ref(f, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (i,))
         else
             x
         end
     end
-    TestUtils.@test_expression_generating output desired_result
+    @test_expression_generating output desired_result
 
     # Test 7: test vector of symbols
     output = generate_get_or_create(:x, [:i, :j], :(f(keyword = 1)))
     desired_result = quote
         x = if !(@isdefined(x))
-            GraphPPL.makevarref(f, __model__, __context__, GraphPPL.NodeCreationOptions(), :x, (i, j))
+            GraphPPL.make_variable_ref(f, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :x, (i, j))
         else
             x
         end
     end
-    TestUtils.@test_expression_generating output desired_result
+    @test_expression_generating output desired_result
 
     # Test 8: test error if un-unrollable index
     @test_throws MethodError generate_get_or_create(:x, 2, :(Normal()))
@@ -1478,8 +1492,9 @@ end
 
 @testitem "keyword_expressions_to_named_tuple" setup = [TestUtils] begin
     import MacroTools: @capture
-    using Distributions
     import GraphPPL: keyword_expressions_to_named_tuple, apply_pipeline, convert_to_kwargs_expression
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     expr = [:($(Expr(:kw, :in1, :y))), :($(Expr(:kw, :in2, :z)))]
     @test keyword_expressions_to_named_tuple(expr) == :((in1 = y, in2 = z))
@@ -1504,31 +1519,31 @@ end
 end
 
 @testitem "combine_broadcast_args" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: combine_broadcast_args
 
-    TestUtils.@test_expression_generating combine_broadcast_args([:μ, :σ], nothing) quote
+    using GraphPPL, MacroTools, Static, Distributions
+
+    @test_expression_generating combine_broadcast_args([:μ, :σ], nothing) quote
         args
     end
-    TestUtils.@test_expression_generating combine_broadcast_args([], [Expr(:kw, :μ, :μ), Expr(:kw, :σ, :σ)]) quote
+    @test_expression_generating combine_broadcast_args([], [Expr(:kw, :μ, :μ), Expr(:kw, :σ, :σ)]) quote
         NamedTuple{$(:μ, :σ)}(args)
     end
     # Both halves are sliced out of the broadcast closure's `args` tuple: the positional arguments come
     # first, the keyword values after them. Splicing the original expressions (`(μ, σ)`) would capture the
     # outer, un-broadcast collections instead of the per-element slots.
-    TestUtils.@test_expression_generating combine_broadcast_args([:μ, :σ], [Expr(:kw, :τ, :τ), Expr(:kw, :θ, :θ)]) quote
+    @test_expression_generating combine_broadcast_args([:μ, :σ], [Expr(:kw, :τ, :τ), Expr(:kw, :θ, :θ)]) quote
         GraphPPL.MixedArguments((args[1], args[2]), (τ = args[3], θ = args[4]))
     end
-    TestUtils.@test_expression_generating combine_broadcast_args([:μ], [Expr(:kw, :σ, :σ)]) quote
+    @test_expression_generating combine_broadcast_args([:μ], [Expr(:kw, :σ, :σ)]) quote
         GraphPPL.MixedArguments((args[1],), (σ = args[2],))
     end
 end
 
 @testitem "convert_tilde_expression" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: convert_tilde_expression, apply_pipeline
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: Test regular node creation input
     input = quote
@@ -1539,18 +1554,18 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x ~ Normal(0, 1)))),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ Normal(0, 1)))),
                 sum,
-                GraphPPL.proxylabel(:x, x, nothing, GraphPPL.True()),
+                GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
                 (
-                    GraphPPL.proxylabel(:anonymous, 0, nothing, GraphPPL.False()),
-                    GraphPPL.proxylabel(:anonymous, 1, nothing, GraphPPL.False())
+                    GraphPPL.proxy_label(:anonymous, 0, nothing, GraphPPL.False()),
+                    GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False())
                 )
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 2: Test regular node creation input with kwargs
     input = quote
@@ -1561,18 +1576,18 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x ~ sum(μ = 0, σ = 1)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ sum(μ = 0, σ = 1)),)),
                 sum,
-                GraphPPL.proxylabel(:x, x, nothing, GraphPPL.True()),
+                GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
                 (
-                    μ = GraphPPL.proxylabel(:anonymous, 0, nothing, GraphPPL.False()),
-                    σ = GraphPPL.proxylabel(:anonymous, 1, nothing, GraphPPL.False())
+                    μ = GraphPPL.proxy_label(:anonymous, 0, nothing, GraphPPL.False()),
+                    σ = GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False())
                 )
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 3: Test regular node creation with indexed input
     input = quote
@@ -1583,15 +1598,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x[i] ~ sum(μ[i], σ[i])))),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x[i] ~ sum(μ[i], σ[i])))),
                 sum,
-                GraphPPL.proxylabel(:x, x, (i,), GraphPPL.True()),
-                (GraphPPL.proxylabel(:μ, μ, (i,), GraphPPL.False()), GraphPPL.proxylabel(:σ, σ, (i,), GraphPPL.False()))
+                GraphPPL.proxy_label(:x, x, (i,), GraphPPL.True()),
+                (GraphPPL.proxy_label(:μ, μ, (i,), GraphPPL.False()), GraphPPL.proxy_label(:σ, σ, (i,), GraphPPL.False()))
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 4: Test node creation with anonymous variable
     input = quote
@@ -1607,23 +1622,23 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(z ~ Normal(x + 1, y)))),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(z ~ Normal(x + 1, y)))),
                 Normal,
-                GraphPPL.proxylabel(:z, z, nothing, GraphPPL.True()),
+                GraphPPL.proxy_label(:z, z, nothing, GraphPPL.True()),
                 (
-                    GraphPPL.proxylabel(
+                    GraphPPL.proxy_label(
                         :anonymous,
                         let anon_1 = GraphPPL.create_anonymous_variable!(__model__, __context__)
                             begin
                                 var"#node2", var"#var2" = GraphPPL.make_node!(
                                     __model__,
                                     __context__,
-                                    GraphPPL.NodeCreationOptions((; anonymous = true, created_by = :(z ~ Normal(x + 1, y)))),
+                                    GraphPPL.FactorNodeCreationOptions((; anonymous = true, created_by = :(z ~ Normal(x + 1, y)))),
                                     +,
-                                    GraphPPL.proxylabel(:anon_1, anon_1, nothing, GraphPPL.True()),
+                                    GraphPPL.proxy_label(:anon_1, anon_1, nothing, GraphPPL.True()),
                                     (
-                                        GraphPPL.proxylabel(:x, x, nothing, GraphPPL.False()),
-                                        GraphPPL.proxylabel(:anonymous, 1, nothing, GraphPPL.False())
+                                        GraphPPL.proxy_label(:x, x, nothing, GraphPPL.False()),
+                                        GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False())
                                     )
                                 )
                                 var"#var2"
@@ -1632,13 +1647,13 @@ end
                         nothing,
                         GraphPPL.False()
                     ),
-                    GraphPPL.proxylabel(:y, y, nothing, GraphPPL.False())
+                    GraphPPL.proxy_label(:y, y, nothing, GraphPPL.False())
                 )
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 5: Test node creation with non-function on rhs
 
@@ -1650,15 +1665,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x := y), is_deterministic = true)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x := y), is_deterministic = true)),
                 y,
-                GraphPPL.proxylabel(:x, x, nothing, GraphPPL.True()),
-                GraphPPL.proxylabel(:anonymous, $nothing, nothing, GraphPPL.False())
+                GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
+                GraphPPL.proxy_label(:anonymous, $nothing, nothing, GraphPPL.False())
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 6: Test node creation with non-function on rhs with indexed statement
 
@@ -1670,15 +1685,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x[i] := y), is_deterministic = true)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x[i] := y), is_deterministic = true)),
                 y,
-                GraphPPL.proxylabel(:x, x, (i,), GraphPPL.True()),
-                GraphPPL.proxylabel(:anonymous, $nothing, nothing, GraphPPL.False())
+                GraphPPL.proxy_label(:x, x, (i,), GraphPPL.True()),
+                GraphPPL.proxy_label(:anonymous, $nothing, nothing, GraphPPL.False())
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 7: Test node creation with non-function on rhs with multidimensional array
 
@@ -1690,15 +1705,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x[i, j] := y), is_deterministic = true)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x[i, j] := y), is_deterministic = true)),
                 y,
-                GraphPPL.proxylabel(:x, x, (i, j), GraphPPL.True()),
-                GraphPPL.proxylabel(:anonymous, $nothing, nothing, GraphPPL.False())
+                GraphPPL.proxy_label(:x, x, (i, j), GraphPPL.True()),
+                GraphPPL.proxy_label(:anonymous, $nothing, nothing, GraphPPL.False())
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 8: Test node creation with mixed args and kwargs on rhs
     input = quote
@@ -1709,24 +1724,24 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x ~ sum(1, 2; σ = 1, μ = 2)))),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ sum(1, 2; σ = 1, μ = 2)))),
                 sum,
-                GraphPPL.proxylabel(:x, x, nothing, GraphPPL.True()),
+                GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
                 GraphPPL.MixedArguments(
                     (
-                        GraphPPL.proxylabel(:anonymous, 1, nothing, GraphPPL.False()),
-                        GraphPPL.proxylabel(:anonymous, 2, nothing, GraphPPL.False())
+                        GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
+                        GraphPPL.proxy_label(:anonymous, 2, nothing, GraphPPL.False())
                     ),
                     (
-                        σ = GraphPPL.proxylabel(:anonymous, 1, nothing, GraphPPL.False()),
-                        μ = GraphPPL.proxylabel(:anonymous, 2, nothing, GraphPPL.False())
+                        σ = GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
+                        μ = GraphPPL.proxy_label(:anonymous, 2, nothing, GraphPPL.False())
                     )
                 )
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 9: Test node creation with additional options
     input = quote
@@ -1737,15 +1752,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(x ~ sum(μ, σ) where {q = q(μ)q(σ)}), q = q(μ)q(σ))),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ sum(μ, σ) where {q = q(μ)q(σ)}), q = q(μ)q(σ))),
                 sum,
-                GraphPPL.proxylabel(:x, x, nothing, GraphPPL.True()),
-                (GraphPPL.proxylabel(:μ, μ, nothing, GraphPPL.False()), GraphPPL.proxylabel(:σ, σ, nothing, GraphPPL.False()))
+                GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
+                (GraphPPL.proxy_label(:μ, μ, nothing, GraphPPL.False()), GraphPPL.proxy_label(:σ, σ, nothing, GraphPPL.False()))
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 10: Test node creation with kwargs and symbols_to_expression
     input = quote
@@ -1756,15 +1771,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(y ~ Normal(μ = x, σ = σ)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(y ~ Normal(μ = x, σ = σ)),)),
                 Normal,
-                GraphPPL.proxylabel(:y, y, nothing, GraphPPL.True()),
-                (μ = GraphPPL.proxylabel(:x, x, nothing, GraphPPL.False()), σ = GraphPPL.proxylabel(:σ, σ, nothing, GraphPPL.False()))
+                GraphPPL.proxy_label(:y, y, nothing, GraphPPL.True()),
+                (μ = GraphPPL.proxy_label(:x, x, nothing, GraphPPL.False()), σ = GraphPPL.proxy_label(:σ, σ, nothing, GraphPPL.False()))
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     input = quote
         y ~ prior() where {created_by = :(y ~ prior())}
@@ -1774,15 +1789,15 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(y ~ prior()),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(y ~ prior()),)),
                 prior,
-                GraphPPL.proxylabel(:y, y, nothing, GraphPPL.True()),
+                GraphPPL.proxy_label(:y, y, nothing, GraphPPL.True()),
                 ()
             )
             var"#var"
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 11: Test node creation with broadcasting call
     input = quote
@@ -1791,7 +1806,7 @@ end
     output = quote
         var"#broad" = (μ, σ)
         a = if !(@isdefined(a))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :a, GraphPPL.__combine_axes(var"#broad"...))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :a, GraphPPL.__combine_axes(var"#broad"...))
         else
             a
         end
@@ -1799,15 +1814,15 @@ end
             return GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(a .~ Normal(μ, σ)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(a .~ Normal(μ, σ)),)),
                 Normal,
                 ilhs,
-                GraphPPL.proxylabel(:anonymous, args, nothing, GraphPPL.False())
+                GraphPPL.proxy_label(:anonymous, args, nothing, GraphPPL.False())
             )
         end
         GraphPPL.__check_vectorized_input(var"#rvar#")
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 12: Test node creation with broadcasting call with kwargs
     input = quote
@@ -1816,7 +1831,7 @@ end
     output = quote
         var"#broad" = (μ, σ)
         a = if !(@isdefined(a))
-            GraphPPL.makevarref(Normal, __model__, __context__, GraphPPL.NodeCreationOptions(), :a, GraphPPL.__combine_axes(var"#broad"...))
+            GraphPPL.make_variable_ref(Normal, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :a, GraphPPL.__combine_axes(var"#broad"...))
         else
             a
         end
@@ -1824,16 +1839,16 @@ end
             return GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(a .~ Normal(μ = μ, σ = σ)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(a .~ Normal(μ = μ, σ = σ)),)),
                 Normal,
                 ilhs,
-                GraphPPL.proxylabel(:anonymous, NamedTuple{$(:μ, :σ)}(args), nothing, GraphPPL.False())
+                GraphPPL.proxy_label(:anonymous, NamedTuple{$(:μ, :σ)}(args), nothing, GraphPPL.False())
             )
         end
         GraphPPL.__check_vectorized_input(var"#rvar")
     end
 
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 13: Test node creation with broadcasting call with mixed args and kwargs
     input = quote
@@ -1842,8 +1857,8 @@ end
     output = quote
         var"#broad" = (a, b, μ, σ)
         out = if !(@isdefined(out))
-            GraphPPL.makevarref(
-                some_node, __model__, __context__, GraphPPL.NodeCreationOptions(), :out, GraphPPL.__combine_axes(var"#broad"...)
+            GraphPPL.make_variable_ref(
+                some_node, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), :out, GraphPPL.__combine_axes(var"#broad"...)
             )
         else
             out
@@ -1852,24 +1867,24 @@ end
             return GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.NodeCreationOptions((; created_by = :(out .~ some_node(a, b; μ = μ, σ = σ),))),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(out .~ some_node(a, b; μ = μ, σ = σ),))),
                 some_node,
                 ilhs,
                 GraphPPL.MixedArguments(
                     (
-                        GraphPPL.proxylabel(:args, args, (1,), GraphPPL.False()),
-                        GraphPPL.proxylabel(:args, args, (2,), GraphPPL.False())
+                        GraphPPL.proxy_label(:args, args, (1,), GraphPPL.False()),
+                        GraphPPL.proxy_label(:args, args, (2,), GraphPPL.False())
                     ),
                     (
-                        μ = GraphPPL.proxylabel(:args, args, (3,), GraphPPL.False()),
-                        σ = GraphPPL.proxylabel(:args, args, (4,), GraphPPL.False())
+                        μ = GraphPPL.proxy_label(:args, args, (3,), GraphPPL.False()),
+                        σ = GraphPPL.proxy_label(:args, args, (4,), GraphPPL.False())
                     )
                 )
             )
         end
         GraphPPL.__check_vectorized_input(var"#rvar")
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 
     # Test 14: Test node creation with splatting inside
     input = quote
@@ -1879,20 +1894,20 @@ end
         var"#node", var"#var" = GraphPPL.make_node!(
             __model__,
             __context__,
-            GraphPPL.NodeCreationOptions((; created_by = :(x ~ Normal(v...)),)),
+            GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ Normal(v...)),)),
             Normal,
-            GraphPPL.proxylabel(:x, x, nothing, GraphPPL.True()),
-            (GraphPPL.proxylabel(:v, GraphPPL.Splat(v), nothing, GraphPPL.False())...,)
+            GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
+            (GraphPPL.proxy_label(:v, GraphPPL.Splat(v), nothing, GraphPPL.False())...,)
         )
         var"#var"
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_tilde_expression) output
+    @test_expression_generating apply_pipeline(input, convert_tilde_expression) output
 end
 
 @testitem "options_vector_to_factoroptions" setup = [TestUtils] begin
-    using Distributions
-    using MacroTools
     import GraphPPL: options_vector_to_named_tuple
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: Test with empty input
     input = []
@@ -1920,36 +1935,34 @@ end
 end
 
 @testitem "model_macro_interior" setup = [TestUtils] begin
-    using Distributions
-    using LinearAlgebra
-    using MacroTools
-    using Static
+    using LinearAlgebra, MetaGraphsNext, Graphs
     import GraphPPL:
         model_macro_interior,
         create_model,
-        getcontext,
-        getorcreate!,
+        get_context,
+        get_or_create!,
         make_node!,
-        proxylabel,
+        proxy_label,
         add_terminated_submodel!,
-        NodeCreationOptions,
-        getproperties,
-        Context,
-        @model,
-        nv,
-        ne
+        VariableNodeCreationOptions,
+        FactorNodeCreationOptions,
+        get_variable_data,
+        get_factor_data,
+        Context
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test 1: Test regular node creation input
     @model function test_model(μ, σ)
         x ~ sum(μ, σ)
     end
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
-    μ = getorcreate!(model, ctx, :μ, nothing)
-    σ = getorcreate!(model, ctx, :σ, nothing)
-    make_node!(model, ctx, options, test_model, proxylabel(:μ, μ, nothing), (σ = σ,))
-    @test nv(model) == 4 && ne(model) == 3
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    μ = get_or_create!(model, ctx, :μ, nothing)
+    σ = get_or_create!(model, ctx, :σ, nothing)
+    make_node!(model, ctx, options, test_model, proxy_label(:μ, μ, nothing), (σ = σ,))
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == 4 && GraphPPL.num_edges(model) == 3
 
     # Test 2: Test regular node creation input with vector
     @model function test_model(μ, σ)
@@ -1960,19 +1973,17 @@ end
         y ~ x[1] + x[10]
     end
 
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
-    μ = getorcreate!(model, ctx, :μ, nothing)
-    σ = getorcreate!(model, ctx, :σ, nothing)
-    make_node!(model, ctx, options, test_model, proxylabel(:μ, μ, nothing), (σ = σ,))
-    x = ctx[test_model, 1][:x]
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    μ = get_or_create!(model, ctx, :μ, nothing)
+    σ = get_or_create!(model, ctx, :σ, nothing)
+    make_node!(model, ctx, options, test_model, proxy_label(:μ, μ, nothing), (σ = σ,))
+    x = GraphPPL.get_variable(GraphPPL.get_child(ctx, test_model, 1), :x)
     for i in x
-        @test isa(i, GraphPPL.NodeLabel) &&
-            isa(model[i], GraphPPL.NodeData) &&
-            isa(getproperties(model[i]), GraphPPL.VariableNodeProperties)
+        @test isa(i, GraphPPL.VariableNodeLabel) && isa(get_variable_data(model, i), GraphPPL.VariableNodeData)
     end
-    @test nv(model) == 24
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == 24
 
     # Test 3: Test regular node creation input with vector with illegal access
     @model function illegal_model(μ, σ)
@@ -1982,12 +1993,12 @@ end
         end
         y ~ x[1] + x[10] + x[11]
     end
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
-    μ = getorcreate!(model, ctx, :μ, nothing)
-    σ = getorcreate!(model, ctx, :σ, nothing)
-    @test_throws BoundsError make_node!(model, ctx, options, illegal_model, proxylabel(:μ, μ, nothing), (σ = σ,))
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    μ = get_or_create!(model, ctx, :μ, nothing)
+    σ = get_or_create!(model, ctx, :σ, nothing)
+    @test_throws BoundsError make_node!(model, ctx, options, illegal_model, proxy_label(:μ, μ, nothing), (σ = σ,))
 
     # Test 4: Test Composite nodes with different number of interfaces
     @model function foo(x, y)
@@ -1999,36 +2010,36 @@ end
             x ~ y + z
         end
     end
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
-    x = getorcreate!(model, ctx, :x, nothing)
-    y = getorcreate!(model, ctx, :y, nothing)
-    make_node!(model, ctx, options, foo, proxylabel(:x, x, nothing), (y = y,))
-    @test nv(model) == 4 && ne(model) == 3
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    x = get_or_create!(model, ctx, :x, nothing)
+    y = get_or_create!(model, ctx, :y, nothing)
+    make_node!(model, ctx, options, foo, proxy_label(:x, x, nothing), (y = y,))
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == 4 && GraphPPL.num_edges(model) == 3
 
     # Test 5: Test deep anonymous deterministic function collapses to single node
     @model function model_with_deep_anonymous_call(x, y)
         z ~ Normal(x, Matrix{Float64}(Diagonal(ones(4))))
         y ~ Normal(z, 1)
     end
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
-    x = getorcreate!(model, ctx, :x, nothing)
-    y = getorcreate!(model, ctx, :y, nothing)
-    newctx, _ = make_node!(model, ctx, options, model_with_deep_anonymous_call, proxylabel(:x, x, nothing), (y = y,))
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    x = get_or_create!(model, ctx, :x, nothing)
+    y = get_or_create!(model, ctx, :y, nothing)
+    newctx, _ = make_node!(model, ctx, options, model_with_deep_anonymous_call, proxy_label(:x, x, nothing), (y = y,))
 
     @test newctx isa Context
     @test newctx !== ctx
 
     collapsed_nodes = collect(
-        filter(collect(GraphPPL.variable_nodes(model))) do v
-            properties = GraphPPL.getproperties(model[v])
+        filter(collect(GraphPPL.get_variables(model))) do v
+            properties = GraphPPL.get_variable_data(model, v)
             return GraphPPL.is_constant(properties) && (
-                (GraphPPL.value(properties) isa Diagonal && GraphPPL.value(properties) == Diagonal(ones(4))) ||
-                (GraphPPL.value(properties) isa Vector && GraphPPL.value(properties) == ones(4)) ||
-                (GraphPPL.value(properties) isa Number && GraphPPL.value(properties) == 4)
+                (GraphPPL.get_value(properties) isa Diagonal && GraphPPL.get_value(properties) == Diagonal(ones(4))) ||
+                (GraphPPL.get_value(properties) isa Vector && GraphPPL.get_value(properties) == ones(4)) ||
+                (GraphPPL.get_value(properties) isa Number && GraphPPL.get_value(properties) == 4)
             )
         end
     )
@@ -2036,54 +2047,56 @@ end
 
     # in z ~ Normal(x, Matrix{Float64}(Diagonal(ones(4))))
     matrix_constant = only(
-        filter(collect(GraphPPL.variable_nodes(model))) do v
-            properties = GraphPPL.getproperties(model[v])
-            return GraphPPL.is_constant(properties) && GraphPPL.value(properties) == Matrix{Float64}(Diagonal(ones(4)))
+        filter(collect(GraphPPL.get_variables(model))) do v
+            properties = GraphPPL.get_variable_data(model, v)
+            return GraphPPL.is_constant(properties) && GraphPPL.get_value(properties) == Matrix{Float64}(Diagonal(ones(4)))
         end
     )
-    @test GraphPPL.value(GraphPPL.getproperties(model[matrix_constant])) == Matrix{Float64}(Diagonal(ones(4)))
+    @test GraphPPL.get_value(GraphPPL.get_variable_data(model, matrix_constant)) == Matrix{Float64}(Diagonal(ones(4)))
 
     # in y ~ Normal(z, 1)
     one_constant = only(
-        filter(collect(GraphPPL.variable_nodes(model))) do v
-            properties = GraphPPL.getproperties(model[v])
-            return GraphPPL.is_constant(properties) && GraphPPL.value(properties) == 1
+        filter(collect(GraphPPL.get_variables(model))) do v
+            properties = GraphPPL.get_variable_data(model, v)
+            return GraphPPL.is_constant(properties) && GraphPPL.get_value(properties) == 1
         end
     )
-    @test GraphPPL.value(GraphPPL.getproperties(model[one_constant])) == 1
+    @test GraphPPL.get_value(GraphPPL.get_variable_data(model, one_constant)) == 1
 
-    GraphPPL.prune!(model)
-    @test GraphPPL.nv(model) == 7 && GraphPPL.ne(model) == 6
+    connected_variables = count(v -> !isempty(GraphPPL.factor_neighbors(model, v)), GraphPPL.get_variables(model))
+    connected_factors = count(f -> !isempty(GraphPPL.variable_neighbors(model, f)), GraphPPL.get_factors(model))
+    @test connected_variables + connected_factors == 7 && GraphPPL.num_edges(model) == 6
 
     # Test add_terminated_submodel!
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
     for i in 1:10
-        getorcreate!(model, ctx, :y, i)
+        get_or_create!(model, ctx, :y, i)
     end
-    y = getorcreate!(model, ctx, :y, 1)
-    GraphPPL.add_terminated_submodel!(model, ctx, options, TestUtils.hgf, (y = y,), static(1))
-    @test haskey(ctx, :ω_2) && haskey(ctx, :x_1) && haskey(ctx, :x_2) && haskey(ctx, :x_3)
+    y = get_or_create!(model, ctx, :y, 1)
+    GraphPPL.add_terminated_submodel!(model, ctx, options, hgf, (y = y,), static(1))
+    @test GraphPPL.has_variable(ctx, :ω_2) && GraphPPL.has_variable(ctx, :x_1) && GraphPPL.has_variable(ctx, :x_2) && GraphPPL.has_variable(ctx, :x_3)
 
     # Test anonymous variable creation
-    model = TestUtils.create_test_model()
-    ctx = getcontext(model)
-    options = NodeCreationOptions()
+    model = create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
     for i in 1:10
-        getorcreate!(model, ctx, :x, i)
+        get_or_create!(model, ctx, :x, i)
     end
-    x_arr = getorcreate!(model, ctx, :x, 1)
-    y = getorcreate!(model, ctx, :y, nothing)
-    make_node!(model, ctx, options, TestUtils.anonymous_in_loop, proxylabel(:y, y, nothing), (x = x_arr,))
-    @test nv(model) == 67
+    x_arr = get_or_create!(model, ctx, :x, 1)
+    y = get_or_create!(model, ctx, :y, nothing)
+    make_node!(model, ctx, options, anonymous_in_loop, proxy_label(:y, y, nothing), (x = x_arr,))
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == 67
 end
 
 @testitem "ModelGenerator based constructor is being created" setup = [TestUtils] begin
-    using Distributions
     import GraphPPL: ModelGenerator
 
-    TestUtils.@model function foo(x, y)
+    using GraphPPL, MacroTools, Static, Distributions
+
+    @model function foo(x, y)
         x ~ y + 1
     end
 
@@ -2092,9 +2105,10 @@ end
     @test foo(x = 1, y = 1) isa ModelGenerator
 end
 
-@testitem "`default_backend` should be set from the `model_macro_interior`" setup = [TestUtils] begin
-    using Distributions
-    import GraphPPL: default_backend, model_macro_interior
+@testitem "`default_strategy` should be set from the `model_macro_interior`" setup = [TestUtils] begin
+    import GraphPPL: default_strategy, model_macro_interior
+
+    using GraphPPL, MacroTools, Static, Distributions
 
     model_spec = quote
         function hello(a, b, c)
@@ -2102,13 +2116,15 @@ end
         end
     end
 
-    eval(model_macro_interior(TestUtils.TestGraphPPLBackend, model_spec))
+    eval(model_macro_interior(TestUtils.TestGraphPPLStrategy, model_spec))
 
-    @test default_backend(hello) === TestUtils.TestGraphPPLBackend()
+    @test default_strategy(hello) === TestUtils.TestGraphPPLStrategy()
 end
 
-@testitem "error message for other number of interfaces" setup = [TestUtils] begin
+@testitem "error message for other number of interfaces" begin
+    using GraphPPL
     using Distributions
+
     import GraphPPL: @model
 
     @model function somemodel(a, b, c)
@@ -2124,8 +2140,8 @@ end
     @test !isnothing(GraphPPL.create_model(somemodel(a = 1, b = 2)))
 end
 
-@testitem "model should warn users against incorrect usages of `=` operator with random variables" setup = [TestUtils] begin
-    using Distributions
+@testitem "model should warn users against incorrect usages of `=` operator with random variables" begin
+    using GraphPPL, Distributions
     import GraphPPL: @model
 
     @model function somemodel()
@@ -2139,10 +2155,10 @@ end
     )
 end
 
-@testitem "`@model` should reject keyword arguments in the model signature" begin
+@testitem "`@model` should reject keyword arguments in the model signature" setup = [TestUtils] begin
     import GraphPPL: model_macro_interior
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Keyword arguments used to be parsed and then silently dropped with only a warning, so the body
     # never saw them and the user's only signal was a later `UndefVarError`
@@ -2151,15 +2167,15 @@ end
     end)
 
     @test_throws "does not support keyword arguments in the model signature" model_macro_interior(
-        TestUtils.TestGraphPPLBackend, kwargs_spec
+        TestUtils.TestGraphPPLStrategy, kwargs_spec
     )
     # the offending keyword arguments are named, and the supported form is shown
-    @test_throws "but got 2: a, b" model_macro_interior(TestUtils.TestGraphPPLBackend, kwargs_spec)
-    @test_throws "model_with_kwargs(x)" model_macro_interior(TestUtils.TestGraphPPLBackend, kwargs_spec)
+    @test_throws "but got 2: a, b" model_macro_interior(TestUtils.TestGraphPPLStrategy, kwargs_spec)
+    @test_throws "model_with_kwargs(x)" model_macro_interior(TestUtils.TestGraphPPLStrategy, kwargs_spec)
 
     # positional-only signatures are unaffected
     positional_spec = :(function model_without_kwargs(x, a)
         y ~ Normal(x, a)
     end)
-    @test model_macro_interior(TestUtils.TestGraphPPLBackend, positional_spec) isa Expr
+    @test model_macro_interior(TestUtils.TestGraphPPLStrategy, positional_spec) isa Expr
 end

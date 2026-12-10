@@ -1,16 +1,16 @@
 """
     FactorNodeCreationOptions(namedtuple)
 
-Options for creating a node in a probabilistic graphical model. These are typically coming from the `where {}` block 
+Options for creating a factor node in a probabilistic graphical model. These are typically coming from the `where {}` block
 in the `@model` macro, but can also be created manually. Expects a `NamedTuple` as an input.
+The model gives the options to `on_factor!` of each plugin.
 
 # Fields
-- `options::N`: A NamedTuple or `nothing` containing node creation options like `kind`, `value`, etc.
+- `options::N`: A NamedTuple or `nothing`.
 
 # Examples
 ```julia
-# Create options for a constant node
-options = FactorNodeCreationOptions(value = 5, kind = :constant)
+options = FactorNodeCreationOptions(created_by = :(x ~ Normal(0, 1)))
 
 # Create empty options
 empty_options = FactorNodeCreationOptions(nothing)
@@ -20,84 +20,91 @@ struct FactorNodeCreationOptions{N}
     options::N
 end
 
+"""
+    VariableNodeCreationOptions(namedtuple)
+
+Options for creating a variable node in a probabilistic graphical model. Expects a `NamedTuple` as an input.
+The model reads the core fields `kind`, `value`, and `link` from the options. The model gives the options to
+`on_variable!` of each plugin, so a plugin can read its own keys, for example `factorized`.
+
+# Fields
+- `options::N`: A NamedTuple or `nothing`.
+
+# Examples
+```julia
+options = VariableNodeCreationOptions(kind = :data, factorized = true)
+
+# Create empty options
+empty_options = VariableNodeCreationOptions(nothing)
+```
+"""
+struct VariableNodeCreationOptions{N}
+    options::N
+end
+
 const EmptyFactorNodeCreationOptions = FactorNodeCreationOptions{Nothing}(nothing)
+const EmptyVariableNodeCreationOptions = VariableNodeCreationOptions{Nothing}(nothing)
 
-"""
-    FactorNodeCreationOptions(; kwargs...)
+for T in (:FactorNodeCreationOptions, :VariableNodeCreationOptions)
+    @eval begin
+        $T(; kwargs...) = convert($T, kwargs)
 
-Create a `FactorNodeCreationOptions` instance from keyword arguments.
+        Base.convert(::Type{$T}, ::@Kwargs{}) = $T(nothing)
+        Base.convert(::Type{$T}, options) = $T(NamedTuple(options))
+        Base.convert(::Type{$T}, options::$T) = options
 
-# Examples
-```julia
-options = FactorNodeCreationOptions(kind = :random, value = 0.5)
-```
-"""
-FactorNodeCreationOptions(; kwargs...) = convert(FactorNodeCreationOptions, kwargs)
+        Base.haskey(options::$T, key::Symbol) = haskey(options.options, key)
+        Base.getindex(options::$T, keys...) = getindex(options.options, keys...)
+        Base.getindex(options::$T, keys::NTuple{N, Symbol}) where {N} = $T(getindex(options.options, keys))
+        Base.keys(options::$T) = keys(options.options)
+        Base.get(options::$T, key::Symbol, default) = get(options.options, key, default)
 
-Base.convert(::Type{FactorNodeCreationOptions}, ::@Kwargs{}) = FactorNodeCreationOptions(nothing)
-Base.convert(::Type{FactorNodeCreationOptions}, options) = FactorNodeCreationOptions(NamedTuple(options))
+        # Fast fallback for empty options
+        Base.haskey(::$T{Nothing}, key::Symbol) = false
+        Base.getindex(::$T{Nothing}, keys...) = error("type `$($T){Nothing}` has no field $(keys)")
+        Base.keys(::$T{Nothing}) = ()
+        Base.get(::$T{Nothing}, key::Symbol, default) = default
 
-Base.haskey(options::FactorNodeCreationOptions, key::Symbol) = haskey(options.options, key)
-Base.getindex(options::FactorNodeCreationOptions, keys...) = getindex(options.options, keys...)
-Base.getindex(options::FactorNodeCreationOptions, keys::NTuple{N, Symbol}) where {N} =
-    FactorNodeCreationOptions(getindex(options.options, keys))
-Base.keys(options::FactorNodeCreationOptions) = keys(options.options)
-Base.get(options::FactorNodeCreationOptions, key::Symbol, default) = get(options.options, key, default)
+        with_options(::$T{Nothing}, options::NamedTuple) = $T(options)
+        with_options(options::$T, extra::NamedTuple) = $T((; options.options..., extra...))
 
-# Fast fallback for empty options
-Base.haskey(::FactorNodeCreationOptions{Nothing}, key::Symbol) = false
-Base.getindex(::FactorNodeCreationOptions{Nothing}, keys...) = error("type `FactorNodeCreationOptions{Nothing}` has no field $(keys)")
-Base.keys(::FactorNodeCreationOptions{Nothing}) = ()
-Base.get(::FactorNodeCreationOptions{Nothing}, key::Symbol, default) = default
+        without_options(::$T{Nothing}, ::Val) = $T(nothing)
 
-"""
-    withopts(options::FactorNodeCreationOptions, extra::NamedTuple) -> FactorNodeCreationOptions
-
-Combine existing `FactorNodeCreationOptions` with additional options in `extra`.
-Returns a new `FactorNodeCreationOptions` instance with merged options.
-
-# Arguments
-- `options::FactorNodeCreationOptions`: Existing options
-- `extra::NamedTuple`: Additional options to add
-
-# Returns
-A new `FactorNodeCreationOptions` with combined options.
-
-# Examples
-```julia
-original = FactorNodeCreationOptions(kind = :random)
-extended = withopts(original, (value = 0.5,))
-```
-"""
-withopts(::FactorNodeCreationOptions{Nothing}, options::NamedTuple) = FactorNodeCreationOptions(options)
-withopts(options::FactorNodeCreationOptions, extra::NamedTuple) = FactorNodeCreationOptions((; options.options..., extra...))
-
-"""
-    withoutopts(options::FactorNodeCreationOptions, ::Val{K}) -> FactorNodeCreationOptions
-
-Create a new `FactorNodeCreationOptions` with specified keys removed.
-
-# Arguments
-- `options::FactorNodeCreationOptions`: Existing options
-- `::Val{K}`: Keys to remove, as a value type of tuple of symbols
-
-# Returns
-A new `FactorNodeCreationOptions` with specified keys removed.
-
-# Examples
-```julia
-options = FactorNodeCreationOptions(kind = :random, value = 0.5)
-filtered = withoutopts(options, Val((:value,)))  # Removes the :value key
-```
-"""
-withoutopts(::FactorNodeCreationOptions{Nothing}, ::Val) = FactorNodeCreationOptions(nothing)
-
-function withoutopts(options::FactorNodeCreationOptions, ::Val{K}) where {K}
-    newoptions = options.options[filter(key -> key ∉ K, keys(options.options))]
-    # Should be compiled out, there are tests for it
-    if isempty(newoptions)
-        return FactorNodeCreationOptions(nothing)
-    else
-        return FactorNodeCreationOptions(newoptions)
+        function without_options(options::$T, ::Val{K}) where {K}
+            newoptions = options.options[filter(key -> key ∉ K, keys(options.options))]
+            # Should be compiled out, there are tests for it
+            if isempty(newoptions)
+                return $T(nothing)
+            else
+                return $T(newoptions)
+            end
+        end
     end
 end
+
+"""
+    with_options(options, extra::NamedTuple)
+
+Combine the node creation `options` with the additional options in `extra`.
+Returns new options of the same type.
+
+# Examples
+```julia
+original = FactorNodeCreationOptions(created_by = :(x ~ Normal(0, 1)))
+extended = with_options(original, (tag = :prior,))
+```
+"""
+function with_options end
+
+"""
+    without_options(options, ::Val{K})
+
+Returns new node creation options of the same type, without the keys `K`.
+
+# Examples
+```julia
+options = VariableNodeCreationOptions(kind = :random, value = 0.5)
+filtered = without_options(options, Val((:value,)))  # Removes the :value key
+```
+"""
+function without_options end

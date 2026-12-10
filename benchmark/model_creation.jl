@@ -101,10 +101,10 @@ function create_hierarchical_model(length::Int, constraints = nothing)
         GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints))
     end
     return GraphPPL.create_model(GraphPPL.with_plugins(hgf(length = length), plugins)) do model, ctx
-        κ = GraphPPL.getorcreate!(model, ctx, :κ, nothing)
-        ω = GraphPPL.getorcreate!(model, ctx, :ω, nothing)
-        θ = GraphPPL.getorcreate!(model, ctx, :θ, nothing)
-        x_begin = GraphPPL.getorcreate!(model, ctx, :x_begin, nothing)
+        κ = GraphPPL.get_or_create!(model, ctx, :κ, nothing)
+        ω = GraphPPL.get_or_create!(model, ctx, :ω, nothing)
+        θ = GraphPPL.get_or_create!(model, ctx, :θ, nothing)
+        x_begin = GraphPPL.get_or_create!(model, ctx, :x_begin, nothing)
         return (; κ = κ, ω = ω, θ = θ, x_begin = x_begin)
     end
 end
@@ -140,8 +140,8 @@ function create_recursive_model(depth::Int, constraints = nothing)
         GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints))
     end
     return GraphPPL.create_model(GraphPPL.with_plugins(recursive_model(depth = depth), plugins)) do model, ctx
-        y = GraphPPL.getorcreate!(model, ctx, :y, nothing)
-        μ = GraphPPL.getorcreate!(model, ctx, :μ, nothing)
+        y = GraphPPL.get_or_create!(model, ctx, :y, nothing)
+        μ = GraphPPL.get_or_create!(model, ctx, :μ, nothing)
         return (; y = y, μ = μ)
     end
 end
@@ -203,8 +203,8 @@ function create_neural_net_model(n::Int, constraints = nothing)
         GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints))
     end
     return GraphPPL.create_model(GraphPPL.with_plugins(neural_net(h_size = n), plugins)) do model, ctx
-        in = GraphPPL.datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = :data), :in, rand(10))
-        out = GraphPPL.datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = :data), :out, rand(5))
+        in = GraphPPL.data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :in, rand(10))
+        out = GraphPPL.data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :out, rand(5))
         return (; in = in, out = out)
     end
 end

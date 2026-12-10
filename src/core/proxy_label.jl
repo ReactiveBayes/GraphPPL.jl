@@ -27,67 +27,69 @@ is_proxied(::Type{T}) where {T <: VariableNodeLabel} = True()
 is_proxied(::Type{T}) where {T <: ProxyLabel} = True()
 is_proxied(::Type{T}) where {T <: AbstractArray} = is_proxied(eltype(T))
 
-proxylabel(name::Symbol, proxied::Splat{T}, index, maycreate) where {T} =
-    [proxylabel(name, proxiedelement, index, maycreate) for proxiedelement in proxied.collection]
+proxy_label(name::Symbol, proxied::Splat{T}, index, maycreate) where {T} =
+    [proxy_label(name, proxiedelement, index, maycreate) for proxiedelement in proxied.collection]
 
-# By default, `proxylabel` set `maycreate` to `False`
-proxylabel(name::Symbol, proxied, index) = proxylabel(name, proxied, index, False())
-proxylabel(name::Symbol, proxied, index, maycreate) = proxylabel(is_proxied(proxied), name, proxied, index, maycreate)
+# By default, `proxy_label` set `maycreate` to `False`
+proxy_label(name::Symbol, proxied, index) = proxy_label(name, proxied, index, False())
+proxy_label(name::Symbol, proxied, index, maycreate) = proxy_label(is_proxied(proxied), name, proxied, index, maycreate)
 
 # In case if `is_proxied` returns `False` we simply return the original object, because the object cannot be proxied
-proxylabel(::False, name::Symbol, proxied::Any, index::Nothing, maycreate) = proxied
-proxylabel(::False, name::Symbol, proxied::Any, index::Tuple, maycreate) = proxied[index...]
+proxy_label(::False, name::Symbol, proxied::Any, index::Nothing, maycreate) = proxied
+proxy_label(::False, name::Symbol, proxied::Any, index::Tuple, maycreate) = proxied[index...]
 
 # In case if `is_proxied` returns `True`, we wrap the object into the `ProxyLabel` for later `unroll`-ing
-function proxylabel(::True, name::Symbol, proxied::Any, index::Any, maycreate::Any)
+function proxy_label(::True, name::Symbol, proxied::Any, index::Any, maycreate::Any)
     return ProxyLabel(name, proxied, index, maycreate)
 end
 
 # In case if `proxied` is another `ProxyLabel` we take `|` operation with its `maycreate` to lift it further
 # This is a useful operation for `datalabels`, since they define `maycreate = True()` on their creation time
 # That means that all subsequent usages of data labels will always create a new label, even when used on right hand side from `~`
-function proxylabel(::True, name::Symbol, proxied::ProxyLabel, index::Any, maycreate::Any)
+function proxy_label(::True, name::Symbol, proxied::ProxyLabel, index::Any, maycreate::Any)
     return ProxyLabel(name, proxied, index, proxied.maycreate | maycreate)
 end
 
-getname(label::ProxyLabel) = label.name
-index(label::ProxyLabel) = label.index
+get_name(label::ProxyLabel) = label.name
+get_index(label::ProxyLabel) = label.index
 
 # This function allows to overwrite the `maycreate` flag on a proxy label, might be useful for situations where code should
 # definitely not create a new variable, e.g in the variational constraints plugin
-set_maycreate(proxylabel::ProxyLabel, maycreate::Union{True, False}) =
-    ProxyLabel(proxylabel.name, proxylabel.proxied, proxylabel.index, maycreate)
-set_maycreate(something, maycreate::Union{True, False}) = something
+set_may_create(proxy_label::ProxyLabel, maycreate::Union{True, False}) =
+    ProxyLabel(proxy_label.name, proxy_label.proxied, proxy_label.index, maycreate)
+set_may_create(something, maycreate::Union{True, False}) = something
 
 function unroll(something)
     return something
 end
 
-function unroll(proxylabel::ProxyLabel)
-    return unroll(proxylabel, proxylabel.proxied, proxylabel.index, proxylabel.maycreate, proxylabel.index)
+function unroll(proxy_label::ProxyLabel)
+    return unroll(proxy_label, proxy_label.proxied, proxy_label.index, proxy_label.maycreate, proxy_label.index)
 end
 
-function unroll(proxylabel::ProxyLabel, proxied::ProxyLabel, index, maycreate, liftedindex)
+function unroll(proxy_label::ProxyLabel, proxied::ProxyLabel, index, maycreate, liftedindex)
     # In case of a chain of proxy-labels we should lift the index, that potentially might 
     # be used to create a new collection of variables
     liftedindex = lift_index(maycreate, index, liftedindex)
     unrolled = unroll(proxied, proxied.proxied, proxied.index, proxied.maycreate, liftedindex)
-    return checked_getindex(unrolled, index)
+    return checked_getindex(unrolled, index, proxied.name)
 end
 
-function unroll(proxylabel::ProxyLabel, something::Any, index, maycreate, liftedindex)
-    return checked_getindex(something, index)
+function unroll(proxy_label::ProxyLabel, something::Any, index, maycreate, liftedindex)
+    return checked_getindex(something, index, proxy_label.name)
 end
 
 checked_getindex(something, index::FunctionalIndex) = Base.getindex(something, index)
 checked_getindex(something, index::Tuple) = Base.getindex(something, index...)
 checked_getindex(something, index::Nothing) = something
 
-checked_getindex(nodelabel::VariableNodeLabel, index::Nothing) = nodelabel
-checked_getindex(nodelabel::VariableNodeLabel, index::Tuple) =
-    error("Indexing a single node label `$(getname(nodelabel))` with an index `[$(join(index, ", "))]` is not allowed.")
-checked_getindex(nodelabel::VariableNodeLabel, index) =
-    error("Indexing a single node label `$(getname(nodelabel))` with an index `$index` is not allowed.")
+# A label has no name. The caller gives the name of the variable for the error message.
+checked_getindex(something, index, name::Symbol) = checked_getindex(something, index)
+checked_getindex(nodelabel::VariableNodeLabel, index::Nothing, name::Symbol) = nodelabel
+checked_getindex(nodelabel::VariableNodeLabel, index::Tuple, name::Symbol) =
+    error("Indexing a single node label `$(name)` with an index `[$(join(index, ", "))]` is not allowed.")
+checked_getindex(nodelabel::VariableNodeLabel, index, name::Symbol) =
+    error("Indexing a single node label `$(name)` with an index `$index` is not allowed.")
 
 """
 The `lift_index` function "lifts" (or tracks) the index that is going to be used to determine the shape of the container upon creation
@@ -102,7 +104,7 @@ lift_index(::True, ::Nothing, previous) = previous
 lift_index(::True, current, previous) = current
 lift_index(::False, current, previous) = previous
 
-Base.show(io::IO, proxy::ProxyLabel) = show_proxy(io, getname(proxy), index(proxy))
+Base.show(io::IO, proxy::ProxyLabel) = show_proxy(io, get_name(proxy), get_index(proxy))
 show_proxy(io::IO, name::Symbol, index::Nothing) = print(io, name)
 show_proxy(io::IO, name::Symbol, index::Tuple) = print(io, name, "[", join(index, ","), "]")
 show_proxy(io::IO, name::Symbol, index::Any) = print(io, name, "[", index, "]")
@@ -130,17 +132,11 @@ Base.getindex(proxy::ProxyLabel, indices...) = getindex(indexed_last(proxy), ind
 Base.size(proxy::ProxyLabel) = size(indexed_last(proxy))
 Base.broadcastable(proxy::ProxyLabel) = Base.broadcastable(indexed_last(proxy))
 
-"""
-    postprocess_returnval(context::ContextInterface, proxy::ProxyLabel)
-
-Postprocess the return value of a proxy label. By default, postprocess the proxied object.
-"""
-function postprocess_returnval(context::ContextInterface, proxy::ProxyLabel)
-    return postprocess_returnval(context, indexed_last(proxy))
-end
+# The return value of a context keeps the proxied object, not the proxy (`set_return_value!`).
+postprocess_return_value(proxy::ProxyLabel) = postprocess_return_value(indexed_last(proxy))
 
 """Similar to `Base.last` when applied on `ProxyLabel`, but also applies `checked_getindex` while unrolling"""
 function indexed_last end
 
-indexed_last(proxy::ProxyLabel) = checked_getindex(indexed_last(proxy.proxied), proxy.index)
+indexed_last(proxy::ProxyLabel) = checked_getindex(indexed_last(proxy.proxied), proxy.index, proxy.name)
 indexed_last(something)         = something

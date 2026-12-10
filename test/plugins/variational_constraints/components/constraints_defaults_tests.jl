@@ -6,8 +6,8 @@
         getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
-        hasextra,
-        getextra,
+        has_extra,
+        get_extra,
         UnspecifiedConstraints
 
     @test default_constraints(TestUtils.simple_model) == UnspecifiedConstraints
@@ -18,12 +18,12 @@
     )
 
     model = create_model(with_plugins(TestUtils.contains_default_constraints(), PluginsCollection(VariationalConstraintsPlugin())))
-    ctx = GraphPPL.getcontext(model)
+    ctx = GraphPPL.get_context(model)
     # Test that default constraints are applied
     for i in 1:10
-        node = model[ctx[TestUtils.model_with_default_constraints, i][TestUtils.NormalMeanVariance, 1]]
-        @test hasextra(node, :factorization_constraint_indices)
-        @test Tuple.(getextra(node, :factorization_constraint_indices)) == ((1,), (2,), (3,))
+        node = TestUtils.node_data(model, GraphPPL.get_factor_node(GraphPPL.get_child(ctx, TestUtils.model_with_default_constraints, i), TestUtils.NormalMeanVariance, 1))
+        @test has_extra(node, :factorization_constraint_indices)
+        @test Tuple.(get_extra(node, :factorization_constraint_indices)) == ((1,), (2,), (3,))
     end
 
     # Test that default constraints are not applied if we specify constraints in the context
@@ -33,11 +33,11 @@
         end
     end
     model = create_model(with_plugins(TestUtils.contains_default_constraints(), PluginsCollection(VariationalConstraintsPlugin(c))))
-    ctx = GraphPPL.getcontext(model)
+    ctx = GraphPPL.get_context(model)
     for i in 1:10
-        node = model[ctx[TestUtils.model_with_default_constraints, i][TestUtils.NormalMeanVariance, 1]]
-        @test hasextra(node, :factorization_constraint_indices)
-        @test Tuple.(getextra(node, :factorization_constraint_indices)) == ((1, 2), (3,))
+        node = TestUtils.node_data(model, GraphPPL.get_factor_node(GraphPPL.get_child(ctx, TestUtils.model_with_default_constraints, i), TestUtils.NormalMeanVariance, 1))
+        @test has_extra(node, :factorization_constraint_indices)
+        @test Tuple.(get_extra(node, :factorization_constraint_indices)) == ((1, 2), (3,))
     end
 
     # Test that default constraints are not applied if we specify constraints for a specific instance of the submodel
@@ -47,14 +47,14 @@
         end
     end
     model = create_model(with_plugins(TestUtils.contains_default_constraints(), PluginsCollection(VariationalConstraintsPlugin(c))))
-    ctx = GraphPPL.getcontext(model)
+    ctx = GraphPPL.get_context(model)
     for i in 1:10
-        node = model[ctx[TestUtils.model_with_default_constraints, i][TestUtils.NormalMeanVariance, 1]]
-        @test hasextra(node, :factorization_constraint_indices)
+        node = TestUtils.node_data(model, GraphPPL.get_factor_node(GraphPPL.get_child(ctx, TestUtils.model_with_default_constraints, i), TestUtils.NormalMeanVariance, 1))
+        @test has_extra(node, :factorization_constraint_indices)
         if i == 1
-            @test Tuple.(getextra(node, :factorization_constraint_indices)) == ((1, 2), (3,))
+            @test Tuple.(get_extra(node, :factorization_constraint_indices)) == ((1, 2), (3,))
         else
-            @test Tuple.(getextra(node, :factorization_constraint_indices)) == ((1,), (2,), (3,))
+            @test Tuple.(get_extra(node, :factorization_constraint_indices)) == ((1,), (2,), (3,))
         end
     end
 end

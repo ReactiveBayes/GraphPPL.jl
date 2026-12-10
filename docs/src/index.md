@@ -13,9 +13,10 @@ Pages = [
   "nested_models.md",
   "plugins/constraint_specification.md",
   "plugins/overview.md",
+  "migration_4_to_5.md",
   "migration_3_to_4.md",
   "developers_guide.md",
-  "custom_backend.md"
+  "custom_strategy.md"
 ]
 Depth = 2
 ```

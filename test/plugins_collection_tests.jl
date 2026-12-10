@@ -1,81 +1,115 @@
-@testitem "Unknown types should have unknown plugin type" begin
-    import GraphPPL: plugin_type, UnknownPluginType
+@testitem "PluginsCollection: construction and iteration" begin
+    import GraphPPL: PluginsCollection, add_plugin
 
-    struct SomeArbitraryType end
-
-    @test @inferred(plugin_type(SomeArbitraryType())) === UnknownPluginType()
-end
-
-@testitem "PluginsCollection" begin
-    import GraphPPL: PluginsCollection, AbstractPluginTraitType, plugin_type, UnknownPluginType
+    struct APlugin1 end
+    struct APlugin2 end
 
     @test isempty(PluginsCollection())
+    @test length(PluginsCollection()) == 0
 
-    struct APluginOfUnknownType end
+    # Any value can be a plugin. A plugin that implements no hook does nothing.
+    @test !isempty(@inferred(PluginsCollection((APlugin1(),))))
 
-    # It should not be possible to add a plugin of unknown type
-    @test plugin_type(APluginOfUnknownType()) === UnknownPluginType()
-    @test_throws ErrorException PluginsCollection((APluginOfUnknownType(),))
+    @test @inferred(PluginsCollection() + APlugin1() + APlugin2()) === PluginsCollection((APlugin1(), APlugin2()))
+    @test @inferred(PluginsCollection(APlugin1(), APlugin2())) === PluginsCollection((APlugin1(), APlugin2()))
+    @test @inferred(PluginsCollection(APlugin1())) === PluginsCollection((APlugin1(),))
+    @test @inferred(add_plugin(PluginsCollection(APlugin1()), APlugin2())) === PluginsCollection((APlugin1(), APlugin2()))
 
-    struct ArbutraryPluginType <: AbstractPluginTraitType end
+    @test collect(PluginsCollection((APlugin1(), APlugin2()))) == [APlugin1(), APlugin2()]
+    @test length(PluginsCollection((APlugin1(), APlugin2()))) == 2
 
-    struct APluginOfArbitraryPluginType end
-
-    GraphPPL.plugin_type(::APluginOfArbitraryPluginType) = ArbutraryPluginType()
-
-    @test !isempty(@inferred(PluginsCollection((APluginOfArbitraryPluginType(),))))
-
-    struct APluginOfArbitraryPluginType1 end
-    struct APluginOfArbitraryPluginType2 end
-
-    GraphPPL.plugin_type(::APluginOfArbitraryPluginType1) = ArbutraryPluginType()
-    GraphPPL.plugin_type(::APluginOfArbitraryPluginType2) = ArbutraryPluginType()
-
-    @test @inferred(PluginsCollection() + APluginOfArbitraryPluginType1() + APluginOfArbitraryPluginType2()) ===
-        PluginsCollection((APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2()))
-    @test @inferred(PluginsCollection(APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2())) ===
-        PluginsCollection((APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2()))
-    @test @inferred(PluginsCollection(APluginOfArbitraryPluginType1())) === PluginsCollection((APluginOfArbitraryPluginType1(),))
-    @test @inferred(PluginsCollection(APluginOfArbitraryPluginType2())) === PluginsCollection((APluginOfArbitraryPluginType2(),))
-
-    @test collect(PluginsCollection((APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2()))) ==
-        [APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2()]
-    for (k, plugin) in enumerate(PluginsCollection((APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2())))
-        if k == 1
-            @test plugin === APluginOfArbitraryPluginType1()
-        elseif k == 2
-            @test plugin === APluginOfArbitraryPluginType2()
-        else
-            @test false
-        end
-        k = k + 1
-    end
-
-    @test @inferred(
-        PluginsCollection(APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2()) +
-            PluginsCollection(APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2())
-    ) === PluginsCollection(
-        APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2(), APluginOfArbitraryPluginType1(), APluginOfArbitraryPluginType2()
-    )
+    @test @inferred(PluginsCollection(APlugin1(), APlugin2()) + PluginsCollection(APlugin1(), APlugin2())) ===
+        PluginsCollection(APlugin1(), APlugin2(), APlugin1(), APlugin2())
 end
 
-@testitem "PluginsCollection filtering and getters" begin
-    import GraphPPL: PluginsCollection, AbstractPluginTraitType, plugin_type, UnknownPluginType, UnionPluginType
+@testitem "PluginsCollection: plugin types are part of the collection type" begin
+    import GraphPPL: PluginsCollection, plugin_types
 
-    struct ArbitraryPluginType1 <: AbstractPluginTraitType end
-    struct ArbitraryPluginType2 <: AbstractPluginTraitType end
+    struct APlugin1 end
+    struct APlugin2 end
 
-    struct ArbitraryPlugin1 end
-    struct ArbitraryPlugin2 end
+    collection = PluginsCollection(APlugin1(), APlugin2())
 
-    GraphPPL.plugin_type(::ArbitraryPlugin1) = ArbitraryPluginType1()
-    GraphPPL.plugin_type(::ArbitraryPlugin2) = ArbitraryPluginType2()
+    @test plugin_types(typeof(collection)) === Tuple{APlugin1, APlugin2}
+    @test plugin_types(typeof(PluginsCollection())) === Tuple{}
+end
 
-    collection = @inferred(PluginsCollection(ArbitraryPlugin1(), ArbitraryPlugin2()))
+@testitem "PluginsCollection: hooks run in the sequence of the collection, after the storage adds the element" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL:
+        PluginsCollection,
+        create_model,
+        get_variable_data,
+        get_factor_data,
+        has_edge,
+        VariableNodeLabel,
+        FactorNodeLabel
 
-    @test_throws ErrorException filter(UnknownPluginType(), collection)
-    @test @inferred(filter(ArbitraryPluginType1(), collection)) === PluginsCollection(ArbitraryPlugin1())
-    @test @inferred(filter(ArbitraryPluginType2(), collection)) === PluginsCollection(ArbitraryPlugin2())
-    @test @inferred(filter(UnionPluginType(ArbitraryPluginType1(), ArbitraryPluginType2()), collection)) ===
-        PluginsCollection(ArbitraryPlugin1(), ArbitraryPlugin2())
+    # A plugin that records each hook call. It also records if the element was in the model when the hook ran.
+    struct RecordingPlugin
+        name::Symbol
+        log::Vector{Any}
+    end
+
+    function GraphPPL.on_variable!(plugin::RecordingPlugin, model, label::VariableNodeLabel, options)
+        get_variable_data(model, label) # throws if the storage does not have the variable
+        push!(plugin.log, (plugin.name, :variable, label))
+    end
+
+    function GraphPPL.on_factor!(plugin::RecordingPlugin, model, label::FactorNodeLabel, options)
+        get_factor_data(model, label) # throws if the storage does not have the factor
+        push!(plugin.log, (plugin.name, :factor, label))
+    end
+
+    function GraphPPL.on_edge!(plugin::RecordingPlugin, model, variable::VariableNodeLabel, factor::FactorNodeLabel)
+        @test has_edge(model, variable, factor)
+        push!(plugin.log, (plugin.name, :edge, (variable, factor)))
+    end
+
+    function GraphPPL.on_model!(plugin::RecordingPlugin, model)
+        push!(plugin.log, (plugin.name, :model, nothing))
+    end
+
+    @model function a_model()
+        x ~ Normal(0, 1)
+    end
+
+    calls = []
+    model = create_model(GraphPPL.with_plugins(a_model(), PluginsCollection(RecordingPlugin(:a, calls), RecordingPlugin(:b, calls))))
+
+    # Each hook call of plugin `a` comes just before the same hook call of plugin `b`
+    @test iseven(length(calls))
+    for k in 1:2:length(calls)
+        @test calls[k][1] === :a
+        @test calls[k + 1][1] === :b
+        @test calls[k][2:3] == calls[k + 1][2:3]
+    end
+
+    kinds = [entry[2] for entry in calls if entry[1] === :a]
+    @test count(==(:variable), kinds) == GraphPPL.num_variables(model)
+    @test count(==(:factor), kinds) == GraphPPL.num_factors(model)
+    @test count(==(:edge), kinds) == GraphPPL.num_edges(model)
+
+    # `on_model!` runs one time, after the model is complete
+    @test count(==(:model), kinds) == 1
+    @test last(kinds) === :model
+end
+
+@testitem "PluginsCollection: a plugin without hooks changes nothing" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: PluginsCollection, create_model, with_plugins
+
+    struct NoHooksPlugin end
+
+    @model function a_model()
+        x ~ Normal(0, 1)
+        y ~ Normal(x, 1)
+    end
+
+    model_without = create_model(a_model())
+    model_with = create_model(with_plugins(a_model(), PluginsCollection(NoHooksPlugin())))
+
+    @test GraphPPL.num_variables(model_with) == GraphPPL.num_variables(model_without)
+    @test GraphPPL.num_factors(model_with) == GraphPPL.num_factors(model_without)
+    @test GraphPPL.num_edges(model_with) == GraphPPL.num_edges(model_without)
 end

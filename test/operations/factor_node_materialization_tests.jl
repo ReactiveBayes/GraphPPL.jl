@@ -1,41 +1,39 @@
-@testitem "Factor node materialization: add_atomic_factor_node!" begin
+@testitem "Factor node materialization: add_atomic_factor_node!" setup = [TestUtils] begin
     import GraphPPL:
-        BipartiteModel,
         Context,
         create_model,
         get_context,
         add_atomic_factor_node!,
         EmptyFactorNodeCreationOptions,
-        nv,
-        has_factor,
-        get_factor,
+        num_variables,
+        num_factors,
         get_factors,
         get_factor_data
 
-    model = create_model(BipartiteModel)
+    model = TestUtils.create_test_model()
     context = get_context(model)
     options = EmptyFactorNodeCreationOptions
 
     # (1) Add first factor node with sum functional form
     fform1 = sum
-    initial_node_count = nv(model)
+    initial_node_count = (GraphPPL.num_variables(model) + GraphPPL.num_factors(model))
 
-    @test !has_factor(context, fform1)  # Should not exist initially
+    @test isempty(TestUtils.factors_of(context, fform1))  # Should not exist initially
 
     label1, nodedata1 = add_atomic_factor_node!(model, context, options, fform1)
 
     # Test return values are valid
     @test label1 !== nothing
-    @test label1 isa FactorNodeLabel
+    @test label1 isa GraphPPL.FactorNodeLabel
     @test nodedata1 !== nothing
 
     # Test model node count increased by 1
-    @test nv(model) == initial_node_count + 1
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == initial_node_count + 1
 
     # Test context now has this factor type
-    @test has_factor(context, fform1)
-    @test length(get_factor(context, fform1)) == 1
-    @test get_factor(context, fform1)[1] == label1
+    @test !isempty(TestUtils.factors_of(context, fform1))
+    @test length(TestUtils.factors_of(context, fform1)) == 1
+    @test TestUtils.factors_of(context, fform1)[1] == label1
 
     # Test we can retrieve factor data from model
     retrieved_data1 = get_factor_data(model, label1)
@@ -48,32 +46,32 @@
     @test label2 != label1
 
     # Test model node count increased by 1 again
-    @test nv(model) == initial_node_count + 2
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == initial_node_count + 2
 
     # Test context now has 2 factors of this type
-    @test has_factor(context, fform1)
-    @test length(get_factor(context, fform1)) == 2
-    @test label1 in get_factor(context, fform1)
-    @test label2 in get_factor(context, fform1)
+    @test !isempty(TestUtils.factors_of(context, fform1))
+    @test length(TestUtils.factors_of(context, fform1)) == 2
+    @test label1 in TestUtils.factors_of(context, fform1)
+    @test label2 in TestUtils.factors_of(context, fform1)
 
     # (3) Add third factor node with different functional form
     fform2 = prod
-    @test !has_factor(context, fform2)  # Should not exist initially
+    @test isempty(TestUtils.factors_of(context, fform2))  # Should not exist initially
 
     label3, nodedata3 = add_atomic_factor_node!(model, context, options, fform2)
 
     # Test model node count increased by 1 again
-    @test nv(model) == initial_node_count + 3
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == initial_node_count + 3
 
     # Test old results for fform1 stay the same
-    @test length(get_factor(context, fform1)) == 2
-    @test label1 in get_factor(context, fform1)
-    @test label2 in get_factor(context, fform1)
+    @test length(TestUtils.factors_of(context, fform1)) == 2
+    @test label1 in TestUtils.factors_of(context, fform1)
+    @test label2 in TestUtils.factors_of(context, fform1)
 
     # Test context has new field with new functional form
-    @test has_factor(context, fform2)
-    @test length(get_factor(context, fform2)) == 1
-    @test get_factor(context, fform2)[1] == label3
+    @test !isempty(TestUtils.factors_of(context, fform2))
+    @test length(TestUtils.factors_of(context, fform2)) == 1
+    @test TestUtils.factors_of(context, fform2)[1] == label3
 
     # Test all factors are in the model
     all_factors = collect(get_factors(model))
@@ -83,46 +81,44 @@
     @test label3 in all_factors
 end
 
-@testitem "Factor node materialization: add_edge!" begin
+@testitem "Factor node materialization: add_edge!" setup = [TestUtils] begin
     import GraphPPL:
-        BipartiteModel,
         Context,
         create_model,
         get_context,
         add_atomic_factor_node!,
         EmptyFactorNodeCreationOptions,
         add_variable!,
-        create_variable_data,
+        new_variable_data,
         add_edge!,
-        create_edge_data,
+        new_edge_data,
         has_edge,
         get_edge_data,
-        ne
+        num_edges
 
-    model = create_model(BipartiteModel)
+    model = TestUtils.create_test_model()
     context = get_context(model)
     options = EmptyFactorNodeCreationOptions
 
     # Create variables and factors for testing edges
-    var_data1 = create_variable_data(model, :x, 1)
-    var_label1 = add_variable!(model, var_data1)
-    var_data2 = create_variable_data(model, :y, 2)
-    var_label2 = add_variable!(model, var_data2)
+    var_data1 = new_variable_data(model, context; name = :x, index = 1)
+    var_label1 = add_variable!(model, var_data1, GraphPPL.EmptyVariableNodeCreationOptions)
+    var_data2 = new_variable_data(model, context; name = :y, index = 2)
+    var_label2 = add_variable!(model, var_data2, GraphPPL.EmptyVariableNodeCreationOptions)
 
     factor_label1, _ = add_atomic_factor_node!(model, context, options, sum)
     factor_label2, _ = add_atomic_factor_node!(model, context, options, prod)
 
     # (1) Add first edge between var1 and factor1
-    initial_edge_count = ne(model)
+    initial_edge_count = GraphPPL.num_edges(model)
     @test !has_edge(model, var_label1, factor_label1)  # Should not exist initially
 
-    edge_data1 = create_edge_data(model, :input1, 1)
+    edge_data1 = new_edge_data(model, :input1, 1)
     edge_added = add_edge!(model, factor_label1, var_label1, :input1, 1)
     @test_throws ErrorException add_edge!(model, factor_label1, var_label1, :input1, 1) # Should throw error because edge already exists
 
     # Test edge was successfully added
-    @test edge_added == true
-    @test ne(model) == initial_edge_count + 1
+    @test GraphPPL.num_edges(model) == initial_edge_count + 1
     @test has_edge(model, var_label1, factor_label1)
 
     # Test we can retrieve edge data
@@ -132,12 +128,12 @@ end
     # (2) Add second edge from same variable to different factor
     @test !has_edge(model, var_label1, factor_label2)  # Should not exist initially
 
-    edge_data2 = create_edge_data(model, :input2, 1)
+    edge_data2 = new_edge_data(model, :input2, 1)
     edge_added2 = add_edge!(model, factor_label2, var_label1, :input2, 1)
 
     # Test second edge was added successfully  
     @test edge_added2 == true
-    @test ne(model) == initial_edge_count + 2
+    @test GraphPPL.num_edges(model) == initial_edge_count + 2
     @test has_edge(model, var_label1, factor_label2)
 
     # Test first edge still exists
@@ -150,12 +146,12 @@ end
     # (3) Add third edge from different variable to existing factor
     @test !has_edge(model, var_label2, factor_label1)  # Should not exist initially
 
-    edge_data3 = create_edge_data(model, :input3, 2)
+    edge_data3 = new_edge_data(model, :input3, 2)
     edge_added3 = add_edge!(model, factor_label1, var_label2, :input3, 2)
 
     # Test third edge was added successfully
     @test edge_added3 == true
-    @test ne(model) == initial_edge_count + 3
+    @test GraphPPL.num_edges(model) == initial_edge_count + 3
     @test has_edge(model, var_label2, factor_label1)
 
     # Test all previous edges still exist
@@ -172,56 +168,54 @@ end
     @test retrieved_edge_data1 !== retrieved_edge_data3
 end
 
-@testitem "Factor node materialization: materialize_factor_node!" begin
+@testitem "Factor node materialization: materialize_factor_node!" setup = [TestUtils] begin
     import GraphPPL:
-        BipartiteModel,
         Context,
         create_model,
         get_context,
         materialize_factor_node!,
         EmptyFactorNodeCreationOptions,
         add_variable!,
-        create_variable_data,
-        nv,
-        ne,
+        new_variable_data,
+        num_variables,
+        num_factors,
+        num_edges,
         has_edge,
         get_edge_data,
-        has_factor,
-        get_factor,
         get_factor_data
 
-    model = create_model(BipartiteModel)
+    model = TestUtils.create_test_model()
     context = get_context(model)
     options = EmptyFactorNodeCreationOptions
 
     # Create variables for testing
-    var_data1 = create_variable_data(model, :x, 1)
-    var_label1 = add_variable!(model, var_data1)
-    var_data2 = create_variable_data(model, :y, 2)
-    var_label2 = add_variable!(model, var_data2)
-    var_data3 = create_variable_data(model, :z, 3)
-    var_label3 = add_variable!(model, var_data3)
+    var_data1 = new_variable_data(model, context; name = :x, index = 1)
+    var_label1 = add_variable!(model, var_data1, GraphPPL.EmptyVariableNodeCreationOptions)
+    var_data2 = new_variable_data(model, context; name = :y, index = 2)
+    var_label2 = add_variable!(model, var_data2, GraphPPL.EmptyVariableNodeCreationOptions)
+    var_data3 = new_variable_data(model, context; name = :z, index = 3)
+    var_label3 = add_variable!(model, var_data3, GraphPPL.EmptyVariableNodeCreationOptions)
 
     # (1) Materialize factor node with single interface
     fform1 = sum
     interfaces1 = (input = var_label1,)
-    initial_node_count = nv(model)
-    initial_edge_count = ne(model)
+    initial_node_count = (GraphPPL.num_variables(model) + GraphPPL.num_factors(model))
+    initial_edge_count = GraphPPL.num_edges(model)
 
-    @test !has_factor(context, fform1)  # Should not exist initially
+    @test isempty(TestUtils.factors_of(context, fform1))  # Should not exist initially
 
     factor_label1, factor_data1 = materialize_factor_node!(model, context, options, fform1, interfaces1)
 
     # Test factor node was created
     @test factor_label1 !== nothing
-    @test typeof(factor_label1).name.name == :FactorNodeLabel
+    @test factor_label1 isa GraphPPL.FactorNodeLabel
     @test factor_data1 !== nothing
-    @test nv(model) == initial_node_count + 1
-    @test has_factor(context, fform1)
-    @test get_factor(context, fform1)[1] == factor_label1
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == initial_node_count + 1
+    @test !isempty(TestUtils.factors_of(context, fform1))
+    @test TestUtils.factors_of(context, fform1)[1] == factor_label1
 
     # Test edge was created
-    @test ne(model) == initial_edge_count + 1
+    @test GraphPPL.num_edges(model) == initial_edge_count + 1
     @test has_edge(model, var_label1, factor_label1)
 
     # Test we can retrieve both factor and edge data
@@ -234,24 +228,24 @@ end
     fform2 = prod
     interfaces2 = (left = var_label2, right = var_label3)
 
-    @test !has_factor(context, fform2)  # Should not exist initially
+    @test isempty(TestUtils.factors_of(context, fform2))  # Should not exist initially
 
     factor_label2, factor_data2 = materialize_factor_node!(model, context, options, fform2, interfaces2)
 
     # Test factor node was created
     @test factor_label2 !== nothing
     @test factor_label2 != factor_label1  # Should be unique
-    @test nv(model) == initial_node_count + 2
-    @test has_factor(context, fform2)
-    @test get_factor(context, fform2)[1] == factor_label2
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == initial_node_count + 2
+    @test !isempty(TestUtils.factors_of(context, fform2))
+    @test TestUtils.factors_of(context, fform2)[1] == factor_label2
 
     # Test multiple edges were created
-    @test ne(model) == initial_edge_count + 3  # 1 from first + 2 from second
+    @test GraphPPL.num_edges(model) == initial_edge_count + 3  # 1 from first + 2 from second
     @test has_edge(model, var_label2, factor_label2)
     @test has_edge(model, var_label3, factor_label2)
 
     # Test first factor and its edge still exist
-    @test has_factor(context, fform1)
+    @test !isempty(TestUtils.factors_of(context, fform1))
     @test has_edge(model, var_label1, factor_label1)
 
     # (3) Materialize another factor with same functional form but different interfaces
@@ -263,15 +257,15 @@ end
     @test factor_label3 !== nothing
     @test factor_label3 != factor_label1
     @test factor_label3 != factor_label2
-    @test nv(model) == initial_node_count + 3
+    @test (GraphPPL.num_variables(model) + GraphPPL.num_factors(model)) == initial_node_count + 3
 
     # Test context now has 2 factors of fform1 type
-    @test length(get_factor(context, fform1)) == 2
-    @test factor_label1 in get_factor(context, fform1)
-    @test factor_label3 in get_factor(context, fform1)
+    @test length(TestUtils.factors_of(context, fform1)) == 2
+    @test factor_label1 in TestUtils.factors_of(context, fform1)
+    @test factor_label3 in TestUtils.factors_of(context, fform1)
 
     # Test new edge was created
-    @test ne(model) == initial_edge_count + 4  # 1 + 2 + 1
+    @test GraphPPL.num_edges(model) == initial_edge_count + 4  # 1 + 2 + 1
     @test has_edge(model, var_label1, factor_label3)
 
     # Test all previous connections still exist
@@ -292,22 +286,20 @@ end
     @test edge_data2_left !== edge_data2_right
 end
 
-@testitem "Factor node materialization: plugin interface" setup = [MockPluginModule] begin
+@testitem "Factor node materialization: plugin interface" setup = [TestUtils, MockPluginModule] begin
     import GraphPPL:
-        BipartiteModel,
         Context,
         create_model,
         get_context,
         add_atomic_factor_node!,
         EmptyFactorNodeCreationOptions,
-        nv,
-        has_factor,
-        get_factor,
+        num_variables,
+        num_factors,
         get_factors,
         get_factor_data,
         PluginsCollection
 
-    model = create_model(BipartiteModel, plugins = PluginsCollection((MockPluginModule.MockPlugin(),)))
+    model = TestUtils.create_test_model(plugins = PluginsCollection((MockPluginModule.MockPlugin(),)))
     context = get_context(model)
     options = EmptyFactorNodeCreationOptions
 
@@ -316,4 +308,111 @@ end
 
     label1, nodedata1 = add_atomic_factor_node!(model, context, options, fform1)
     @test GraphPPL.get_extra(nodedata1, :mock_plugin) == true
+end
+@testitem "is_node_label does not visit the elements of arrays of numbers" setup = [TestUtils] begin
+    # main, commit ae5afda (graph_engine_tests.jl), with the names of 5.0
+    import GraphPPL: get_context, get_or_create!, is_node_label, contains_node_label, False
+
+    # An array whose elements must not be read, as one traced by a compiler
+    struct UnreadableVector <: AbstractVector{Float64} end
+    Base.size(::UnreadableVector) = (2,)
+    Base.getindex(::UnreadableVector, i::Int) = error("the elements of this array must not be read")
+    Base.iterate(::UnreadableVector, state...) = error("the elements of this array must not be read")
+
+    @test !is_node_label(UnreadableVector())
+    @test !is_node_label([UnreadableVector(), UnreadableVector()])
+    @test contains_node_label((UnreadableVector(), 1.0)) === False()
+    @test !is_node_label([1.0, 2.0])
+    @test !is_node_label([[1.0], [2.0]])
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    x = get_or_create!(model, ctx, :x, nothing)
+    @test is_node_label([x])
+    @test is_node_label(Any[1.0, x])
+    @test !is_node_label(Any[1.0, 2.0])
+end
+
+# main: test/graph_engine_tests.jl, with the names of 5.0. Main's "add_composite_factor_node!" is not ported:
+# `create_child_context` registers the child context (test/context/context_tests.jl).
+
+@testitem "add_atomic_factor_node!" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: add_atomic_factor_node!, get_or_create!, get_context, get_factor_data, get_functional_form
+    import GraphPPL: VariableNodeCreationOptions, FactorNodeCreationOptions, has_extra, get_extra, set_extra!
+
+    # 4.9 used the `MetaPlugin` for test 3. This plugin does the same: it copies the `meta` option to the node data.
+    struct CopyMetaOptionPlugin <: GraphPPL.AbstractPlugin end
+    GraphPPL.factor_fields(::Type{CopyMetaOptionPlugin}) = @NamedTuple{meta::Any}
+    function GraphPPL.on_factor!(::CopyMetaOptionPlugin, model, label, options)
+        haskey(options, :meta) && set_extra!(get_factor_data(model, label), :meta, options[:meta])
+        return nothing
+    end
+
+    # Test 1: Add an atomic factor node to the model
+    model = TestUtils.create_test_model(plugins = GraphPPL.PluginsCollection(CopyMetaOptionPlugin()))
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    xref = get_or_create!(model, ctx, VariableNodeCreationOptions(), :x, nothing)
+    node_id, node_data = add_atomic_factor_node!(model, ctx, options, sum)
+    @test get_factor_data(model, node_id) === node_data
+    @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 2 && get_functional_form(node_data) === sum
+
+    # Test 2: Add a second atomic factor node to the model with the same name and assert they are different
+    node_id2, node_data2 = add_atomic_factor_node!(model, ctx, options, sum)
+    @test get_factor_data(model, node_id2) === node_data2
+    @test node_id2 != node_id
+    @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 3 && get_functional_form(node_data2) === sum
+
+    # Test 3: Add an atomic factor node with options
+    options = FactorNodeCreationOptions((; meta = true,))
+    node_id, node_data = add_atomic_factor_node!(model, ctx, options, sum)
+    @test get_factor_data(model, node_id) === node_data
+    @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 4 && get_functional_form(node_data) === sum
+    @test has_extra(node_data, :meta)
+    @test get_extra(node_data, :meta) == true
+
+    # Test 4: Test that creating a node with an instantiated object is supported
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    prior = Normal(0, 1)
+    node_id, node_data = add_atomic_factor_node!(model, ctx, options, prior)
+    @test get_factor_data(model, node_id) === node_data
+    @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 1 && get_functional_form(node_data) == Normal(0, 1)
+end
+
+@testitem "add_edge!(::Model, ::FactorNodeLabel, ::VariableNodeLabel, ::Symbol)" setup = [TestUtils] begin
+    import GraphPPL: get_context, add_edge!, get_or_create!, FactorNodeCreationOptions, add_atomic_factor_node!
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    xref, xdata = add_atomic_factor_node!(model, ctx, options, sum)
+    y = get_or_create!(model, ctx, :y, nothing)
+
+    add_edge!(model, xref, y, :interface)
+
+    @test GraphPPL.num_edges(model) == 1
+
+    @test_throws MethodError add_edge!(model, xref, y, 123)
+end
+
+@testitem "add_edge!(::Model, ::FactorNodeLabel, ::Vector{VariableNodeLabel}, ::Symbol)" setup = [TestUtils] begin
+    import GraphPPL: get_context, add_edge!, get_or_create!, FactorNodeCreationOptions, add_atomic_factor_node!, get_edge_data, get_name, get_index
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    options = FactorNodeCreationOptions()
+    y = get_or_create!(model, ctx, :y, nothing)
+
+    variables = [get_or_create!(model, ctx, i, nothing) for i in [:a, :b, :c]]
+    xref, xdata = add_atomic_factor_node!(model, ctx, options, sum)
+    add_edge!(model, xref, variables, :interface)
+
+    @test GraphPPL.num_edges(model) == 3
+    # 4.9: the edge label is `EdgeLabel(:interface, 1)`
+    @test get_name(get_edge_data(model, variables[1], xref)) === :interface
+    @test get_index(get_edge_data(model, variables[1], xref)) == 1
+    @test [get_index(get_edge_data(model, v, xref)) for v in variables] == [1, 2, 3]
 end

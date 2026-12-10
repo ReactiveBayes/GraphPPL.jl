@@ -1,21 +1,16 @@
 """
-    ModelGenerator(model, kwargs, [ plugins ])
+    ModelGenerator(model, kwargs, [plugins, strategy, storage, source])
 
-The `ModelGenerator` structure is used to lazily create the model with the given `model` and `kwargs` and (optional) `plugins`.
+Keeps a model function, its fixed keyword arguments, and the configuration of the model.
+`create_model` makes a `Model` from it. Specification: `architecture/05-building-blocks/model.md`.
 
 # Fields
-- `model`: The model function to be used for creating the graph
-- `kwargs`: Named tuple of keyword arguments to be passed to the model
-- `plugins`: Collection of plugins to be used (optional)
-- `backend`: Backend to be used for model creation (defaults to model's default_backend)
-- `source`: Original source code of the model (for debugging purposes)
-
-# Extended Functionality
-The ModelGenerator supports several extension methods:
-
-- `with_plugins(generator, plugins)`: Create new generator with updated plugins
-- `with_backend(generator, backend)`: Create new generator with different backend
-- `with_source(generator, source)`: Create new generator with different source code
+- `model`: the model function
+- `kwargs`: the fixed keyword arguments of the model function
+- `plugins`: the plugins, a `PluginsCollection`
+- `strategy`: the strategy; the default is `default_strategy(model)`
+- `storage`: the kind of graph storage, a subtype of `AbstractGraphStorage`; the default is `BipartiteStorage` (decision 0003)
+- `source`: the source code of the model, or `nothing`
 
 # Examples
 
@@ -31,71 +26,77 @@ julia> @model function beta_bernoulli(y)
 
 julia> generator = beta_bernoulli(y = rand(10));
 
-julia> struct CustomBackend end
+julia> generator = GraphPPL.with_strategy(generator, GraphPPL.DefaultStrategy());
 
-julia> generator_with_backend = GraphPPL.with_backend(generator, CustomBackend());
+julia> generator = GraphPPL.with_plugins(generator, GraphPPL.PluginsCollection());
 
-julia> generator_with_plugins = GraphPPL.with_plugins(generator, GraphPPL.PluginsCollection());
+julia> generator = GraphPPL.with_storage(generator, GraphPPL.BipartiteStorage);
 
-julia> println(GraphPPL.getsource(generator))
+julia> println(GraphPPL.get_source(generator))
 function beta_bernoulli(y)
     θ ~ Beta(1, 1)
     for i = eachindex(y)
         y[i] ~ Bernoulli(θ)
     end
 end
-
-julia> generator_with_source = GraphPPL.with_source(generator, "Hello, world!");
-
-julia> println(GraphPPL.getsource(generator_with_source))
-Hello, world!
 ```
 
-See also: [`with_plugins`](@ref), [`with_backend`](@ref), [`with_source`](@ref)
+See also: [`with_plugins`](@ref), [`with_strategy`](@ref), [`with_storage`](@ref), [`with_source`](@ref)
 """
-struct ModelGenerator{G, K, P, B, S}
+struct ModelGenerator{G, K, P <: PluginsCollection, T <: AbstractStrategy, S, X}
     model::G
     kwargs::K
     plugins::P
-    backend::B
-    source::S
+    strategy::T
+    storage::Type{S}
+    source::X
 end
 
 ModelGenerator(model, kwargs) = ModelGenerator(model, kwargs, PluginsCollection())
-ModelGenerator(model, kwargs, plugins) = ModelGenerator(model, kwargs, plugins, default_backend(model))
-ModelGenerator(model, kwargs, plugins, backend) = ModelGenerator(model, kwargs, plugins, backend, nothing)
+ModelGenerator(model, kwargs, plugins) = ModelGenerator(model, kwargs, plugins, default_strategy(model))
+ModelGenerator(model, kwargs, plugins, strategy) = ModelGenerator(model, kwargs, plugins, strategy, BipartiteStorage, nothing)
 
 get_model(generator::ModelGenerator) = generator.model
 get_kwargs(generator::ModelGenerator) = generator.kwargs
 get_plugins(generator::ModelGenerator) = generator.plugins
-get_backend(generator::ModelGenerator) = generator.backend
+get_strategy(generator::ModelGenerator) = generator.strategy
+get_storage_type(generator::ModelGenerator) = generator.storage
 get_source(generator::ModelGenerator) = generator.source
 
 """
     with_plugins(generator::ModelGenerator, plugins::PluginsCollection)
 
-Overwrites the `plugins` specified in the `generator`.
+Returns a new generator. Its plugins are the plugins of `generator`, followed by `plugins`.
 """
-function with_plugins(generator::ModelGenerator, plugins::PluginsCollection)
-    return ModelGenerator(generator.model, generator.kwargs, generator.plugins + plugins, generator.backend, generator.source)
+function with_plugins(g::ModelGenerator, plugins::PluginsCollection)
+    return ModelGenerator(g.model, g.kwargs, g.plugins + plugins, g.strategy, g.storage, g.source)
 end
 
 """
-    with_backend(generator::ModelGenerator, plugins::PluginsCollection)
+    with_strategy(generator::ModelGenerator, strategy::AbstractStrategy)
 
-Overwrites the `backend` specified in the `generator`.
+Returns a new generator with the given strategy.
 """
-function with_backend(generator::ModelGenerator, backend)
-    return ModelGenerator(generator.model, generator.kwargs, generator.plugins, backend, generator.source)
+function with_strategy(g::ModelGenerator, strategy::AbstractStrategy)
+    return ModelGenerator(g.model, g.kwargs, g.plugins, strategy, g.storage, g.source)
+end
+
+"""
+    with_storage(generator::ModelGenerator, ::Type{S}) where {S <: AbstractGraphStorage}
+
+Returns a new generator with the given kind of graph storage, for example `BipartiteStorage` (decision 0003).
+"""
+function with_storage(g::ModelGenerator, ::Type{S}) where {S <: AbstractGraphStorage}
+    return ModelGenerator(g.model, g.kwargs, g.plugins, g.strategy, S, g.source)
 end
 
 """
     with_source(generator::ModelGenerator, source)
 
-Overwrites the `source` specified in the `generator`.
+Returns a new generator with the given source code.
 """
-function with_source(generator::ModelGenerator, source)
-    return ModelGenerator(generator.model, generator.kwargs, generator.plugins, generator.backend, source)
+function with_source(g::ModelGenerator, source)
+    return ModelGenerator(g.model, g.kwargs, g.plugins, g.strategy, g.storage, source)
 end
 
 function create_model(generator::ModelGenerator)
@@ -123,7 +124,7 @@ data_for_y = rand(Bernoulli(0.5), 100)
 
 model = GraphPPL.create_model(beta_bernoulli(a = 1, b = 1)) do model, ctx 
     # Inject the data into the model
-    y = GraphPPL.datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :y, data_for_y)
+    y = GraphPPL.data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData), :y, data_for_y)
     return (; y = y, )
 end
 
@@ -133,8 +134,7 @@ true
 ```
 """
 function create_model(callback, generator::ModelGenerator)
-    T = get_model_type(get_backend(generator))
-    model = create_model(T, plugins = get_plugins(generator), source = get_source(generator), node_strategy = get_backend(generator))
+    model = Model(get_storage_type(generator), get_strategy(generator), get_plugins(generator), get_source(generator), get_model(generator))
     context = get_context(model)
 
     extrakwargs = callback(model, context)
@@ -158,6 +158,9 @@ function create_model(callback, generator::ModelGenerator)
     interfaces = (; fixedkwargs..., extrakwargs...)
 
     add_toplevel_model!(model, context, get_model(generator), interfaces)
+
+    # Step 6 of `create_model` (model.md): the model hooks, one time (invariant M5).
+    run_on_model!(get_plugins(model), model)
 
     return model
 end

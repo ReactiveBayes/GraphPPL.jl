@@ -1,8 +1,8 @@
-@testitem "Multi-output submodel: two outputs" begin
+@testitem "Multi-output submodel: two outputs" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function two_output_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -15,7 +15,7 @@
     end
 
     model = create_model(main_multi_two()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -27,11 +27,11 @@
     @test length(collect(filter(as_variable(:x), model))) === 1
 end
 
-@testitem "Multi-output submodel: three outputs" begin
+@testitem "Multi-output submodel: three outputs" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function three_output_sub(a, b, c, x)
         a ~ Normal(x, 1)
@@ -45,7 +45,7 @@ end
     end
 
     model = create_model(main_multi_three()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -56,11 +56,11 @@ end
     @test length(collect(filter(as_variable(:c), model))) === 1
 end
 
-@testitem "Multi-output submodel: wrong number of LHS variables" begin
+@testitem "Multi-output submodel: wrong number of LHS variables" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function two_iface_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -75,11 +75,11 @@ end
 
     # Too many outputs on the LHS: only `a` is missing, but two are provided
     @test_throws "cannot be called with 2 output(s) on the left-hand side" create_model(main_mismatch()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
     @test_throws "must be equal to the number of interfaces" create_model(main_mismatch()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -89,7 +89,7 @@ end
     end
 
     @test_throws "cannot be called with 1 output(s) on the left-hand side" create_model(main_too_few()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -100,16 +100,16 @@ end
     end
 
     @test_throws "cannot be called with 2 output(s) on the left-hand side" create_model(main_named_mismatch()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 end
 
-@testitem "Multi-output submodel in a loop" begin
+@testitem "Multi-output submodel in a loop" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions, VariableKindData
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions, VariableKindData
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function pair_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -123,7 +123,7 @@ end
     end
 
     model = create_model(main_loop_multi(n = 3)) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -133,11 +133,11 @@ end
     @test length(collect(filter(as_variable(:b), model))) === 3
 end
 
-@testitem "Multi-output submodel: named LHS basic" begin
+@testitem "Multi-output submodel: named LHS basic" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function named_two_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -150,7 +150,7 @@ end
     end
 
     model = create_model(main_named_two()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -160,11 +160,11 @@ end
     @test length(collect(filter(as_variable(:x), model))) === 1
 end
 
-@testitem "Multi-output submodel: named LHS order-invariant" begin
+@testitem "Multi-output submodel: named LHS order-invariant" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function ordered_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -178,7 +178,7 @@ end
     end
 
     model = create_model(main_swapped()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -187,11 +187,11 @@ end
     @test length(collect(filter(as_variable(:out_b), model))) === 1
 end
 
-@testitem "Multi-output submodel: named LHS in a loop" begin
+@testitem "Multi-output submodel: named LHS in a loop" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function loop_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -205,7 +205,7 @@ end
     end
 
     model = create_model(main_named_loop(n = 3)) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 
@@ -214,11 +214,11 @@ end
     @test length(collect(filter(as_variable(:out_b), model))) === 3
 end
 
-@testitem "Multi-output submodel: named LHS invalid interface name" begin
+@testitem "Multi-output submodel: named LHS invalid interface name" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function valid_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -230,16 +230,16 @@ end
     end
 
     @test_throws "does not exist in" create_model(main_bad_name()) do model, ctx
-        x = datalabel(model, ctx, NodeCreationOptions(kind = :data), :x, 1.0)
+        x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :x, 1.0)
         return (x = x,)
     end
 end
 
-@testitem "Multi-output submodel: named LHS conflicts with RHS" begin
+@testitem "Multi-output submodel: named LHS conflicts with RHS" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function conflict_sub(a, b, x)
         a ~ Normal(x, 1)
@@ -252,7 +252,7 @@ end
     end
 
     @test_throws "is specified on both LHS and RHS" create_model(main_conflict()) do model, ctx
-        some_var = datalabel(model, ctx, NodeCreationOptions(kind = :data), :some_var, 1.0)
+        some_var = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :some_var, 1.0)
         return (some_var = some_var,)
     end
 end
@@ -268,10 +268,10 @@ end
     @test is_named_tuple_lhs(Expr(:tuple, Expr(:(=), :a, :x), :b)) === false
 end
 
-@testitem "Multi-output: add_get_or_create_expression pipeline step" begin
+@testitem "Multi-output: add_get_or_create_expression pipeline step" setup = [TestUtils] begin
     import GraphPPL: apply_pipeline, add_get_or_create_expression
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Positional tuple LHS produces get_or_create blocks for each element
     input_positional = quote
@@ -288,10 +288,10 @@ end
     @test result isa Expr
 end
 
-@testitem "Multi-output: convert_tilde_expression pipeline step" begin
+@testitem "Multi-output: convert_tilde_expression pipeline step" setup = [TestUtils] begin
     import GraphPPL: apply_pipeline, convert_tilde_expression
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Positional tuple LHS emits a make_node! call
     input_positional = quote

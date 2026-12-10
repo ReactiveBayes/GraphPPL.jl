@@ -129,7 +129,7 @@ Converts a statement with the `local` keyword to the creation of an additional v
 function convert_local_statement(e::Expr)
     if @capture(e, (local lhs_ ~ rhs_ where {options__}))
         return quote
-            $lhs = GraphPPL.add_variable_node!(__model__, __context__, gensym(__model__, $(QuoteNode(lhs))))
+            $lhs = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, $(QuoteNode(lhs))), nothing)
             $lhs ~ $rhs where {$(options...)}
         end
     elseif @capture(e, (local lhs_ .~ rhs_ where {options__}))
@@ -425,7 +425,7 @@ function generate_get_or_create(s::Symbol, index::Expr, rhs)
     type = @capture(rhs, (f_()) | (f_(args__) | (f_(; kwargs__)) | (f_(args__; kwargs__)))) ? f : :(GraphPPL.Composite())
     return quote
         $s = if !@isdefined($s)
-            GraphPPL.makevarref($type, __model__, __context__, $(QuoteNode(s)), $(index))
+            GraphPPL.make_variable_ref($type, __model__, __context__, GraphPPL.VariableNodeCreationOptions(), $(QuoteNode(s)), $(index))
         else
             $s
         end
@@ -471,10 +471,8 @@ end
 Converts an expression into its proxied equivalent. Used to pass variables in sub-models and create a chain of proxied labels.
 
 ```jldoctest
-julia> x = GraphPPL.NodeLabel(:x, 1)
-x_1
 julia> GraphPPL.proxy_args(:(y = x))
-:(y = GraphPPL.proxylabel(:x, x, nothing, GraphPPL.False()))
+:(y = GraphPPL.proxy_label(:x, x, nothing, GraphPPL.False()))
 ```
 """
 function proxy_args end
@@ -507,18 +505,18 @@ function recursive_rhs_indexing(rhs)
     if isa(rhs, Symbol)
         return rhs
     elseif @capture(rhs, rlabel_[index__])
-        return :(GraphPPL.proxylabel($(QuoteNode(name)), $(recursive_rhs_indexing(rlabel)), $(Expr(:tuple, index...)), GraphPPL.False()))
+        return :(GraphPPL.proxy_label($(QuoteNode(name)), $(recursive_rhs_indexing(rlabel)), $(Expr(:tuple, index...)), GraphPPL.False()))
     elseif @capture(rhs, new(rlabel_[index__]))
-        return :(GraphPPL.proxylabel($(QuoteNode(name)), $(recursive_rhs_indexing(rlabel)), $(Expr(:tuple, index...)), GraphPPL.True()))
+        return :(GraphPPL.proxy_label($(QuoteNode(name)), $(recursive_rhs_indexing(rlabel)), $(Expr(:tuple, index...)), GraphPPL.True()))
     elseif @capture(rhs, rlabel_...)
-        return :(GraphPPL.proxylabel($(QuoteNode(rlabel)), GraphPPL.Splat($rlabel), nothing, GraphPPL.False())...)
+        return :(GraphPPL.proxy_label($(QuoteNode(rlabel)), GraphPPL.Splat($rlabel), nothing, GraphPPL.False())...)
     end
-    return :(GraphPPL.proxylabel(:anonymous, $rhs, nothing, GraphPPL.False()))
+    return :(GraphPPL.proxy_label(:anonymous, $rhs, nothing, GraphPPL.False()))
 end
 
 function proxy_args_rhs(rhs)
     if isa(rhs, Symbol)
-        return :(GraphPPL.proxylabel($(QuoteNode(rhs)), $rhs, nothing, GraphPPL.False()))
+        return :(GraphPPL.proxy_label($(QuoteNode(rhs)), $rhs, nothing, GraphPPL.False()))
     end
     return recursive_rhs_indexing(rhs)
 end
@@ -585,7 +583,7 @@ function combine_broadcast_args(args::Vector, kwargs::Vector)
     else
         npositional = length(args)
         # A tuple literal and a named-tuple literal, mirroring the non-broadcast `combine_args`, so that
-        # `proxy_args` wraps each element in its own `proxylabel` and the two halves stay a `Tuple` and a
+        # `proxy_args` wraps each element in its own `proxy_label` and the two halves stay a `Tuple` and a
         # `NamedTuple` as `MixedArguments{A <: Tuple, K <: NamedTuple}` requires
         positional_args = Expr(:tuple, [:(args[$i]) for i in 1:npositional]...)
         keyword_args = Expr(:tuple, [Expr(:(=), key, :(args[$(npositional + j)])) for (j, key) in enumerate(kwargs_keys)]...)
@@ -595,11 +593,11 @@ end
 
 combine_broadcast_args(args::Nothing, kwargs::Nothing) = nothing
 
-generate_lhs_proxylabel(var, index::Nothing) = quote
-    GraphPPL.proxylabel($(QuoteNode(var)), $var, nothing, GraphPPL.True())
+generate_lhs_proxy_label(var, index::Nothing) = quote
+    GraphPPL.proxy_label($(QuoteNode(var)), $var, nothing, GraphPPL.True())
 end
-generate_lhs_proxylabel(var, index::AbstractArray) = quote
-    GraphPPL.proxylabel($(QuoteNode(var)), $var, $(Expr(:tuple, index...)), GraphPPL.True())
+generate_lhs_proxy_label(var, index::AbstractArray) = quote
+    GraphPPL.proxy_label($(QuoteNode(var)), $var, $(Expr(:tuple, index...)), GraphPPL.True())
 end
 
 __combine_axes() = Base.OneTo(1)
@@ -647,7 +645,7 @@ function convert_tilde_expression(e::Expr)
                     outer_var_expr = elem.args[2]
                     @capture(outer_var_expr, (var_[index__]) | (var_)) ||
                         error("Invalid named LHS value in $(elem). Value must be in a `var` or `var[index]` form.")
-                    Expr(:(=), iface_name, generate_lhs_proxylabel(var, index))
+                    Expr(:(=), iface_name, generate_lhs_proxy_label(var, index))
                 end
                 lhs_named = Expr(:tuple, proxy_pairs...)
                 return quote
@@ -663,7 +661,7 @@ function convert_tilde_expression(e::Expr)
                 proxy_labels = map(lhs.args) do elem
                     @capture(elem, (var_[index__]) | (var_)) ||
                         error("Invalid tuple element on LHS: $(elem). Must be in a `var` or `var[index]` form.")
-                    generate_lhs_proxylabel(var, index)
+                    generate_lhs_proxy_label(var, index)
                 end
                 lhs_tuple = Expr(:tuple, proxy_labels...)
                 return quote
@@ -680,7 +678,7 @@ function convert_tilde_expression(e::Expr)
             return quote
                 begin
                     $nodesym, $varsym = GraphPPL.make_node!(
-                        __model__, __context__, GraphPPL.FactorNodeCreationOptions($(options)), $fform, $(generate_lhs_proxylabel(var, index)), $args
+                        __model__, __context__, GraphPPL.FactorNodeCreationOptions($(options)), $fform, $(generate_lhs_proxy_label(var, index)), $args
                     )
                     $varsym
                 end
@@ -742,18 +740,18 @@ Returns a quote block containing boilerplate functions for a model macro.
 # Returns
 - `quote`: A quote block containing the boilerplate functions for the model macro.
 """
-function get_boilerplate_functions(backend_type, ms_name, ms_args, num_interfaces)
+function get_boilerplate_functions(strategy_type, ms_name, ms_args, num_interfaces)
     error_msg = "$(ms_name) Composite node cannot be invoked with"
     ms_args = map(arg -> preprocess_interface_expression(arg), ms_args)
     return quote
         function $ms_name end
-        GraphPPL.get_interfaces(::$backend_type, ::typeof($ms_name), val) = error($error_msg * " $val keywords")
-        GraphPPL.get_interfaces(::$backend_type, ::typeof($ms_name), ::GraphPPL.StaticInt{$num_interfaces}) =
+        GraphPPL.get_interfaces(::$strategy_type, ::typeof($ms_name), val) = error($error_msg * " $val keywords")
+        GraphPPL.get_interfaces(::$strategy_type, ::typeof($ms_name), ::GraphPPL.StaticInt{$num_interfaces}) =
             GraphPPL.StaticInterfaces(Tuple($ms_args))
-        GraphPPL.get_node_type(::$backend_type, ::typeof($ms_name)) = GraphPPL.Composite()
-        GraphPPL.get_node_behaviour(::$backend_type, ::typeof($ms_name)) = GraphPPL.Stochastic()
-        GraphPPL.get_aliases(::$backend_type, f::typeof($ms_name)) = (f,)
-        GraphPPL.default_backend(::typeof($ms_name)) = $(GraphPPL.instantiate(backend_type))
+        GraphPPL.get_node_type(::$strategy_type, ::typeof($ms_name)) = GraphPPL.Composite()
+        GraphPPL.get_node_behaviour(::$strategy_type, ::typeof($ms_name)) = GraphPPL.Stochastic()
+        GraphPPL.get_aliases(::$strategy_type, f::typeof($ms_name)) = (f,)
+        GraphPPL.default_strategy(::typeof($ms_name)) = $(GraphPPL.instantiate(strategy_type))
     end
 end
 
@@ -791,8 +789,8 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
     make_node_function = quote
         function GraphPPL.make_node!(
             ::GraphPPL.Composite,
-            __model__::GraphPPL.FactorGraphModelInterface,
-            __parent_context__::GraphPPL.ContextInterface,
+            __model__::GraphPPL.Model,
+            __parent_context__::GraphPPL.Context,
             __options__::GraphPPL.FactorNodeCreationOptions,
             ::typeof($ms_name),
             __lhs_interface__::Union{GraphPPL.VariableNodeLabel, GraphPPL.ProxyLabel, GraphPPL.VariableRef},
@@ -800,20 +798,19 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
         )
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
-            __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __interfaces__)
-            GraphPPL.add_composite_factor_node!(__model__, __parent_context__, __context__, $ms_name)
+            __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __options__, __interfaces__)
             __returnval__ = GraphPPL.add_terminated_submodel!(
                 __model__, __context__, __options__, $ms_name, __interfaces__, __n_interfaces__
             )
-            GraphPPL.returnval!(__context__, __returnval__)
+            GraphPPL.set_return_value!(__context__, __returnval__)
             return __context__, __lhs_interface__
         end
 
         # Multi-output: Tuple LHS (positional)
         function GraphPPL.make_node!(
             ::GraphPPL.Composite,
-            __model__::GraphPPL.FactorGraphModelInterface,
-            __parent_context__::GraphPPL.ContextInterface,
+            __model__::GraphPPL.Model,
+            __parent_context__::GraphPPL.Context,
             __options__::GraphPPL.FactorNodeCreationOptions,
             ::typeof($ms_name),
             __lhs_interface__::Tuple,
@@ -821,20 +818,19 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
         )
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
-            __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __interfaces__)
-            GraphPPL.add_composite_factor_node!(__model__, __parent_context__, __context__, $ms_name)
+            __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __options__, __interfaces__)
             __returnval__ = GraphPPL.add_terminated_submodel!(
                 __model__, __context__, __options__, $ms_name, __interfaces__, __n_interfaces__
             )
-            GraphPPL.returnval!(__context__, __returnval__)
+            GraphPPL.set_return_value!(__context__, __returnval__)
             return __context__, __lhs_interface__
         end
 
         # Named-output: NamedTuple LHS (kwarg-style)
         function GraphPPL.make_node!(
             ::GraphPPL.Composite,
-            __model__::GraphPPL.FactorGraphModelInterface,
-            __parent_context__::GraphPPL.ContextInterface,
+            __model__::GraphPPL.Model,
+            __parent_context__::GraphPPL.Context,
             __options__::GraphPPL.FactorNodeCreationOptions,
             ::typeof($ms_name),
             __lhs_interface__::NamedTuple,
@@ -842,18 +838,17 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
         )
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
-            __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __interfaces__)
-            GraphPPL.add_composite_factor_node!(__model__, __parent_context__, __context__, $ms_name)
+            __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __options__, __interfaces__)
             __returnval__ = GraphPPL.add_terminated_submodel!(
                 __model__, __context__, __options__, $ms_name, __interfaces__, __n_interfaces__
             )
-            GraphPPL.returnval!(__context__, __returnval__)
+            GraphPPL.set_return_value!(__context__, __returnval__)
             return __context__, __lhs_interface__
         end
 
         function GraphPPL.add_terminated_submodel!(
-            __model__::GraphPPL.FactorGraphModelInterface,
-            __context__::GraphPPL.ContextInterface,
+            __model__::GraphPPL.Model,
+            __context__::GraphPPL.Context,
             __options__::GraphPPL.FactorNodeCreationOptions,
             ::typeof($ms_name),
             __interfaces__::NamedTuple,
@@ -864,8 +859,8 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
         end
 
         function GraphPPL.add_terminated_submodel!(
-            __model__::GraphPPL.FactorGraphModelInterface,
-            __context__::GraphPPL.ContextInterface,
+            __model__::GraphPPL.Model,
+            __context__::GraphPPL.Context,
             __options__::GraphPPL.FactorNodeCreationOptions,
             __fform__::typeof($ms_name),
             __interfaces__::NamedTuple,
@@ -890,27 +885,27 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
 end
 
 """
-    default_backend(model_function)
+    default_strategy(model_function)
 
-Returns a default backend for the given model function.
+Returns the default strategy for the given model function. The `@model` macro defines it.
 """
-function default_backend end
+function default_strategy end
 
 """
-    model_macro_interior_pipelines(backend)
+    model_macro_interior_pipelines(strategy)
 
-Returns a collection of syntax transformation functions for the `apply_pipeline` function based on a specific backend.
+Returns a collection of syntax transformation functions for the `apply_pipeline` function based on a specific strategy.
 The functions are being applied to the model in the `model_macro_interior` macro body in the exact same order they are returned.
 """
 function model_macro_interior_pipelines end
 
 """
-    model_macro_interior(backend, model_specification)
+    model_macro_interior(strategy, model_specification)
 
-The function that translates the `model_specification` code into a Julia compatible code block given some `backend`. 
+The function that translates the `model_specification` code into a Julia compatible code block given some `strategy`. 
 This function must be used within the `@model` macro.
 """
-function model_macro_interior(backend_type, model_specification)
+function model_macro_interior(strategy_type, model_specification)
     @capture(model_specification, (function ms_name_(ms_args__; ms_kwargs__)
         ms_body_
     end) | (function ms_name_(ms_args__)
@@ -928,8 +923,8 @@ function model_macro_interior(backend_type, model_specification)
         )
     end
 
-    boilerplate_functions = GraphPPL.get_boilerplate_functions(backend_type, ms_name, ms_args, num_interfaces)
-    pipeline_collection = GraphPPL.model_macro_interior_pipelines(instantiate(backend_type))
+    boilerplate_functions = GraphPPL.get_boilerplate_functions(strategy_type, ms_name, ms_args, num_interfaces)
+    pipeline_collection = GraphPPL.model_macro_interior_pipelines(instantiate(strategy_type))
     ms_body = apply_pipeline_collection(ms_body, pipeline_collection)
 
     make_node_function = get_make_node_function(model_specification, ms_body, ms_args, ms_name)

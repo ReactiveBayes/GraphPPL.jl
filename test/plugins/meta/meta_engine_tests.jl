@@ -79,33 +79,35 @@ end
 
 @testitem "filter general and specific submodel meta" begin
     import GraphPPL:
-        MetaSpecification, GeneralSubModelMeta, SpecificSubModelMeta, getspecificsubmodelmeta, getgeneralsubmodelmeta, FactorID, getkey
+        MetaSpecification, GeneralSubModelMeta, SpecificSubModelMeta, get_specific_submodel_meta, get_general_submodel_meta, FactorID, get_key
 
     meta = MetaSpecification()
     push!(meta, GeneralSubModelMeta(sin, MetaSpecification()))
-    @test length(getgeneralsubmodelmeta(meta)) === 1
-    @test length(getspecificsubmodelmeta(meta)) === 0
+    @test length(get_general_submodel_meta(meta)) === 1
+    @test length(get_specific_submodel_meta(meta)) === 0
 
     push!(meta, SpecificSubModelMeta(FactorID(sum, 1), MetaSpecification()))
 
-    @test length(getgeneralsubmodelmeta(meta)) === 1
-    @test length(getspecificsubmodelmeta(meta)) === 1
+    @test length(get_general_submodel_meta(meta)) === 1
+    @test length(get_specific_submodel_meta(meta)) === 1
 
-    @test getspecificsubmodelmeta(meta, FactorID(sum, 1)).tag == FactorID(sum, 1)
-    @test getspecificsubmodelmeta(meta, FactorID(sum, 5)) === nothing
+    @test get_specific_submodel_meta(meta, FactorID(sum, 1)).tag == FactorID(sum, 1)
+    @test get_specific_submodel_meta(meta, FactorID(sum, 5)) === nothing
 
-    @test getgeneralsubmodelmeta(meta, sin).fform == sin
+    @test get_general_submodel_meta(meta, sin).fform == sin
 end
 
 @testitem "apply!(::Model, ::Context, ::MetaObject)" setup = [TestUtils] begin
+    # 5.0: a plugin must declare the extra fields (decision 0004). `MetaPlugin` declares `meta`, `OtherExtraPlugin` declares `other`.
+    meta_model(m) = GraphPPL.with_plugins(m, GraphPPL.PluginsCollection(GraphPPL.MetaPlugin(), TestUtils.OtherExtraPlugin()))
     import GraphPPL:
         create_model,
         apply_meta!,
-        hasextra,
-        getextra,
+        has_extra,
+        get_extra,
         IndexedVariable,
         MetaObject,
-        getcontext,
+        get_context,
         FactorMetaDescriptor,
         VariableMetaDescriptor,
         as_node
@@ -113,145 +115,146 @@ end
     struct SomeMeta end
 
     # Test apply for a FactorMeta over a single factor
-    model = create_model(TestUtils.simple_model())
-    context = getcontext(model)
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = get_context(model)
     metadata = MetaObject(
         FactorMetaDescriptor(TestUtils.NormalMeanVariance, (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing))), SomeMeta()
     )
     apply_meta!(model, context, metadata)
     node = last(filter(as_node(TestUtils.NormalMeanVariance), model))
-    @test getextra(model[node], :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
     node = first(filter(as_node(TestUtils.NormalMeanVariance), model))
-    @test !hasextra(model[node], :meta)
+    @test !has_extra(TestUtils.node_data(model, node), :meta)
 
     # Test apply for a FactorMeta over a single factor where variables are not specified
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, nothing), SomeMeta())
     apply_meta!(model, context, metadata)
-    @test getextra(model[node], :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
 
     # Test apply for a FactorMeta over a vector of factors
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, (:x, :y)), SomeMeta())
     apply_meta!(model, context, metadata)
-    for node in intersect(GraphPPL.neighbors(model, context[:x]), GraphPPL.neighbors(model, context[:y]))
-        @test getextra(model[node], :meta) == SomeMeta()
+    for node in intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y)))
+        @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
     end
 
     # Test apply for a FactorMeta over a vector of factors without specifying variables
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, nothing), SomeMeta())
     apply_meta!(model, context, metadata)
-    for node in intersect(GraphPPL.neighbors(model, context[:x]), GraphPPL.neighbors(model, context[:y]))
-        @test getextra(model[node], :meta) == SomeMeta()
+    for node in intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y)))
+        @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
     end
 
     # Test apply for a FactorMeta over a single factor with NamedTuple as meta
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(
         FactorMetaDescriptor(TestUtils.NormalMeanVariance, (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing))),
         (meta = SomeMeta(), other = 1)
     )
     apply_meta!(model, context, metadata)
-    node = first(intersect(GraphPPL.neighbors(model, context[:x]), GraphPPL.neighbors(model, context[:y])))
-    @test getextra(model[node], :meta) == SomeMeta()
-    @test getextra(model[node], :other) == 1
+    node = first(intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y))))
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :other) == 1
 
     # Test apply for a FactorMeta over a single factor with NamedTuple as meta
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, nothing), (meta = SomeMeta(), other = 1))
     apply_meta!(model, context, metadata)
-    node = first(intersect(GraphPPL.neighbors(model, context[:x]), GraphPPL.neighbors(model, context[:y])))
-    @test getextra(model[node], :meta) == SomeMeta()
-    @test getextra(model[node], :other) == 1
+    node = first(intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y))))
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :other) == 1
 
     # Test apply for a FactorMeta over a vector of factors with NamedTuple as meta
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(
         FactorMetaDescriptor(TestUtils.NormalMeanVariance, (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing))),
         (meta = SomeMeta(), other = 1)
     )
     apply_meta!(model, context, metadata)
-    for node in intersect(GraphPPL.neighbors(model, context[:x]), GraphPPL.neighbors(model, context[:y]))
-        @test getextra(model[node], :meta) == SomeMeta()
-        @test getextra(model[node], :other) == 1
+    for node in intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y)))
+        @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
+        @test get_extra(TestUtils.node_data(model, node), :other) == 1
     end
 
     # Test apply for a FactorMeta over a factor that is specified by an Index
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metadata = MetaObject(
         FactorMetaDescriptor(TestUtils.NormalMeanVariance, (IndexedVariable(:x, 1), IndexedVariable(:y, nothing))),
         (meta = SomeMeta(), other = 1)
     )
     apply_meta!(model, context, metadata)
-    node = first(intersect(GraphPPL.neighbors(model, context[:x][1]), GraphPPL.neighbors(model, context[:y])))
-    @test getextra(model[node], :meta) == SomeMeta()
-    @test getextra(model[node], :other) == 1
-    other_node = last(intersect(GraphPPL.neighbors(model, context[:x][3]), GraphPPL.neighbors(model, context[:y])))
-    @test !hasextra(model[other_node], :meta)
+    node = first(intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)[1]), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y))))
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :other) == 1
+    other_node = last(intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)[3]), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y))))
+    @test !has_extra(TestUtils.node_data(model, other_node), :meta)
 
     # Test apply for a FactorMeta over a vector of factors with NamedTuple as meta
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metaobject = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, nothing), (meta = SomeMeta(), other = 1))
     apply_meta!(model, context, metaobject)
-    for node in intersect(GraphPPL.neighbors(model, context[:x]), GraphPPL.neighbors(model, context[:y]))
-        @test getextra(model[node], :meta) == SomeMeta()
-        @test getextra(model[node], :other) == 1
+    for node in intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y)))
+        @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
+        @test get_extra(TestUtils.node_data(model, node), :other) == 1
     end
 
     # Test apply for a VariableMeta
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = GraphPPL.get_context(model)
     metaobject = MetaObject(VariableMetaDescriptor(IndexedVariable(:x, nothing)), SomeMeta())
     apply_meta!(model, context, metaobject)
-    @test getextra(model[context[:x]], :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)), :meta) == SomeMeta()
 
     # Test apply for a VariableMeta with NamedTuple as meta
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = GraphPPL.get_context(model)
     metaobject = MetaObject(VariableMetaDescriptor(IndexedVariable(:x, nothing)), (meta = SomeMeta(), other = 1))
     apply_meta!(model, context, metaobject)
-    @test getextra(model[context[:x]], :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)), :meta) == SomeMeta()
 
     # Test apply for a VariableMeta with NamedTuple as meta
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metaobject = MetaObject(VariableMetaDescriptor(IndexedVariable(:x, nothing)), (meta = SomeMeta(), other = 1))
     apply_meta!(model, context, metaobject)
-    @test getextra(model[context[:x][1]], :meta) == SomeMeta()
-    @test getextra(model[context[:x][2]], :meta) == SomeMeta()
-    @test getextra(model[context[:x][3]], :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[1]), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[2]), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[3]), :meta) == SomeMeta()
 
     # Test apply for a VariableMeta with NamedTuple as meta
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(meta_model(TestUtils.vector_model()))
+    context = GraphPPL.get_context(model)
     metaobject = MetaObject(VariableMetaDescriptor(IndexedVariable(:x, nothing)), (meta = SomeMeta(), other = 1))
     apply_meta!(model, context, metaobject)
-    @test getextra(model[context[:x][1]], :meta) == SomeMeta()
-    @test getextra(model[context[:x][1]], :other) == 1
-    @test getextra(model[context[:x][2]], :meta) == SomeMeta()
-    @test getextra(model[context[:x][2]], :other) == 1
-    @test getextra(model[context[:x][3]], :meta) == SomeMeta()
-    @test getextra(model[context[:x][3]], :other) == 1
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[1]), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[1]), :other) == 1
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[2]), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[2]), :other) == 1
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[3]), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(context, :x)[3]), :other) == 1
 end
 
-@testitem "save_meta!(::Model, ::NodeLabel, ::MetaObject)" setup = [TestUtils] begin
+@testitem "save_meta!(::Model, ::FactorNodeLabel, ::MetaObject)" setup = [TestUtils] begin
+    meta_model(m) = GraphPPL.with_plugins(m, GraphPPL.PluginsCollection(GraphPPL.MetaPlugin(), TestUtils.OtherExtraPlugin()))
     import GraphPPL:
         create_model,
         save_meta!,
         IndexedVariable,
         MetaObject,
-        getextra,
-        hasextra,
-        getcontext,
+        get_extra,
+        has_extra,
+        get_context,
         FactorMetaDescriptor,
         VariableMetaDescriptor,
         neighbors
@@ -259,19 +262,19 @@ end
     struct SomeMeta end
 
     # Test save_meta! for a FactorMeta over a single factor
-    model = create_model(TestUtils.simple_model())
-    context = getcontext(model)
-    node = first(intersect(neighbors(model, context[:x]), neighbors(model, context[:y])))
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = get_context(model)
+    node = first(intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y))))
     metaobj = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, (:x, :y)), SomeMeta())
     save_meta!(model, node, metaobj)
-    @test getextra(model[node], :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
 
     # Test save_meta! for a FactorMeta with a NamedTuple as meta
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
-    node = first(intersect(neighbors(model, context[:x]), neighbors(model, context[:y])))
+    model = create_model(meta_model(TestUtils.simple_model()))
+    context = GraphPPL.get_context(model)
+    node = first(intersect(TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :x)), TestUtils.neighbors_of(model, GraphPPL.get_variable(context, :y))))
     metaobj = MetaObject(FactorMetaDescriptor(TestUtils.NormalMeanVariance, (:x, :y)), (meta = SomeMeta(), other = 1))
     save_meta!(model, node, metaobj)
-    @test getextra(model[node], :meta) == SomeMeta()
-    @test getextra(model[node], :other) == 1
+    @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
+    @test get_extra(TestUtils.node_data(model, node), :other) == 1
 end

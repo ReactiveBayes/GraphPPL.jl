@@ -3,7 +3,7 @@
 
 A default strategy that is used in the `GraphPPL.@model` macro when no strategy is specified explicitly.
 """
-struct DefaultStrategy <: FactorNodeStrategy end
+struct DefaultStrategy <: AbstractStrategy end
 
 function GraphPPL.model_macro_interior_pipelines(::DefaultStrategy)
     return (
@@ -44,9 +44,8 @@ GraphPPL.get_default_parametrization(::DefaultStrategy, ::Composite, fform::F, r
     error("Composite nodes always have to be initialized with named arguments")
 
 # By default we use the string representation of the factor form
-GraphPPL.get_prettyname(::DefaultStrategy, fform) = string(fform)
+GraphPPL.get_pretty_name(::DefaultStrategy, fform) = string(fform)
 
 # The default backend does not really have any special hyperparameters
 GraphPPL.instantiate(::Type{DefaultStrategy}) = DefaultStrategy()
 
-GraphPPL.get_model_type(::DefaultStrategy) = GraphPPL.BipartiteModel

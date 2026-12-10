@@ -1,5 +1,5 @@
 """
-    getorcreate!(model::ModelInterface, context::Context, name, index)
+    get_or_create!(model::ModelInterface, context::Context, name, index)
 
 Get or create a variable (name) from a factor graph model and context, using an index if provided.
 
@@ -7,7 +7,7 @@ This function searches for a variable (name) in the factor graph model and conte
 it returns it. Otherwise, it creates a new variable and returns it.
 
 # Arguments
-- `model::FactorGraphModelInterface`: The factor graph model to search for or create the variable in.
+- `model::Model`: The factor graph model to search for or create the variable in.
 - `context::Context`: The context to search for or create the variable in.
 - `name`: The variable (name) to search for or create. Must be a symbol.
 - `index`: Optional index for the variable. Can be an integer, a collection of integers, or `nothing`. If the index is `nothing` creates a single variable. 
@@ -16,44 +16,77 @@ If the index is an integer creates a vector-like variable. If the index is a col
 # Returns
 The variable (name) found or created in the factor graph model and context.
 """
-function getorcreate! end
+function get_or_create! end
 
-getorcreate!(::FactorGraphModelInterface, ::ContextInterface, name::Symbol) =
-    error("Index is required in the `getorcreate!` function for variable `$(name)`")
+get_or_create!(::Model, ::Context, name::Symbol) =
+    error("Index is required in the `get_or_create!` function for variable `$(name)`")
+get_or_create!(::Model, ::Context, ::VariableNodeCreationOptions, name::Symbol) =
+    error("Index is required in the `get_or_create!` function for variable `$(name)`")
+
+# Without options, the variable gets the empty options (a random variable).
+get_or_create!(model::Model, context::Context, name::Symbol, index...) =
+    get_or_create!(model, context, EmptyVariableNodeCreationOptions, name, index...)
 
 """
-    getorcreate!(model::FactorGraphModelInterface, context::ContextInterface,  name::Symbol, index)
+    get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index)
 
-Get or create a variable with the given name.
+Get or create a variable with the given name and index. As in 4.9:
+
+- If `index` is `nothing`, returns the individual variable.
+- If `index` is one integer, returns the vector collection of `name`.
+- If `index` is more integers, returns the tensor collection of `name`.
 
 # Arguments
-- `model::FactorGraphModelInterface`: The model interface
-- `context::ContextInterface`: The context interface
+- `model::Model`: The model interface
+- `context::Context`: The context interface
+- `options::VariableNodeCreationOptions`: The options for a new variable (`kind`, `value`, `link`, and keys of plugins)
 - `name::Symbol`: Variable name
-- `index`: Variable index or `nothing`
-
-# Returns
-The requested individual variable, either existing or newly created.
+- `index`: `nothing`, or one or more integers
 
 # Throws
-- Error if a vector or tensor variable with the same name already exists
+- Error if a variable with the same name but another dimensionality already exists
 """
-function getorcreate!(model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, index)
-    if has_variable(context, name, index)
-        return get_variable(context, name, index)
+function get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Nothing)
+    throw_if_vector_variable(context, name)
+    throw_if_tensor_variable(context, name)
+    # As in 4.9, only an individual variable counts here (not a proxy with the same name).
+    # Read from the typed dictionary: a read through `get_variable` can also give a proxy, so its result type is not concrete.
+    if haskey(context.individual_variables, name)
+        return context.individual_variables[name]
     end
-    add_variable_node!(model, context, name, index, VariableNodeKind.Random, nothing, nothing)
-    return get_variable(context, name, nothing)
+    return add_variable_node!(model, context, options, name, index)
+end
+
+function get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Integer)
+    throw_if_individual_variable(context, name)
+    throw_if_tensor_variable(context, name)
+    if !has_variable(context, name, index)
+        add_variable_node!(model, context, options, name, index)
+    end
+    # The collection exists now. Read it from the typed dictionary, so that the result type is concrete (as in 4.9).
+    return context.vector_variables[name]
+end
+
+function get_or_create!(
+    model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, i1::Integer, is::Vararg{Integer}
+)
+    throw_if_individual_variable(context, name)
+    throw_if_vector_variable(context, name)
+    index = (i1, is...)
+    if !has_variable(context, name, index)
+        add_variable_node!(model, context, options, name, index)
+    end
+    return context.tensor_variables[name]
 end
 
 """
-    getorcreate!(model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, range::AbstractRange)
+    get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, range::AbstractRange)
 
 Get or create multiple vector variables for each index in the provided range.
 
 # Arguments
-- `model::FactorGraphModelInterface`: The model interface
-- `context::ContextInterface`: The context interface
+- `model::Model`: The model interface
+- `context::Context`: The context interface
 - `name::Symbol`: Variable name
 - `range::AbstractRange`: Range of indices to create variables for
 
@@ -63,22 +96,22 @@ The first variable in the created range (representing the collection).
 # Throws
 - Error if the range is empty
 """
-function getorcreate!(model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, range::AbstractRange)
-    isempty(range) && error("Empty range is not allowed in the `getorcreate!` function for variable `$(name)`")
+function get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, range::AbstractRange)
+    isempty(range) && error("Empty range is not allowed in the `get_or_create!` function for variable `$(name)`")
     foreach(range) do i
-        getorcreate!(model, context, name, i)
+        get_or_create!(model, context, options, name, i)
     end
-    return getorcreate!(model, context, name, first(range))
+    return get_or_create!(model, context, options, name, first(range))
 end
 
 """
-    getorcreate!(model::FactorGraphModelInterface, context::ContextInterface,  name::Symbol, r1::AbstractRange, rs::Vararg{AbstractRange})
+    get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, r1::AbstractRange, rs::Vararg{AbstractRange})
 
 Get or create multiple tensor variables for each combination of indices in the provided ranges.
 
 # Arguments
-- `model::FactorGraphModelInterface`: The model interface
-- `context::ContextInterface`: The context interface
+- `model::Model`: The model interface
+- `context::Context`: The context interface
 - `name::Symbol`: Variable name
 - `r1::AbstractRange`: First range of indices
 - `rs::Vararg{AbstractRange}`: Remaining ranges of indices
@@ -89,24 +122,24 @@ The first variable in the created tensor (representing the collection).
 # Throws
 - Error if any of the ranges are empty
 """
-function getorcreate!(
-    model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, r1::AbstractRange, rs::Vararg{AbstractRange}
+function get_or_create!(
+    model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, r1::AbstractRange, rs::Vararg{AbstractRange}
 )
-    (isempty(r1) || any(isempty, rs)) && error("Empty range is not allowed in the `getorcreate!` function for variable `$(name)`")
+    (isempty(r1) || any(isempty, rs)) && error("Empty range is not allowed in the `get_or_create!` function for variable `$(name)`")
     foreach(Iterators.product(r1, rs...)) do i
-        getorcreate!(model, context, name, i...)
+        get_or_create!(model, context, options, name, i...)
     end
-    return getorcreate!(model, context, name, first(r1), first.(rs)...)
+    return get_or_create!(model, context, options, name, first(r1), first.(rs)...)
 end
 
 """
-    getorcreate!(model::FactorGraphModelInterface, context::ContextInterface,  name::Symbol, indices...)
+    get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, indices...)
 
-Fallback method for getorcreate! that handles non-standard indices. Checks if the key is in the context, otherwise throws.
+Fallback method for get_or_create! that handles non-standard indices. Checks if the key is in the context, otherwise throws.
 
 # Arguments
-- `model::FactorGraphModelInterface`: The model interface
-- `context::ContextInterface`: The context interface
+- `model::Model`: The model interface
+- `context::Context`: The context interface
 - `name::Symbol`: Variable name
 - `indices...`: Variable indices (any type)
 
@@ -116,8 +149,8 @@ The existing variable if found in the context.
 # Throws
 - Error if the variable doesn't exist and cannot be created with the given indices
 """
-function getorcreate!(model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, indices...)
-    if haskey(context, name)
+function get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, indices...)
+    if has_variable(context, name)
         var = get_variable(context, name)
         return var
     end
@@ -125,52 +158,78 @@ function getorcreate!(model::FactorGraphModelInterface, context::ContextInterfac
 end
 
 """
-    getifcreated(model::FactorGraphModelInterface, context::ContextInterface, var)
+    get_if_created(model::Model, context::Context, var)
 
 Get a variable if it already exists as a node, or create a constant node if it's a raw value.
 This function handles different variable types differently:
 - `VariableNodeLabel`, `ProxyLabel`, `ResizableArray`: Returns as-is
-- Collections of labels: Maps `getifcreated` over each element
+- Collections of labels: Maps `get_if_created` over each element
 - Any other value: Creates a new constant node
 
 # Arguments
-- `model::FactorGraphModelInterface`: The model interface
-- `context::ContextInterface`: The context interface
+- `model::Model`: The model interface
+- `context::Context`: The context interface
 - `var`: The variable to process
 
 # Returns
 The variable node or nodes, either as-is or newly created.
 """
-getifcreated(model::FactorGraphModelInterface, context::ContextInterface, var::VariableNodeLabel) = var
-getifcreated(model::FactorGraphModelInterface, context::ContextInterface, var::ResizableArray) = var
-getifcreated(model::FactorGraphModelInterface, context::ContextInterface, var::ProxyLabel) = var
+get_if_created(model::Model, context::Context, var::VariableNodeLabel) = var
+get_if_created(model::Model, context::Context, var::ResizableArray) = var
+get_if_created(model::Model, context::Context, var::ProxyLabel) = var
 
-getifcreated(
-    model::FactorGraphModelInterface,
-    context::ContextInterface,
+get_if_created(
+    model::Model,
+    context::Context,
     var::Union{Tuple, AbstractArray{T}} where {T <: Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef}}
-) = map((v) -> getifcreated(model, context, v), var)
-getifcreated(model::FactorGraphModelInterface, context::ContextInterface, var) =
-    add_variable_node!(model, context, :const, nothing, VariableNodeKind.Constant, nothing, var)
+) = map((v) -> get_if_created(model, context, v), var)
+get_if_created(model::Model, context::Context, var) =
+    add_unique_variable_node!(model, context, VariableNodeCreationOptions(kind = VariableKindConstant, value = var), :constvar)
 
 """
-    add_variable_node!(model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, index, kind, link, value)
+    add_variable_node!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index)
 
-Internal helper to add a variable node to the model. Processes through plugins and creates the actual node.
+Add a variable node to the model, and register it in the context under `name` and `index`.
+The node data gets the core fields `kind`, `value`, and `link` from `options`. The model runs the plugin hooks
+with `options` (`model.md`). This function does not check if the variable exists.
 
-# Arguments
-- `model::FactorGraphModelInterface`: The model interface
-- `context::ContextInterface`: The context interface  
-- `name::Symbol`: Variable name
-- `index`: Variable index or `nothing`
-
-# Returns
-The label for the created variable node.
+Returns the label of the new variable node.
 """
-function add_variable_node!(model::FactorGraphModelInterface, context::ContextInterface, name::Symbol, index, kind, link, value)
-    potential_nodedata = create_variable_data(model, name, index, kind, link, value)
-    nodedata = preprocess_variable_node_plugins(model, context, potential_nodedata)
-    label = add_variable!(model, nodedata)
+function add_variable_node! end
+
+"""
+    local_variable_name(context, name)
+
+A new name for the variable of a `local name ~ ...` statement: `name_1`, `name_2`, ..., the first one that `context` does not have.
+Each `local` statement thus creates a new variable, also in a loop (4.x `gensym(model, name)`).
+"""
+function local_variable_name(context::Context, name::Symbol)
+    k = 1
+    while has_variable(context, Symbol(name, "_", k))
+        k += 1
+    end
+    return Symbol(name, "_", k)
+end
+
+add_variable_node!(model::Model, context::Context, name::Symbol, index) =
+    add_variable_node!(model, context, EmptyVariableNodeCreationOptions, name, index)
+
+function add_variable_node!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index)
+    label = new_variable_node!(model, context, options, name, index)
     set_variable!(context, label, name, index)
     return label
+end
+
+# Make the node data from the options and add the node to the model. The caller registers the label in the context.
+function new_variable_node!(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index)
+    nodedata = new_variable_data(
+        model,
+        context;
+        name = name,
+        index = index,
+        kind = get(options, :kind, VariableKindRandom),
+        link = get(options, :link, nothing),
+        value = get(options, :value, nothing)
+    )
+    return add_variable!(model, nodedata, options)
 end

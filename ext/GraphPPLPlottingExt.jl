@@ -1,34 +1,56 @@
 module GraphPPLPlottingExt
 
-# using GraphPPL, GraphPlot, Cairo, GraphPlot.Compose
+using GraphPPL, GraphPlot, Cairo, GraphPlot.Compose
 
-# function GraphPlot.gplot(model::GraphPPL.Model; file_name = "tmp.png")
-#     g = model.graph
-#     node_labels =
-#         [label[2].name for label in sort(collect(g.vertex_labels), by = x -> x[1])]
-#     plt = gplot(g, nodelabel = node_labels)
-#     draw(PNG(file_name, 16cm, 16cm), plt)
-#     return plt
-# end
+import GraphPPL: VariableNodeLabel, FactorNodeLabel
+import GraphPPL.Graphs: SimpleGraph, add_edge!
 
-# function GraphPlot.gplot(model::GraphPPL.Model, around::AbstractArray{GraphPPL.NodeLabel}; depth=1, file_name = "tmp.png")
-#     nodes = around
-#     while depth > 0
-#         depth -= 1
-#         for node in nodes
-#             nodes = unique([nodes; GraphPPL.neighbors(model, node)...])
-#         end
-#     end
-#     nodes = unique(GraphPPL.code_for.(Ref(model.graph), nodes))
-#     g = first(GraphPPL.induced_subgraph(model.graph, nodes))
-#     node_labels =
-#         [label[2].name for label in sort(collect(g.vertex_labels), by = x -> x[1])]
-#     plt = gplot(g, nodelabel = node_labels)
-#     draw(PNG(file_name, 16cm, 16cm), plt)
-#     return plt
-# end
+# The extension draws a `GraphPPL.Model` with GraphPlot.jl. It uses only the model reads of decision 0013.
 
-# GraphPlot.gplot(model::GraphPPL.Model, around::GraphPPL.NodeLabel; kwargs...) =
-#     GraphPlot.gplot(model, [around]; kwargs...)
+node_number(label::Union{VariableNodeLabel, FactorNodeLabel}) = label.label
+
+node_neighbors(model::GraphPPL.Model, label::VariableNodeLabel) = GraphPPL.factor_neighbors(model, label)
+node_neighbors(model::GraphPPL.Model, label::FactorNodeLabel) = GraphPPL.variable_neighbors(model, label)
+
+# The name that the drawing shows: the variable name, or the functional form (as the 4.9 `label.name`)
+node_name(model::GraphPPL.Model, label::VariableNodeLabel) = GraphPPL.get_name(GraphPPL.get_variable_data(model, label))
+node_name(model::GraphPPL.Model, label::FactorNodeLabel) = GraphPPL.get_functional_form(GraphPPL.get_factor_data(model, label))
+
+# A `SimpleGraph` of the nodes `nodes` (in the sequence of their numbers), with the edges between them, and the node names.
+function simple_graph(model::GraphPPL.Model, nodes)
+    nodes = sort!(collect(nodes); by = node_number)
+    position = Dict(node_number(node) => i for (i, node) in enumerate(nodes))
+    g = SimpleGraph(length(nodes))
+    for factor in nodes
+        factor isa FactorNodeLabel || continue
+        for variable in GraphPPL.variable_neighbors(model, factor)
+            haskey(position, node_number(variable)) && add_edge!(g, position[node_number(factor)], position[node_number(variable)])
+        end
+    end
+    return g, [node_name(model, node) for node in nodes]
+end
+
+function draw_graph(g, node_labels, file_name)
+    plt = gplot(g, nodelabel = node_labels)
+    draw(PNG(file_name, 16cm, 16cm), plt)
+    return plt
+end
+
+function GraphPlot.gplot(model::GraphPPL.Model; file_name = "tmp.png")
+    nodes = Union{VariableNodeLabel, FactorNodeLabel}[collect(GraphPPL.get_variables(model)); collect(GraphPPL.get_factors(model))]
+    return draw_graph(simple_graph(model, nodes)..., file_name)
+end
+
+# The nodes `around` and the nodes at a distance of at most `depth` from them
+function GraphPlot.gplot(model::GraphPPL.Model, around::AbstractArray; depth = 1, file_name = "tmp.png")
+    nodes = Union{VariableNodeLabel, FactorNodeLabel}[around...]
+    while depth > 0
+        depth -= 1
+        nodes = unique!([nodes; collect(Iterators.flatten(map(node -> node_neighbors(model, node), nodes)))])
+    end
+    return draw_graph(simple_graph(model, nodes)..., file_name)
+end
+
+GraphPlot.gplot(model::GraphPPL.Model, around::Union{VariableNodeLabel, FactorNodeLabel}; kwargs...) = GraphPlot.gplot(model, [around]; kwargs...)
 
 end

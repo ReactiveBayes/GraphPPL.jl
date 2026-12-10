@@ -1,8 +1,10 @@
 @testitem "Basic creation" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: ModelGenerator, create_model, Model, NodeCreationOptions, getorcreate!
+    import GraphPPL: ModelGenerator, create_model, Model, VariableNodeCreationOptions, FactorNodeCreationOptions, get_or_create!
 
-    TestUtils.@model function basic_model(a, b)
+    using GraphPPL, MacroTools, Static, Distributions
+
+    @model function basic_model(a, b)
         x ~ Normal(a, b)
         z ~ Gamma(1, 1)
         y ~ Normal(x, z)
@@ -12,8 +14,8 @@
     @test basic_model(a = 1, b = 2) isa ModelGenerator
 
     @test create_model(basic_model()) do model, ctx
-        a = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 1, factorized = true), :a, nothing)
-        b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+        a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 1, factorized = true), :a, nothing)
+        b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
         return (; a = a, b = b)
     end isa Model
 
@@ -33,9 +35,11 @@ end
 
 @testitem "Data creation via callback" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: ModelGenerator, create_model, Model, NodeCreationOptions, getorcreate!, NodeLabel
+    import GraphPPL: ModelGenerator, create_model, Model, VariableNodeCreationOptions, FactorNodeCreationOptions, get_or_create!, VariableNodeLabel
 
-    TestUtils.@model function simple_model_for_model_generator(observation, a, b)
+    using GraphPPL, MacroTools, Static, Distributions
+
+    @model function simple_model_for_model_generator(observation, a, b)
         x ~ Beta(0, 1)
         y ~ Gamma(a, b)
         observation ~ Normal(x, y)
@@ -46,7 +50,7 @@ end
     globalobservationref = Ref{Any}(nothing) # for test
 
     model = create_model(generator) do model, ctx
-        observation = getorcreate!(model, ctx, NodeCreationOptions(kind = :data), :observation, nothing)
+        observation = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data), :observation, nothing)
         @test isnothing(globalobservationref[])
         globalobservationref[] = observation
         return (observation = observation,)
@@ -54,25 +58,27 @@ end
 
     @test model isa Model
     @test !isnothing(globalobservationref[])
-    @test globalobservationref[] isa NodeLabel
-    @test GraphPPL.is_data(GraphPPL.getproperties(model[globalobservationref[]]))
+    @test globalobservationref[] isa VariableNodeLabel
+    @test GraphPPL.is_data(GraphPPL.get_variable_data(model, globalobservationref[]))
 
     nnodes = collect(filter(as_node(Normal), model))
 
     @test length(nnodes) === 1
 
-    outedge = first(GraphPPL.neighbors(GraphPPL.getproperties(model[nnodes[1]])))
+    outvariable = first(GraphPPL.variable_neighbors(model, nnodes[1]))
 
     # Test that the observation ref is connected to the `out` edge of the `Gaussian` node
-    @test outedge[1] === globalobservationref[]
-    @test GraphPPL.getname(outedge[2]) === :out
+    @test outvariable === globalobservationref[]
+    @test GraphPPL.get_name(GraphPPL.get_edge_data(model, outvariable, nnodes[1])) === :out
 end
 
 @testitem "Indexing in provided fixed kwargs" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: ModelGenerator, create_model, Model, as_node, neighbors, NodeLabel, getname, is_data, is_constant, getproperties, value
+    import GraphPPL: ModelGenerator, create_model, Model, as_node, variable_neighbors, factor_neighbors, VariableNodeLabel, get_name, is_data, is_constant, get_variable_data, get_factor_data, get_value
 
-    TestUtils.@model function basic_model(inputs)
+    using GraphPPL, MacroTools, Static, Distributions
+
+    @model function basic_model(inputs)
         x ~ Beta(inputs[1], inputs[2])
         z ~ Gamma(1, 1)
         y ~ Normal(x, z)
@@ -87,22 +93,22 @@ end
 
         @test length(betanodes) === 1
 
-        betaneighbors = neighbors(model, first(betanodes))
+        betaneighbors = GraphPPL.variable_neighbors(model, first(betanodes))
 
-        @test betaneighbors[1] isa NodeLabel
-        @test getname(betaneighbors[1]) === :x
-        @test !is_constant(getproperties(model[betaneighbors[1]]))
-        @test !is_data(getproperties(model[betaneighbors[1]]))
+        @test betaneighbors[1] isa VariableNodeLabel
+        @test get_name(get_variable_data(model, betaneighbors[1])) === :x
+        @test !is_constant(get_variable_data(model, betaneighbors[1]))
+        @test !is_data(get_variable_data(model, betaneighbors[1]))
 
-        @test betaneighbors[2] isa NodeLabel
-        @test is_constant(getproperties(model[betaneighbors[2]]))
-        @test !is_data(getproperties(model[betaneighbors[2]]))
-        @test value(getproperties(model[betaneighbors[2]])) === a
+        @test betaneighbors[2] isa VariableNodeLabel
+        @test is_constant(get_variable_data(model, betaneighbors[2]))
+        @test !is_data(get_variable_data(model, betaneighbors[2]))
+        @test get_value(get_variable_data(model, betaneighbors[2])) === a
 
-        @test betaneighbors[3] isa NodeLabel
-        @test is_constant(getproperties(model[betaneighbors[3]]))
-        @test !is_data(getproperties(model[betaneighbors[3]]))
-        @test value(getproperties(model[betaneighbors[3]])) === b
+        @test betaneighbors[3] isa VariableNodeLabel
+        @test is_constant(get_variable_data(model, betaneighbors[3]))
+        @test !is_data(get_variable_data(model, betaneighbors[3]))
+        @test get_value(get_variable_data(model, betaneighbors[3])) === b
     end
 end
 
@@ -110,7 +116,9 @@ end
     using Distributions
     import GraphPPL: create_model, Model, ModelGenerator
 
-    TestUtils.@model function simple_model_for_model_generator(observation, a, b)
+    using GraphPPL, MacroTools, Static, Distributions
+
+    @model function simple_model_for_model_generator(observation, a, b)
         x ~ Beta(0, 1)
         y ~ Gamma(a, b)
         observation ~ Normal(x, y)
@@ -158,86 +166,81 @@ end
     end
 end
 
-@testitem "with_plugins" setup = [TestUtils] begin
-    using Distributions
-    import GraphPPL: ModelGenerator, PluginsCollection, AbstractPluginTraitType, getplugins, with_plugins
-
-    struct ArbitraryPluginForModelGeneratorTestsType1 <: AbstractPluginTraitType end
-    struct ArbitraryPluginForModelGeneratorTestsType2 <: AbstractPluginTraitType end
+@testitem "with_plugins" begin
+    import GraphPPL: ModelGenerator, PluginsCollection, get_plugins, with_plugins, @model
 
     struct ArbitraryPluginForModelGeneratorTests1 end
     struct ArbitraryPluginForModelGeneratorTests2 end
 
-    GraphPPL.plugin_type(::ArbitraryPluginForModelGeneratorTests1) = ArbitraryPluginForModelGeneratorTestsType1()
-    GraphPPL.plugin_type(::ArbitraryPluginForModelGeneratorTests2) = ArbitraryPluginForModelGeneratorTestsType2()
-
-    TestUtils.@model function simple_model(a)
+    @model function simple_model(a)
         y ~ Normal(a, 1)
     end
 
     @testset begin
         generator = ModelGenerator(simple_model, (a = 1,))
 
-        @test isempty(getplugins(generator))
-        @test getplugins(generator) === PluginsCollection()
+        @test isempty(get_plugins(generator))
+        @test get_plugins(generator) === PluginsCollection()
 
         generator_with_plugins = @inferred(with_plugins(generator, PluginsCollection(ArbitraryPluginForModelGeneratorTests1())))
 
-        @test !isempty(getplugins(generator_with_plugins))
-        @test getplugins(generator_with_plugins) === PluginsCollection(ArbitraryPluginForModelGeneratorTests1())
+        @test !isempty(get_plugins(generator_with_plugins))
+        @test get_plugins(generator_with_plugins) === PluginsCollection(ArbitraryPluginForModelGeneratorTests1())
     end
 
     @testset begin
         generator = ModelGenerator(
-            simple_model, (a = 1,), PluginsCollection(ArbitraryPluginForModelGeneratorTests1()), GraphPPL.DefaultBackend()
+            simple_model, (a = 1,), PluginsCollection(ArbitraryPluginForModelGeneratorTests1()), GraphPPL.DefaultStrategy()
         )
 
-        @test !isempty(getplugins(generator))
-        @test getplugins(generator) === PluginsCollection(ArbitraryPluginForModelGeneratorTests1())
+        @test !isempty(get_plugins(generator))
+        @test get_plugins(generator) === PluginsCollection(ArbitraryPluginForModelGeneratorTests1())
 
         generator_with_more_plugins = @inferred(with_plugins(generator, PluginsCollection(ArbitraryPluginForModelGeneratorTests2())))
 
-        @test !isempty(getplugins(generator_with_more_plugins))
-        @test getplugins(generator_with_more_plugins) ===
+        @test !isempty(get_plugins(generator_with_more_plugins))
+        @test get_plugins(generator_with_more_plugins) ===
             PluginsCollection(ArbitraryPluginForModelGeneratorTests1(), ArbitraryPluginForModelGeneratorTests2())
     end
 end
 
-@testitem "with_backend" setup = [TestUtils] begin
-    using Distributions
-    import GraphPPL: ModelGenerator, DefaultBackend, with_backend, getbackend, create_model, @model
+@testitem "with_strategy" setup = [TestUtils] begin
+    import GraphPPL: ModelGenerator, DefaultStrategy, with_strategy, get_strategy, create_model
 
-    # `GraphPPL.TestUtils.@model` uses the `DefaultBackend`, while `TestUtils.@model` from `testutils.jl` uses the `TestBackend`
-    @model function simple_model(a)
+    using GraphPPL, MacroTools, Static, Distributions
+
+    # `GraphPPL.@model` uses the `DefaultStrategy`, while `@model` from `TestUtils` uses the `TestGraphPPLStrategy`
+    GraphPPL.@model function simple_model(a)
         y ~ Normal(a, 1)
     end
 
     generator = ModelGenerator(simple_model, (a = 1,))
-    @test getbackend(generator) === DefaultBackend()
+    @test get_strategy(generator) === DefaultStrategy()
 
     model = create_model(generator)
     @test model isa GraphPPL.Model
-    @test getbackend(model) === DefaultBackend()
+    @test get_strategy(model) === DefaultStrategy()
 
-    generator_with_a_different_backend = @inferred(with_backend(generator, TestUtils.TestGraphPPLBackend()))
-    @test getbackend(generator_with_a_different_backend) === TestUtils.TestGraphPPLBackend()
+    generator_with_a_different_backend = @inferred(with_strategy(generator, TestUtils.TestGraphPPLStrategy()))
+    @test get_strategy(generator_with_a_different_backend) === TestUtils.TestGraphPPLStrategy()
 
     model_with_a_different_backend = create_model(generator_with_a_different_backend)
     @test model_with_a_different_backend isa GraphPPL.Model
-    @test getbackend(model_with_a_different_backend) === TestUtils.TestGraphPPLBackend()
+    @test get_strategy(model_with_a_different_backend) === TestUtils.TestGraphPPLStrategy()
 end
 
-@testitem "source code retrieval from ModelGenerator #1" setup = [TestUtils] begin
+@testitem "source code retrieval from ModelGenerator #1" begin
+    import GraphPPL: @model
     using Distributions
 
-    TestUtils.@model function beta_bernoulli(y)
+    @model function beta_bernoulli(y)
         θ ~ Beta(1, 1)
         for i in eachindex(y)
             y[i] ~ Bernoulli(θ)
         end
     end
 
-    @test GraphPPL.getsource(beta_bernoulli(y = 1)) === """
+    @test GraphPPL.get_source(beta_bernoulli(y = 1)) === """
     function beta_bernoulli(y)
         θ ~ Beta(1, 1)
         for i = eachindex(y)
@@ -246,18 +249,19 @@ end
     end"""
 end
 
-@testitem "source code retrieval from ModelGenerator #2" setup = [TestUtils] begin
+@testitem "source code retrieval from ModelGenerator #2" begin
+    import GraphPPL: @model
     using Distributions
 
     # Define a model with some random variables and deterministic statements
-    TestUtils.@model function test_model(x, y)
+    @model function test_model(x, y)
         z ~ Normal(x, 1)
         w := z + y
         q ~ Normal(w, 1)
     end
 
     # Define a second model with different structure
-    TestUtils.@model function another_model(μ, σ)
+    @model function another_model(μ, σ)
         x ~ Normal(μ, σ)
         y := x^2
         z ~ Gamma(y, 1)
@@ -268,8 +272,8 @@ end
     model2 = another_model(μ = 0, σ = 1)
 
     # Get source codes
-    source1 = GraphPPL.getsource(model1)
-    source2 = GraphPPL.getsource(model2)
+    source1 = GraphPPL.get_source(model1)
+    source2 = GraphPPL.get_source(model2)
 
     # Expected source code (normalized whitespace)
     expected1 = """
@@ -294,17 +298,18 @@ end
     @test source1 != source2
 end
 
-@testitem "source code retrieval from ModelGenerator #3 partial kwargs" setup = [TestUtils] begin
+@testitem "source code retrieval from ModelGenerator #3 partial kwargs" begin
+    import GraphPPL: @model
     using Distributions
 
-    TestUtils.@model function beta_bernoulli(y)
+    @model function beta_bernoulli(y)
         θ ~ Beta(1, 1)
         for i in eachindex(y)
             y[i] ~ Bernoulli(θ)
         end
     end
 
-    @test GraphPPL.getsource(beta_bernoulli()) === """
+    @test GraphPPL.get_source(beta_bernoulli()) === """
     function beta_bernoulli(y)
         θ ~ Beta(1, 1)
         for i = eachindex(y)

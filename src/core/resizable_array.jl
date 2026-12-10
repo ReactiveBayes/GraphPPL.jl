@@ -31,16 +31,16 @@ end
 
 get_recursive_depth(any) = 0
 
-function reltype(::Type{<:AbstractVector{<:T}}) where {T <: AbstractArray}
-    return reltype(T)
+function recursive_eltype(::Type{<:AbstractVector{<:T}}) where {T <: AbstractArray}
+    return recursive_eltype(T)
 end
 
-function reltype(::Type{<:AbstractVector{T}}) where {T}
+function recursive_eltype(::Type{<:AbstractVector{T}}) where {T}
     return T
 end
 
 function ResizableArray(array::AbstractVector{T}) where {T}
-    V = reltype(typeof(array))
+    V = recursive_eltype(typeof(array))
     return ResizableArray{V, Vector{T}, get_recursive_depth(array)}(array)
 end
 
@@ -75,11 +75,31 @@ function setindex!(array::ResizableArray{T, V, N}, value, index...) where {T, V,
     return array
 end
 
+"""
+    unassigned_value(::Type{T})
+
+The value that marks an empty slot of a `ResizableArray` with elements of type `T`, or `nothing` (the default).
+An empty slot of a vector of an `isbits` type holds a random value, and `isassigned` is `true` for it.
+Thus an `isbits` element type must give an unassigned value that is never a real element.
+"""
+unassigned_value(::Type) = nothing
+
+# `isassigned` for one slot of an inner vector: also `false` for the unassigned value of the element type.
+slot_isassigned(array::Vector{T}, index) where {T} = isassigned(array, index) && !is_unassigned(unassigned_value(T), @inbounds(array[index]))
+slot_isassigned(array, index) = isassigned(array, index)
+is_unassigned(::Nothing, value) = false
+is_unassigned(marker, value) = value === marker
+
 function recursive_setindex!(::Val{1}, array::Vector{T}, value::T, index) where {T}
     if index == length(array) + 1
         push!(array, value)
     elseif index > length(array) + 1
+        oldlength = length(array)
         resize!(array, index)
+        marker = unassigned_value(T)
+        if !isnothing(marker)
+            fill!(view(array, (oldlength + 1):(index - 1)), marker)
+        end
         array[index] = value
     else
         array[index] = value
@@ -118,7 +138,7 @@ function recursive_isassigned(::Val{N}, array, indices)::Bool where {N}
 end
 
 function recursive_isassigned(::Val{1}, array, index::Tuple{Integer})::Bool
-    return isassigned(array, first(index))::Bool
+    return slot_isassigned(array, first(index))::Bool
 end
 
 function getindex(array::ResizableArray{T, V, N}, index::UnitRange) where {T, V, N}
@@ -221,7 +241,7 @@ function __recursive_length(::Val{N}, array) where {N}
     return sum((arr) -> __recursive_length(Val(N - 1), arr), array)
 end
 
-__recursive_length(::Val{1}, array) = length(array) == 0 ? 0 : sum((x) -> isassigned(array, x), 1:length(array))
+__recursive_length(::Val{1}, array) = length(array) == 0 ? 0 : sum((x) -> slot_isassigned(array, x), 1:length(array))
 
 function flattened_index(array::ResizableArray{T, V, N}, index::NTuple{N, Int}) where {T, V, N}
     return __flattened_index(Val(N), array.data, index...)
@@ -230,10 +250,10 @@ end
 flattened_index(array::ResizableArray{T, V, 1}, index::Int) where {T, V} = __flattened_index(Val(1), array.data, index)
 
 function __flattened_index(::Val{1}, array::Vector{T}, index) where {T}
-    if isassigned(array, index)
+    if slot_isassigned(array, index)
         return index
     else
-        return sum((x) -> isassigned(array, x), 1:index)
+        return sum((x) -> slot_isassigned(array, x), 1:index)
     end
 end
 
@@ -272,7 +292,7 @@ function Base.first(array::ResizableArray{T, V, N}) where {T, V, N}
     end
 end
 
-function firstwithindex(array::ResizableArray{T, V, N}) where {T, V, N}
+function first_with_index(array::ResizableArray{T, V, N}) where {T, V, N}
     for index in CartesianIndices(size(array)) #TODO improve performance of this function since it uses splatting
         if isassigned(array, index.I...)::Bool
             return (index, array[index.I...])
@@ -280,7 +300,7 @@ function firstwithindex(array::ResizableArray{T, V, N}) where {T, V, N}
     end
 end
 
-function lastwithindex(array::ResizableArray{T, V, N}) where {T, V, N}
+function last_with_index(array::ResizableArray{T, V, N}) where {T, V, N}
     for index in reverse(CartesianIndices(reverse(size(array)))) #TODO improve performance of this function since it uses splatting
         if isassigned(array, reverse(index.I)...)::Bool
             return (CartesianIndex(reverse(index.I)), array[reverse(index.I)...])

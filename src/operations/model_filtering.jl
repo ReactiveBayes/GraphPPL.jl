@@ -8,7 +8,7 @@ end
 struct IsFactorNode <: AbstractModelFilterPredicate end
 
 function apply(::IsFactorNode, model, something)
-    return is_factor(model.graph, something.label)
+    return something isa FactorNodeLabel
 end
 
 struct VariableNodePredicate{V} <: AbstractModelFilterPredicate end
@@ -20,17 +20,20 @@ end
 struct IsVariableNode <: AbstractModelFilterPredicate end
 
 function apply(::IsVariableNode, model, something)
-    return is_variable(model.graph, something.label)
+    return something isa VariableNodeLabel
 end
 
 struct SubmodelPredicate{S, C} <: AbstractModelFilterPredicate end
 
+node_context(model, label::VariableNodeLabel) = get_context(get_variable_data(model, label))
+node_context(model, label::FactorNodeLabel) = get_context(get_factor_data(model, label))
+
 function apply(::SubmodelPredicate{S, False}, model, something) where {S}
-    # return fform(get_context(model[something])) === S
+    return get_functional_form(node_context(model, something)) === S
 end
 
 function apply(::SubmodelPredicate{S, True}, model, something) where {S}
-    # return S ∈ fform.(path_to_root(getcontext(model[something])))
+    return S ∈ map(get_functional_form, get_path_to_root(node_context(model, something)))
 end
 
 struct AndNodePredicate{L, R} <: AbstractModelFilterPredicate
@@ -60,7 +63,7 @@ as_variable(any) = VariableNodePredicate{any}()
 as_variable() = IsVariableNode()
 as_context(any; children = false) = SubmodelPredicate{any, typeof(static(children))}()
 
-function Base.filter(predicate::AbstractModelFilterPredicate, model::FactorGraphModelInterface)
+function Base.filter(predicate::AbstractModelFilterPredicate, model::Model)
     return Iterators.filter(
         something -> apply(predicate, model, something), vcat(collect(get_variables(model)), collect(get_factors(model)))
     )

@@ -1,4 +1,4 @@
-@testitem "mean_field_constraint!" begin
+@testitem "bitset operations: mean_field_constraint!" begin
     using BitSetTuples
     import GraphPPL: mean_field_constraint!
 

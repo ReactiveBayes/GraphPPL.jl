@@ -1,31 +1,34 @@
-@testitem "factor_nodes" setup = [TestUtils] begin
-    import GraphPPL: create_model, factor_nodes, is_factor, labels
+# main: test/graph_engine_tests.jl, with the reads of decision 0013.
+# 4.9 had `factor_nodes(model) do label, nodedata ... end`. 5.0 has no callback form (decision 0013):
+# the "with lambda function" items check the same thing with a loop over the labels and the data.
+
+@testitem "get_factors" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_factors, get_variables, get_factor_data, FactorNodeLabel, FactorNodeData
 
     for modelfn in TestUtils.ModelsInTheZooWithoutArguments
         model = create_model(modelfn())
-        fnodes = collect(factor_nodes(model))
+        fnodes = collect(get_factors(model))
         for node in fnodes
-            @test is_factor(model[node])
+            @test node isa FactorNodeLabel
+            @test get_factor_data(model, node) isa FactorNodeData
         end
-        for label in labels(model)
-            if is_factor(model[label])
-                @test label ∈ fnodes
-            end
-        end
+        # 4.9: each label of the model that is a factor is in `factor_nodes(model)`
+        @test length(fnodes) == GraphPPL.num_factors(model)
+        @test allunique(fnodes)
+        @test isempty(intersect(fnodes, collect(get_variables(model))))
     end
 end
 
-@testitem "factor_nodes with lambda function" setup = [TestUtils] begin
-    import GraphPPL: create_model, factor_nodes, is_factor, labels
+@testitem "get_factors with lambda function" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_factors, get_factor_data, FactorNodeData
 
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
         model = create_model(model_fn())
-        fnodes = collect(factor_nodes(model))
-        factor_nodes(model) do label, nodedata
-            @test is_factor(model[label])
-            @test is_factor(nodedata)
-            @test model[label] === nodedata
-            @test label ∈ labels(model)
+        fnodes = collect(get_factors(model))
+        for label in get_factors(model)
+            nodedata = get_factor_data(model, label)
+            @test nodedata isa FactorNodeData
+            @test get_factor_data(model, label) === nodedata
             @test label ∈ fnodes
 
             clength = length(fnodes)
@@ -36,48 +39,45 @@ end
     end
 end
 
-@testitem "variable_nodes" setup = [TestUtils] begin
-    import GraphPPL: create_model, variable_nodes, is_variable, labels
+@testitem "get_variables" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_variables, get_factors, get_variable_data, VariableNodeLabel, VariableNodeData
 
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
         model = create_model(model_fn())
-        fnodes = collect(variable_nodes(model))
-        for node in fnodes
-            @test is_variable(model[node])
+        vnodes = collect(get_variables(model))
+        for node in vnodes
+            @test node isa VariableNodeLabel
+            @test get_variable_data(model, node) isa VariableNodeData
         end
-        for label in labels(model)
-            if is_variable(model[label])
-                @test label ∈ fnodes
-            end
-        end
+        @test length(vnodes) == GraphPPL.num_variables(model)
+        @test allunique(vnodes)
     end
 end
 
-@testitem "variable_nodes with lambda function" setup = [TestUtils] begin
-    import GraphPPL: create_model, variable_nodes, is_variable, labels
+@testitem "get_variables with lambda function" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_variables, get_variable_data, VariableNodeData
 
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
         model = create_model(model_fn())
-        fnodes = collect(variable_nodes(model))
-        variable_nodes(model) do label, nodedata
-            @test is_variable(model[label])
-            @test is_variable(nodedata)
-            @test model[label] === nodedata
-            @test label ∈ labels(model)
-            @test label ∈ fnodes
+        vnodes = collect(get_variables(model))
+        for label in get_variables(model)
+            nodedata = get_variable_data(model, label)
+            @test nodedata isa VariableNodeData
+            @test get_variable_data(model, label) === nodedata
+            @test label ∈ vnodes
 
-            clength = length(fnodes)
-            filter!(n -> n !== label, fnodes)
-            @test length(fnodes) === clength - 1 # Only one should be removed
+            clength = length(vnodes)
+            filter!(n -> n !== label, vnodes)
+            @test length(vnodes) === clength - 1 # Only one should be removed
         end
-        @test length(fnodes) === 0 # all should be processed
+        @test length(vnodes) === 0 # all should be processed
     end
 end
 
-@testitem "variable_nodes with anonymous variables" setup = [TestUtils] begin
-    # The idea here is that the `variable_nodes` must return ALL anonymous variables as well
+@testitem "get_variables with anonymous variables" setup = [TestUtils] begin
+    # The idea here is that the `get_variables` must return ALL anonymous variables as well
     using Distributions
-    import GraphPPL: create_model, variable_nodes, getname, is_anonymous, getproperties
+    import GraphPPL: create_model, get_variables, is_anonymous, get_variable_data
 
     TestUtils.@model function simple_submodel_with_2_anonymous_for_variable_nodes(z, x, y)
         # Creates two anonymous variables here
@@ -97,14 +97,14 @@ end
 
     @testset let submodel = simple_submodel_with_2_anonymous_for_variable_nodes
         model = create_model(simple_model_for_variable_nodes(submodel = submodel))
-        @test length(collect(variable_nodes(model))) === 11
-        @test length(collect(filter(v -> is_anonymous(getproperties(model[v])), collect(variable_nodes(model))))) === 2
+        @test length(collect(get_variables(model))) === 11
+        @test length(collect(filter(v -> is_anonymous(get_variable_data(model, v)), collect(get_variables(model))))) === 2
     end
 
     @testset let submodel = simple_submodel_with_3_anonymous_for_variable_nodes
         model = create_model(simple_model_for_variable_nodes(submodel = submodel))
-        @test length(collect(variable_nodes(model))) === 13 # +1 for new anonymous +1 for new constant
-        @test length(collect(filter(v -> is_anonymous(getproperties(model[v])), collect(variable_nodes(model))))) === 3
+        @test length(collect(get_variables(model))) === 13 # +1 for new anonymous +1 for new constant
+        @test length(collect(filter(v -> is_anonymous(get_variable_data(model, v)), collect(get_variables(model))))) === 3
     end
 end
 
@@ -128,16 +128,16 @@ end
 end
 
 @testitem "filter(::FactorNodePredicate, ::Model)" setup = [TestUtils] begin
-    import GraphPPL: create_model, as_node, getcontext
+    import GraphPPL: create_model, as_node, get_context
     using Distributions
 
     model = create_model(TestUtils.simple_model())
-    context = getcontext(model)
+    context = get_context(model)
     result = filter(as_node(Normal), model)
-    @test collect(result) == [context[TestUtils.NormalMeanVariance, 1], context[TestUtils.NormalMeanVariance, 2]]
+    node(f, i) = GraphPPL.get_factor_node(context, f, i)
+    @test collect(result) == [node(TestUtils.NormalMeanVariance, 1), node(TestUtils.NormalMeanVariance, 2)]
     result = filter(as_node(), model)
-    @test collect(result) ==
-        [context[TestUtils.NormalMeanVariance, 1], context[TestUtils.GammaShapeScale, 1], context[TestUtils.NormalMeanVariance, 2]]
+    @test collect(result) == [node(TestUtils.NormalMeanVariance, 1), node(TestUtils.GammaShapeScale, 1), node(TestUtils.NormalMeanVariance, 2)]
 end
 
 @testitem "filter(::VariableNodePredicate, ::Model)" setup = [TestUtils] begin

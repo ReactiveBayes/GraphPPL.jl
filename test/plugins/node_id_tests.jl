@@ -3,17 +3,18 @@
 
     import GraphPPL:
         NodeIdPlugin,
-        NodeCreationOptions,
+        VariableNodeCreationOptions,
+        FactorNodeCreationOptions,
         PluginsCollection,
         add_atomic_factor_node!,
         create_model,
-        getcontext,
-        hasextra,
-        getextra,
-        create_model,
+        get_context,
+        has_extra,
+        get_extra,
         with_plugins
 
-    TestUtils.@model function node_with_two_anonymous()
+    using GraphPPL, MacroTools, Static, Distributions
+    @model function node_with_two_anonymous()
         x[1] ~ Normal(0, 1)
         y[1] ~ Normal(0, 1)
         for i in 2:10
@@ -22,15 +23,15 @@
         end
     end
     model = create_model(with_plugins(node_with_two_anonymous(), GraphPPL.PluginsCollection(NodeIdPlugin())))
-    ctx = getcontext(model)
+    ctx = get_context(model)
 
     @testset begin
         nodes = collect(filter(as_node(), model))
-        nodedata = getindex.(Ref(model), nodes)
+        nodedata = map(node -> GraphPPL.get_factor_data(model, node), nodes)
         for node in nodedata
-            @test hasextra(node, :id)
+            @test has_extra(node, :id)
         end
 
-        @test length(unique(getextra.(nodedata, :id))) == length(nodedata)
+        @test length(unique(get_extra.(nodedata, :id))) == length(nodedata)
     end
 end

@@ -19,7 +19,7 @@ end
 
 model = GraphPPL.create_model(coin_toss()) do model, context
     return (;
-        x = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
+        x = GraphPPL.data_label(model, context, GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
     )
 end
 
@@ -95,7 +95,7 @@ end
 
 model = GraphPPL.create_model(coin_toss()) do model, context
     return (;
-        x = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
+        x = GraphPPL.data_label(model, context, GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
     )
 end
 
@@ -106,7 +106,7 @@ The plot is saved to `tmp.png` in the current directory and the plot object is r
 
 ### Local subgraph visualization
 
-For large models it is often more useful to visualize only the neighborhood around a specific node. Pass a `NodeLabel` (or a vector of `NodeLabel`s) and a `depth` to expand the local neighborhood by that many hops:
+For large models it is often more useful to visualize only the neighborhood around a specific node. Pass a node label (a `GraphPPL.VariableNodeLabel` or a `GraphPPL.FactorNodeLabel`, or a vector of labels) and a `depth` to expand the local neighborhood by that many hops:
 
 ```julia
 # show all nodes within 2 hops of `my_node`

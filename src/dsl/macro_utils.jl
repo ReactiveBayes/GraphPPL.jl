@@ -113,3 +113,22 @@ The result of applying the pipeline function to `e`.
 function apply_pipeline_collection(e::Expr, collection)
     return reduce((e, pipeline) -> apply_pipeline(e, pipeline), collection, init = e)
 end
+
+# Used by the `@constraints` and `@meta` macros.
+function check_for_returns(e::Expr; tag = "model")
+    if e.head == :return
+        error("The $tag macro does not support return statements.")
+    end
+    return e
+end
+
+# `x` or `x[i]` in a `@constraints` or `@meta` statement, as an `IndexedVariable` expression.
+__convert_to_indexed_statement(e::Symbol) = :(GraphPPL.IndexedVariable($(QuoteNode(e)), nothing))
+function __convert_to_indexed_statement(e::Expr)
+    if @capture(e, (var_[index_]))
+        return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $index))
+    elseif @capture(e, (var_[index__]))
+        return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $(Expr(:vect, index...))))
+    end
+    return e
+end

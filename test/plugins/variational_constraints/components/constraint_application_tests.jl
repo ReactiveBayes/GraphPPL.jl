@@ -1,17 +1,17 @@
 @testitem "is_factorized || is_constant" setup = [TestUtils] begin
     import GraphPPL:
-        is_constant, is_factorized, create_model, with_plugins, getcontext, getproperties, getorcreate!, variable_nodes, NodeCreationOptions
+        is_constant, is_factorized, create_model, with_plugins, get_context, get_or_create!, get_variables, VariableNodeCreationOptions
 
     m = TestUtils.create_test_model(plugins = GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin()))
-    ctx = getcontext(m)
-    x = getorcreate!(m, ctx, NodeCreationOptions(kind = :data, factorized = true), :x, nothing)
-    @test is_factorized(m[x])
+    ctx = get_context(m)
+    x = get_or_create!(m, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :x, nothing)
+    @test is_factorized(TestUtils.node_data(m, x))
 
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
         model = create_model(with_plugins(model_fn(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
-        for label in variable_nodes(model)
-            nodedata = model[label]
-            if is_constant(getproperties(nodedata))
+        for label in get_variables(model)
+            nodedata = TestUtils.node_data(model, label)
+            if is_constant(nodedata)
                 @test is_factorized(nodedata)
             else
                 @test !is_factorized(nodedata)
@@ -168,13 +168,13 @@ end
         apply_constraints!,
         getproperties
 
-    model = create_model(with_plugins(TestUtils.outer(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
-    context = GraphPPL.getcontext(model)
-    inner_context = context[TestUtils.inner, 1]
-    inner_inner_context = inner_context[TestUtils.inner_inner, 1]
+    model = create_model(GraphPPL.with_plugins(TestUtils.outer(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
+    inner_context = GraphPPL.get_child(context, TestUtils.inner, 1)
+    inner_inner_context = GraphPPL.get_child(inner_context, TestUtils.inner_inner, 1)
 
-    normal_node = inner_inner_context[TestUtils.NormalMeanVariance, 1]
-    neighbors = model[GraphPPL.neighbors(model, normal_node)]
+    normal_node = GraphPPL.get_factor_node(inner_inner_context, TestUtils.NormalMeanVariance, 1)
+    neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
 
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:w, 2:3, context),)),
@@ -240,10 +240,10 @@ end
         @test tupled_contents(GraphPPL.convert_to_bitsets(model, normal_node, neighbors, constraint)) == ((1,), (2, 3), (2, 3))
     end
 
-    model = create_model(with_plugins(TestUtils.multidim_array(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
-    context = GraphPPL.getcontext(model)
-    normal_node = context[TestUtils.NormalMeanVariance, 5]
-    neighbors = model[GraphPPL.neighbors(model, normal_node)]
+    model = create_model(GraphPPL.with_plugins(TestUtils.multidim_array(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
+    normal_node = GraphPPL.get_factor_node(context, TestUtils.NormalMeanVariance, 5)
+    neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
 
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:x, nothing, context),),),
@@ -253,10 +253,10 @@ end
         @test tupled_contents(GraphPPL.convert_to_bitsets(model, normal_node, neighbors, constraint)) == ((1, 3), (2, 3), (1, 2, 3))
     end
 
-    model = create_model(with_plugins(TestUtils.multidim_array(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
-    context = GraphPPL.getcontext(model)
-    normal_node = context[TestUtils.NormalMeanVariance, 5]
-    neighbors = model[GraphPPL.neighbors(model, normal_node)]
+    model = create_model(GraphPPL.with_plugins(TestUtils.multidim_array(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
+    normal_node = GraphPPL.get_factor_node(context, TestUtils.NormalMeanVariance, 5)
+    neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
 
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:x, nothing, context),),),
@@ -271,9 +271,9 @@ end
     model = create_model(
         with_plugins(TestUtils.node_with_only_anonymous(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin()))
     )
-    context = GraphPPL.getcontext(model)
-    normal_node = context[TestUtils.NormalMeanVariance, 6]
-    neighbors = model[GraphPPL.neighbors(model, normal_node)]
+    context = GraphPPL.get_context(model)
+    normal_node = GraphPPL.get_factor_node(context, TestUtils.NormalMeanVariance, 6)
+    neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, SplittedRange(1, 10), context),)),)
@@ -285,9 +285,9 @@ end
     model = create_model(
         with_plugins(TestUtils.node_with_two_anonymous(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin()))
     )
-    context = GraphPPL.getcontext(model)
-    normal_node = context[TestUtils.NormalMeanVariance, 6]
-    neighbors = model[GraphPPL.neighbors(model, normal_node)]
+    context = GraphPPL.get_context(model)
+    normal_node = GraphPPL.get_factor_node(context, TestUtils.NormalMeanVariance, 6)
+    neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, SplittedRange(1, 10), context),)),)
@@ -302,9 +302,9 @@ end
     model = create_model(
         with_plugins(TestUtils.node_with_ambiguous_anonymous(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin()))
     )
-    context = GraphPPL.getcontext(model)
+    context = GraphPPL.get_context(model)
     normal_node = last(filter(GraphPPL.as_node(TestUtils.NormalMeanVariance), model))
-    neighbors = model[GraphPPL.neighbors(model, normal_node)]
+    neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, SplittedRange(1, 10), context),)),)
@@ -318,10 +318,10 @@ end
     end
 
     # Test ResolvedFactorizationConstraint with a Mixture node
-    model = create_model(with_plugins(TestUtils.mixture(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.mixture(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     mixture_node = first(filter(GraphPPL.as_node(TestUtils.Mixture), model))
-    neighbors = model[GraphPPL.neighbors(model, mixture_node)]
+    neighbors = GraphPPL.factor_neighbor_data(model, mixture_node)
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((
                 ResolvedIndexedVariable(:m1, nothing, context),
@@ -359,44 +359,44 @@ end
         MarginalFormConstraint,
         IndexedVariable,
         apply_constraints!,
-        getextra,
-        hasextra,
+        get_extra,
+        has_extra,
         VariationalConstraintsMarginalFormConstraintKey
 
     struct ArbitraryFunctionalFormConstraint end
 
     # Test saving of MarginalFormConstraint in single variable
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), ArbitraryFunctionalFormConstraint())
     apply_constraints!(model, context, constraint)
     for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
+        @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
     end
 
     # Test saving of MarginalFormConstraint in multiple variables
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.vector_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), ArbitraryFunctionalFormConstraint())
     apply_constraints!(model, context, constraint)
     for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
+        @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
     end
     for node in filter(GraphPPL.as_variable(:y), model)
-        @test !hasextra(model[node], VariationalConstraintsMarginalFormConstraintKey)
+        @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey)
     end
 
     # Test saving of MarginalFormConstraint in single variable in array
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.vector_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     constraint = MarginalFormConstraint(IndexedVariable(:x, 1), ArbitraryFunctionalFormConstraint())
     apply_constraints!(model, context, constraint)
-    applied_node = context[:x][1]
+    applied_node = GraphPPL.get_variable(context, :x)[1]
     for node in filter(GraphPPL.as_variable(:x), model)
         if node == applied_node
-            @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
+            @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
         else
-            @test !hasextra(model[node], VariationalConstraintsMarginalFormConstraintKey)
+            @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey)
         end
     end
 end
@@ -407,43 +407,43 @@ end
         MessageFormConstraint,
         IndexedVariable,
         apply_constraints!,
-        hasextra,
-        getextra,
+        has_extra,
+        get_extra,
         VariationalConstraintsMessagesFormConstraintKey
 
     struct ArbitraryMessageFormConstraint end
 
     # Test saving of MessageFormConstraint in single variable
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     constraint = MessageFormConstraint(IndexedVariable(:x, nothing), ArbitraryMessageFormConstraint())
     node = first(filter(GraphPPL.as_variable(:x), model))
     apply_constraints!(model, context, constraint)
-    @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
+    @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
 
     # Test saving of MessageFormConstraint in multiple variables
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.vector_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     constraint = MessageFormConstraint(IndexedVariable(:x, nothing), ArbitraryMessageFormConstraint())
     apply_constraints!(model, context, constraint)
     for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
+        @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
     end
     for node in filter(GraphPPL.as_variable(:y), model)
-        @test !hasextra(model[node], VariationalConstraintsMessagesFormConstraintKey)
+        @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey)
     end
 
     # Test saving of MessageFormConstraint in single variable in array
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(TestUtils.vector_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     constraint = MessageFormConstraint(IndexedVariable(:x, 1), ArbitraryMessageFormConstraint())
     apply_constraints!(model, context, constraint)
-    applied_node = context[:x][1]
+    applied_node = GraphPPL.get_variable(context, :x)[1]
     for node in filter(GraphPPL.as_variable(:x), model)
         if node == applied_node
-            @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
+            @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
         else
-            @test !hasextra(model[node], VariationalConstraintsMessagesFormConstraintKey)
+            @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey)
         end
     end
 end
@@ -453,7 +453,7 @@ end
     import GraphPPL:
         create_model,
         with_plugins,
-        getextra,
+        get_extra,
         mean_field_constraint!,
         getproperties,
         VariationalConstraintsPlugin,
@@ -461,24 +461,24 @@ end
         VariationalConstraintsFactorizationBitSetKey
 
     model = create_model(with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(VariationalConstraintsPlugin())))
-    ctx = GraphPPL.getcontext(model)
+    ctx = GraphPPL.get_context(model)
 
     @test tupled_contents(mean_field_constraint!(BoundedBitSetTuple(3), 1)) == ((1,), (2, 3), (2, 3))
     @test tupled_contents(mean_field_constraint!(BoundedBitSetTuple(3), 2)) == ((1, 3), (2,), (1, 3))
     @test tupled_contents(mean_field_constraint!(BoundedBitSetTuple(3), 3)) == ((1, 2), (1, 2), (3,))
 
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-    constraint_bitset = getextra(model[node], VariationalConstraintsFactorizationBitSetKey)
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 2)
+    constraint_bitset = get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationBitSetKey)
     @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 1))) == ((1,), (2, 3), (2, 3))
     @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 2))) == ((1,), (2,), (3,))
 
-    node = ctx[TestUtils.NormalMeanVariance, 1]
-    constraint_bitset = getextra(model[node], VariationalConstraintsFactorizationBitSetKey)
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 1)
+    constraint_bitset = get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationBitSetKey)
     # Here it is the mean field because the original model has `x ~ Normal(0, 1)` and `0` and `1` are constants 
     @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 1))) == ((1,), (2,), (3,))
 end
 
-@testitem "materialize_constraints!(:Model, ::NodeLabel, ::FactorNodeData)" setup = [TestUtils] begin
+@testitem "materialize_constraints!(::Model, ::FactorNodeLabel)" setup = [TestUtils] begin
     using BitSetTuples
     import GraphPPL:
         create_model,
@@ -487,50 +487,55 @@ end
         EdgeLabel,
         get_constraint_names,
         getproperties,
-        getextra,
-        setextra!,
+        get_extra,
+        set_extra!,
         VariationalConstraintsPlugin
 
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
+    # 4.9 overwrote the extras of a model made with the plugin. In 5.0 an extra field is written one time (decision 0004).
+    # This plugin declares the same fields as `VariationalConstraintsPlugin`, but has no hooks, so the fields stay empty.
+    struct ConstraintsFieldsPlugin <: GraphPPL.AbstractPlugin end
+    GraphPPL.variable_fields(::Type{ConstraintsFieldsPlugin}) = GraphPPL.variable_fields(VariationalConstraintsPlugin)
+    GraphPPL.factor_fields(::Type{ConstraintsFieldsPlugin}) = GraphPPL.factor_fields(VariationalConstraintsPlugin)
+
+    model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(ConstraintsFieldsPlugin())))
+    ctx = GraphPPL.get_context(model)
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 2)
 
     # Test 1: Test materialize with a Full Factorization constraint
-    node = ctx[TestUtils.NormalMeanVariance, 2]
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 2)
 
-    # Force overwrite the bitset and the constraints
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(3))
+    set_extra!(TestUtils.node_data(model, node), :factorization_constraint_bitset, BoundedBitSetTuple(3))
     materialize_constraints!(model, node)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) == ((1, 2, 3),)
+    @test Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) == ((1, 2, 3),)
 
-    node = ctx[TestUtils.NormalMeanVariance, 1]
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (2,), (3,))))
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 1)
+    set_extra!(TestUtils.node_data(model, node), :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (2,), (3,))))
     materialize_constraints!(model, node)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) == ((1,), (2,), (3,))
+    @test Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) == ((1,), (2,), (3,))
 
     # Test 2: Test materialize with an applied constraint
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
+    model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(ConstraintsFieldsPlugin())))
+    ctx = GraphPPL.get_context(model)
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 2)
 
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (2, 3), (2, 3))))
+    set_extra!(TestUtils.node_data(model, node), :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (2, 3), (2, 3))))
     materialize_constraints!(model, node)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) == ((1,), (2, 3))
+    @test Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) == ((1,), (2, 3))
 
     # # Test 3: Check that materialize_constraints! throws if the constraint is not a valid partition
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
+    model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(ConstraintsFieldsPlugin())))
+    ctx = GraphPPL.get_context(model)
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 2)
 
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (3,), (1, 3))))
+    set_extra!(TestUtils.node_data(model, node), :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (3,), (1, 3))))
     @test_throws ErrorException materialize_constraints!(model, node)
 
     # Test 4: Check that materialize_constraints! throws if the constraint is not a valid partition
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
+    model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(ConstraintsFieldsPlugin())))
+    ctx = GraphPPL.get_context(model)
+    node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 2)
 
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (1,), (3,))))
+    set_extra!(TestUtils.node_data(model, node), :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (1,), (3,))))
     @test_throws ErrorException materialize_constraints!(model, node)
 end
 
@@ -540,8 +545,8 @@ end
         getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
-        getextra,
-        getcontext,
+        get_extra,
+        get_context,
         with_plugins,
         create_model,
         NotImplementedError,
@@ -554,7 +559,7 @@ end
     model = create_model(with_plugins(TestUtils.filled_matrix_model(), PluginsCollection(VariationalConstraintsPlugin(c))))
 
     for node in filter(TestUtils.as_node(TestUtils.Normal), model)
-        @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 
     @model function uneven_matrix()
@@ -575,7 +580,7 @@ end
 
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_1))))
     for node in filter(as_node(Normal), model)
-        @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 
     constraints_2 = @constraints begin
@@ -583,12 +588,12 @@ end
     end
 
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_2))))
-    ctx = getcontext(model)
+    ctx = get_context(model)
     for node in filter(as_node(Normal), model)
-        if any(x -> x ∈ GraphPPL.neighbors(model, node), ctx[:prec][1])
-            @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :prec)[1])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         else
-            @test getextra(model[node], :factorization_constraint_indices) == ([1, 3], [2])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1, 3], [2])
         end
     end
 
@@ -597,12 +602,12 @@ end
     end
 
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_3))))
-    ctx = getcontext(model)
+    ctx = get_context(model)
     for node in filter(as_node(Normal), model)
-        if any(x -> x ∈ GraphPPL.neighbors(model, node), ctx[:prec][2])
-            @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :prec)[2])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         else
-            @test getextra(model[node], :factorization_constraint_indices) == ([1, 3], [2])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1, 3], [2])
         end
     end
 
@@ -610,12 +615,12 @@ end
         q(prec[1, 3], y) = q(prec[1, 3])q(y)
     end
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_4))))
-    ctx = getcontext(model)
+    ctx = get_context(model)
     for node in filter(as_node(Normal), model)
-        if any(x -> x ∈ GraphPPL.neighbors(model, node), ctx[:prec][1, 3])
-            @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :prec)[1, 3])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         else
-            @test getextra(model[node], :factorization_constraint_indices) == ([1, 3], [2])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1, 3], [2])
         end
     end
 
@@ -696,9 +701,9 @@ end
     end
 
     model = create_model(with_plugins(ordinary_v(), PluginsCollection(VariationalConstraintsPlugin(constraints_9))))
-    ctx = getcontext(model)
+    ctx = get_context(model)
     for node in filter(as_node(Normal), model)
-        @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 
     @model function operate_slice(y, v)
@@ -736,12 +741,12 @@ end
 
     model = create_model(with_plugins(TestUtils.vector_model(), PluginsCollection(VariationalConstraintsPlugin(constraints_11))))
 
-    ctx = getcontext(model)
+    ctx = get_context(model)
     for node in filter(as_node(Normal), model)
-        if any(x -> x ∈ GraphPPL.neighbors(model, node), ctx[:y][1])
-            @test getextra(model[node], :factorization_constraint_indices) == ([1], [2, 3])
+        if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :y)[1])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2, 3])
         else
-            @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+            @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         end
     end
 
@@ -767,23 +772,23 @@ end
         q(mat, y) = q(mat)q(y)
     end
     model = create_model(with_plugins(some_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_13))))
-    ctx = getcontext(model)
+    ctx = get_context(model)
     for node in filter(as_node(Normal), model)
-        @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+        @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 end
 
-@testitem "Test factorization constraint with automatically folded data/const variables" begin
+@testitem "Test factorization constraint with automatically folded data/const variables" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
         getproperties,
         PluginsCollection,
         VariationalConstraintsPlugin,
         NodeCreationOptions,
-        getorcreate!,
+        get_or_create!,
         with_plugins,
         create_model,
-        getextra,
+        get_extra,
         VariationalConstraintsFactorizationIndicesKey,
         @model
 
@@ -795,18 +800,18 @@ end
         model = create_model(with_plugins(fold_datavars(f = f), PluginsCollection(VariationalConstraintsPlugin()))) do model, ctx
             if case === 1
                 return (
-                    a = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.35), :a, nothing),
-                    b = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.54), :b, nothing)
+                    a = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.35), :a, nothing),
+                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.54), :b, nothing)
                 )
             elseif case === 2
                 return (
-                    a = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :a, nothing),
-                    b = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.54), :b, nothing)
+                    a = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing),
+                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.54), :b, nothing)
                 )
             elseif case === 3
                 return (
-                    a = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :a, nothing),
-                    b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                    a = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing),
+                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
                 )
             end
         end
@@ -815,190 +820,9 @@ end
         @test length(collect(filter(as_node(f), model))) === 0
 
         foreach(collect(filter(as_node(Normal), model))) do node
-            @test getextra(model[node], VariationalConstraintsFactorizationIndicesKey) == ([1], [2], [3])
+            @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationIndicesKey) == ([1], [2], [3])
         end
     end
-end
-
-@testitem "Application of MarginalFormConstraint" setup = [TestUtils] begin
-    import GraphPPL:
-        create_model,
-        MarginalFormConstraint,
-        IndexedVariable,
-        apply_constraints!,
-        getextra,
-        hasextra,
-        VariationalConstraintsMarginalFormConstraintKey
-
-    struct ArbitraryFunctionalFormConstraint end
-
-    # Test saving of MarginalFormConstraint in single variable
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
-    constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), ArbitraryFunctionalFormConstraint())
-    apply_constraints!(model, context, constraint)
-    for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
-    end
-
-    # Test saving of MarginalFormConstraint in multiple variables
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
-    constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), ArbitraryFunctionalFormConstraint())
-    apply_constraints!(model, context, constraint)
-    for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
-    end
-    for node in filter(GraphPPL.as_variable(:y), model)
-        @test !hasextra(model[node], VariationalConstraintsMarginalFormConstraintKey)
-    end
-
-    # Test saving of MarginalFormConstraint in single variable in array
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
-    constraint = MarginalFormConstraint(IndexedVariable(:x, 1), ArbitraryFunctionalFormConstraint())
-    apply_constraints!(model, context, constraint)
-    applied_node = context[:x][1]
-    for node in filter(GraphPPL.as_variable(:x), model)
-        if node == applied_node
-            @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
-        else
-            @test !hasextra(model[node], VariationalConstraintsMarginalFormConstraintKey)
-        end
-    end
-end
-
-@testitem "Application of MessageFormConstraint" setup = [TestUtils] begin
-    import GraphPPL:
-        create_model,
-        MessageFormConstraint,
-        IndexedVariable,
-        apply_constraints!,
-        hasextra,
-        getextra,
-        VariationalConstraintsMessagesFormConstraintKey
-
-    struct ArbitraryMessageFormConstraint end
-
-    # Test saving of MessageFormConstraint in single variable
-    model = create_model(TestUtils.simple_model())
-    context = GraphPPL.getcontext(model)
-    constraint = MessageFormConstraint(IndexedVariable(:x, nothing), ArbitraryMessageFormConstraint())
-    node = first(filter(GraphPPL.as_variable(:x), model))
-    apply_constraints!(model, context, constraint)
-    @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
-
-    # Test saving of MessageFormConstraint in multiple variables
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
-    constraint = MessageFormConstraint(IndexedVariable(:x, nothing), ArbitraryMessageFormConstraint())
-    apply_constraints!(model, context, constraint)
-    for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
-    end
-    for node in filter(GraphPPL.as_variable(:y), model)
-        @test !hasextra(model[node], VariationalConstraintsMessagesFormConstraintKey)
-    end
-
-    # Test saving of MessageFormConstraint in single variable in array
-    model = create_model(TestUtils.vector_model())
-    context = GraphPPL.getcontext(model)
-    constraint = MessageFormConstraint(IndexedVariable(:x, 1), ArbitraryMessageFormConstraint())
-    apply_constraints!(model, context, constraint)
-    applied_node = context[:x][1]
-    for node in filter(GraphPPL.as_variable(:x), model)
-        if node == applied_node
-            @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
-        else
-            @test !hasextra(model[node], VariationalConstraintsMessagesFormConstraintKey)
-        end
-    end
-end
-
-@testitem "save constraints with constants via `mean_field_constraint!`" setup = [TestUtils] begin
-    using BitSetTuples
-    import GraphPPL:
-        create_model,
-        with_plugins,
-        getextra,
-        mean_field_constraint!,
-        getproperties,
-        VariationalConstraintsPlugin,
-        PluginsCollection,
-        VariationalConstraintsFactorizationBitSetKey
-
-    model = create_model(with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(VariationalConstraintsPlugin())))
-    ctx = GraphPPL.getcontext(model)
-
-    @test tupled_contents(mean_field_constraint!(BoundedBitSetTuple(3), 1)) == ((1,), (2, 3), (2, 3))
-    @test tupled_contents(mean_field_constraint!(BoundedBitSetTuple(3), 2)) == ((1, 3), (2,), (1, 3))
-    @test tupled_contents(mean_field_constraint!(BoundedBitSetTuple(3), 3)) == ((1, 2), (1, 2), (3,))
-
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-    constraint_bitset = getextra(model[node], VariationalConstraintsFactorizationBitSetKey)
-    @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 1))) == ((1,), (2, 3), (2, 3))
-    @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 2))) == ((1,), (2,), (3,))
-
-    node = ctx[TestUtils.NormalMeanVariance, 1]
-    constraint_bitset = getextra(model[node], VariationalConstraintsFactorizationBitSetKey)
-    # Here it is the mean field because the original model has `x ~ Normal(0, 1)` and `0` and `1` are constants 
-    @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 1))) == ((1,), (2,), (3,))
-end
-
-@testitem "materialize_constraints!(:Model, ::NodeLabel, ::FactorNodeData)" setup = [TestUtils] begin
-    using BitSetTuples
-    import GraphPPL:
-        create_model,
-        with_plugins,
-        materialize_constraints!,
-        EdgeLabel,
-        get_constraint_names,
-        getproperties,
-        getextra,
-        setextra!,
-        VariationalConstraintsPlugin
-
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-
-    # Test 1: Test materialize with a Full Factorization constraint
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-
-    # Force overwrite the bitset and the constraints
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(3))
-    materialize_constraints!(model, node)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) == ((1, 2, 3),)
-
-    node = ctx[TestUtils.NormalMeanVariance, 1]
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (2,), (3,))))
-    materialize_constraints!(model, node)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) == ((1,), (2,), (3,))
-
-    # Test 2: Test materialize with an applied constraint
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (2, 3), (2, 3))))
-    materialize_constraints!(model, node)
-    @test Tuple.(getextra(model[node], :factorization_constraint_indices)) == ((1,), (2, 3))
-
-    # # Test 3: Check that materialize_constraints! throws if the constraint is not a valid partition
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (3,), (1, 3))))
-    @test_throws ErrorException materialize_constraints!(model, node)
-
-    # Test 4: Check that materialize_constraints! throws if the constraint is not a valid partition
-    model = create_model(TestUtils.simple_model())
-    ctx = GraphPPL.getcontext(model)
-    node = ctx[TestUtils.NormalMeanVariance, 2]
-
-    setextra!(model[node], :factorization_constraint_bitset, BoundedBitSetTuple(((1,), (1,), (3,))))
-    @test_throws ErrorException materialize_constraints!(model, node)
 end
 
 @testitem "Applying a second form constraint warns and preserves the original" setup = [TestUtils] begin
@@ -1008,19 +832,17 @@ end
         MessageFormConstraint,
         IndexedVariable,
         apply_constraints!,
-        getextra,
+        get_extra,
         VariationalConstraintsMarginalFormConstraintKey,
         VariationalConstraintsMessagesFormConstraintKey
 
-
-    using .TestUtils.ModelZoo
 
     struct FirstArbitraryFormConstraint end
     struct SecondArbitraryFormConstraint end
 
     # A node that already carries a marginal form constraint must warn (not throw) and keep the first one
-    model = create_model(simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(simple_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     apply_constraints!(model, context, MarginalFormConstraint(IndexedVariable(:x, nothing), FirstArbitraryFormConstraint()))
 
     @test_logs (:warn, r"already has functional form constraint") match_mode = :any apply_constraints!(
@@ -1028,12 +850,12 @@ end
     )
 
     for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMarginalFormConstraintKey) == FirstArbitraryFormConstraint()
+        @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == FirstArbitraryFormConstraint()
     end
 
     # ... and the same for message form constraints
-    model = create_model(simple_model())
-    context = GraphPPL.getcontext(model)
+    model = create_model(GraphPPL.with_plugins(simple_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
+    context = GraphPPL.get_context(model)
     apply_constraints!(model, context, MessageFormConstraint(IndexedVariable(:x, nothing), FirstArbitraryFormConstraint()))
 
     @test_logs (:warn, r"already has functional form constraint") match_mode = :any apply_constraints!(
@@ -1041,6 +863,6 @@ end
     )
 
     for node in filter(GraphPPL.as_variable(:x), model)
-        @test getextra(model[node], VariationalConstraintsMessagesFormConstraintKey) == FirstArbitraryFormConstraint()
+        @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == FirstArbitraryFormConstraint()
     end
 end

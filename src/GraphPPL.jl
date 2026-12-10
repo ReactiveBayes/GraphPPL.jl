@@ -14,84 +14,53 @@ import BipartiteFactorGraphs.Graphs: neighbors, degree
 
 export as_node, as_variable, as_context, savegraph, loadgraph
 
-# Bootstrap core
-include("core/index.jl")
+# The sequence of the includes follows the layers (architecture/05-building-blocks/README.md).
+# `Model` holds a `Context`, and `Context` needs some core types. Thus, the core files that use `Model`
+# come after `src/model/model.jl`.
 
-# Interfaces - these define the core interfaces for the package
-# The interfaces are split into three groups:
-
-# The interfaces which define what kind of data structures can be stored in the model for factor nodes, variable nodes and edges (connections).
-include("interfaces/variable_node_data_interface.jl")
-include("interfaces/factor_node_data_interface.jl")
-include("interfaces/edge_interface.jl")
-
-# The interfaces which define the core model structure
-include("interfaces/model_interface.jl")
-include("interfaces/context_interface.jl")
-
-# The interfaces which define the behaviour of the model and external interactions.
-include("interfaces/plugins_interface.jl")
-include("interfaces/nodestrategy_interface.jl")
-
-# Core components - these have minimal dependencies
+# Core types without dependencies
 include("core/errors.jl")
-include("core/functional_indices.jl")
-include("core/resizable_array.jl")
-include("core/dictionary_key.jl")
-include("core/node_creation_options.jl")
-include("core/anonymous_variable.jl")
-include("core/indexed_variable.jl")
-include("core/proxy_label.jl")
-# include("core/var_dict.jl")
-include("core/variable_ref.jl")
+include("core/labels.jl")
 
-# The implementations of the interfaces is in the 'impl' folder.
-include("implementation/bipartite/variable_node_data.jl")
-include("implementation/bipartite/factor_node_data.jl")
-include("implementation/bipartite/edge_data.jl")
-include("implementation/bipartite/context.jl")
-include("implementation/bipartite/model.jl")
+# Graph storage (graph-storage.md)
+include("storage/graph_storage_interface.jl")
+include("storage/bipartite_storage.jl")
 
+# Strategy and plugins (the hooks, and the collection)
+include("interfaces/nodestrategy_interface.jl")
+include("interfaces/plugins_interface.jl")
 include("plugins/plugins_collection.jl")
 
-# Export from core
-export NotImplementedError
-export FunctionalIndex, FunctionalRange
-export AbstractBackend, AbstractInterfaces, AbstractInterfaceAliases
+# Core types that the context uses
+include("core/functional_indices.jl")
+include("core/resizable_array.jl")
+include("core/node_creation_options.jl")
+include("core/indexed_variable.jl")
+include("core/proxy_label.jl")
 
-# Export basic node/edge labels
-export NodeLabel, EdgeLabel, FactorID
+# Context (context.md)
+include("context/context.jl")
+include("core/var_dict.jl")
+
+# Node data (node-data.md)
+include("nodedata/extras.jl")
+include("nodedata/node_data.jl")
+
+# Model (model.md)
+include("model/model.jl")
+
+# Core types that use the model
+include("core/anonymous_variable.jl")
+include("core/variable_ref.jl")
+
+# The public names of 4.9 stay the only exports (decision 0005): `as_node`, `as_variable`, `as_context`, `savegraph`,
+# `loadgraph` (above), and `@constraints`, `@meta`, `MeanField`, `BetheFactorization` (plugins).
+# Other functions are used with the `GraphPPL.` prefix, as RxInfer does.
 
 # Operations
 include("operations/variable_node_creation.jl")
 include("operations/factor_node_materialization.jl")
 include("operations/model_filtering.jl")
-
-# Export from graph
-export NodeData, getcontext, getproperties, getextra, is_factor, is_variable
-
-# Export graph modification functions
-export set_variable_node_data!, set_factor_node_data!, add_edge_between!
-export has_variable_node, has_factor_node, get_variable_node, get_factor_node, has_edge
-export add_variable!, add_factor!, add_composite_factor!, connect_nodes!, has_node
-export get_node_properties, has_node_property, get_node_property, get_factor_node_name
-
-# Export from nodes
-export VariableNodeProperties, FactorNodeProperties
-export VariableKindRandom, VariableKindData, VariableKindConstant, VariableKindUnknown
-export AnonymousVariable
-
-# Export from model basics
-export Model, NodeCreationOptions, Context
-
-# Additional interface types
-export StaticInterfaces, StaticInterfaceAliases
-
-# Export additional model components
-export VariableRef, IndexedVariable
-export path_to_root, factor_nodes, individual_variables, vector_variables, tensor_variables
-export VarDict
-export ProxyLabel, unroll
 
 include("dsl/macro_utils.jl")
 
@@ -99,8 +68,8 @@ include("dsl/macro_utils.jl")
 include("plugins/node_created_by.jl")
 include("plugins/node_id.jl")
 include("plugins/node_tag.jl")
-# include("plugins/variational_constraints/variational_constraints.jl")
-# include("plugins/meta/meta.jl")
+include("plugins/variational_constraints/variational_constraints.jl")
+include("plugins/meta/meta.jl")
 
 # Model generation
 include("generators/model_generator.jl")
@@ -108,7 +77,7 @@ include("generators/model_generator.jl")
 # Macros
 include("dsl/model_macro.jl")
 
-# Backend
+# Default strategy
 include("strategies/default.jl")
 
 """
@@ -117,26 +86,26 @@ include("strategies/default.jl")
     end
 
 Note that the `@model` macro is not exported by default and the recommended way of using it is 
-in the combination with some inference backend. The `GraphPPL` package provides the [`DefaultBackend`](@ref) structure
-for plotting and test purposes, but some backends may specify different behaviour for different structures. For example,
-the interface names of a node `Normal` or its behaviour may (and should) depend on the specified backend. 
+in the combination with some inference package. The `GraphPPL` package provides the [`DefaultStrategy`](@ref) structure
+for plotting and test purposes, but some strategies may specify different behaviour for different structures. For example,
+the interface names of a node `Normal` or its behaviour may (and should) depend on the specified strategy. 
 
-The recommended way of using the `GraphPPL.@model` macro from other backend-based packages is to define their own 
-`@model` macro, which will call the `GraphPPL.model_macro_interior` function with the specified backend. For example 
+The recommended way of using the `GraphPPL.@model` macro from other packages is to define their own 
+`@model` macro, which will call the `GraphPPL.model_macro_interior` function with the type of their strategy. For example 
 
 ```julia
 module SamplingBasedInference
 
-struct SamplingBasedBackend end
+struct SamplingBasedStrategy <: GraphPPL.AbstractStrategy end
 
 macro model(model_specification)
-    return esc(GraphPPL.model_macro_interior(SamplingBasedBackend(), model_specification))
+    return esc(GraphPPL.model_macro_interior(SamplingBasedStrategy, model_specification))
 end
 
 end
 ```
 
-Read more about the backend inteface in the corresponding section of the documentation.
+Read more about the strategy interface in the corresponding section of the documentation.
 
 To use `GraphPPL` package as a standalone package for plotting and testing, use the `import GraphPPL: @model` explicitly to add 
 the `@model` macro to the current scope. 

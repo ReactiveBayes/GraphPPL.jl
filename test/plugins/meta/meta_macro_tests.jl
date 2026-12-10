@@ -1,4 +1,4 @@
-@testitem "check_for_returns" setup = [TestUtils] begin
+@testitem "meta macro: check_for_returns" setup = [TestUtils] begin
     using MacroTools
     import GraphPPL: check_for_returns_meta, apply_pipeline
 
@@ -390,10 +390,8 @@ end
     TestUtils.@test_expression_generating meta_macro_interior(input) output
 end
 
-@testitem "meta_macro_interior_with_where" begin
+@testitem "meta_macro_interior_with_where" setup = [TestUtils] begin
     import GraphPPL: meta_macro_interior
-
-    include("../../testutils.jl")
 
     @meta function make_learning_meta(f::F) where {F}
         ContinuousTransition() -> CTMeta(f)

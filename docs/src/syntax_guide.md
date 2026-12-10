@@ -155,14 +155,14 @@ model = GraphPPL.create_model(
     )
 )
 
-ctx   = GraphPPL.getcontext(model)
-node  = model[ctx[Beta, 1]]
+ctx   = GraphPPL.get_context(model)
+node  = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
 
-@test GraphPPL.getextra(node, :meta) == "Hello, world!" #hide
-GraphPPL.getextra(node, :meta)
+@test GraphPPL.get_extra(node, :meta) == "Hello, world!" #hide
+GraphPPL.get_extra(node, :meta)
 ```
 
-Other plugins can hook into the `where { ... }` block with the [`GraphPPL.preprocess_plugin`](@ref).
+Other plugins can read the options of the `where { ... }` block in the [`GraphPPL.on_factor!`](@ref) hook.
 
 ## Tracking the `created_by` field
 
@@ -185,21 +185,21 @@ model = GraphPPL.create_model(
         GraphPPL.PluginsCollection(GraphPPL.NodeCreatedByPlugin())
     )
 )
-ctx    = GraphPPL.getcontext(model)
-node_1 = model[ctx[Beta, 1]]
-node_2 = model[ctx[Beta, 2]]
+ctx    = GraphPPL.get_context(model)
+node_1 = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
+node_2 = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 2))
 
 nothing #hide
 ```
 
 ```@example created_by_syntax
-@test repr(GraphPPL.getextra(node_1, :created_by)) == "x ~ Beta(a, b)" #hide
-GraphPPL.getextra(node_1, :created_by)
+@test repr(GraphPPL.get_extra(node_1, :created_by)) == "x ~ Beta(a, b)" #hide
+GraphPPL.get_extra(node_1, :created_by)
 ```
 
 ```@example created_by_syntax
-@test repr(GraphPPL.getextra(node_2, :created_by)) == "y ~ Beta(x, 1)" #hide
-GraphPPL.getextra(node_2, :created_by)
+@test repr(GraphPPL.get_extra(node_2, :created_by)) == "y ~ Beta(x, 1)" #hide
+GraphPPL.get_extra(node_2, :created_by)
 ```
 
 More information about [`GraphPPL.NodeCreatedByPlugin`](@ref) can be found [here](@ref plugins-node-created-by).
@@ -220,9 +220,9 @@ import GraphPPL: @model #hide
 end
 
 model = GraphPPL.create_model(some_model(a = 1, b = 2))
-ctx   = GraphPPL.getcontext(model)
-@test GraphPPL.returnval(ctx) == "Hello, world!" #hide
-GraphPPL.returnval(ctx)
+ctx   = GraphPPL.get_context(model)
+@test GraphPPL.get_return_value(ctx) == "Hello, world!" #hide
+GraphPPL.get_return_value(ctx)
 ```
 
 ## Nested models

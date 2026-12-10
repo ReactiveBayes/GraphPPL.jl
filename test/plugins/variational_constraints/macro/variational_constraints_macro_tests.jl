@@ -23,7 +23,7 @@
     @test apply_pipeline(input, check_reserved_variable_names_constraints) == input
 end
 
-@testitem "check_for_returns" setup = [TestUtils] begin
+@testitem "constraints macro: check_for_returns" setup = [TestUtils] begin
     import GraphPPL: check_for_returns_constraints, apply_pipeline
     using MacroTools
 
@@ -435,27 +435,27 @@ end
     # Test 4: create_factorization_split with two factorization splits and more entries
 end
 
-@testitem "create_factorization_combinedrange" setup = [TestUtils] begin
-    import GraphPPL: create_factorization_combinedrange, apply_pipeline
+@testitem "create_factorization_combined_range" setup = [TestUtils] begin
+    import GraphPPL: create_factorization_combined_range, apply_pipeline
     using MacroTools
 
-    # Test 1: create_factorization_combinedrange with one combined range
+    # Test 1: create_factorization_combined_range with one combined range
     input = quote
         q(x) = q(x[begin:end])
     end
     output = quote
         q(x) = q(x[GraphPPL.CombinedRange(begin, end)])
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, create_factorization_combinedrange) output
+    TestUtils.@test_expression_generating apply_pipeline(input, create_factorization_combined_range) output
 
-    # Test 2: Make sure create_factorization_combinedrange only works within indexed statements
+    # Test 2: Make sure create_factorization_combined_range only works within indexed statements
     input = quote
         for i in 1:10
             q(state[i]) = q(state[i])
         end
     end
     output = input
-    TestUtils.@test_expression_generating apply_pipeline(input, create_factorization_combinedrange) output
+    TestUtils.@test_expression_generating apply_pipeline(input, create_factorization_combined_range) output
 end
 
 @testitem "convert_variable_statements" setup = [TestUtils] begin
@@ -521,20 +521,20 @@ end
     TestUtils.@test_expression_generating apply_pipeline(input, convert_variable_statements) output
 end
 
-@testitem "convert_functionalform_constraints" setup = [TestUtils] begin
-    import GraphPPL: convert_functionalform_constraints, apply_pipeline, IndexedVariable
+@testitem "convert_functional_form_constraints" setup = [TestUtils] begin
+    import GraphPPL: convert_functional_form_constraints, apply_pipeline, IndexedVariable
     using MacroTools
 
-    # Test 1: convert_functionalform_constraints with a single functional form constraint
+    # Test 1: convert_functional_form_constraints with a single functional form constraint
     input = quote
         q(GraphPPL.IndexedVariable(:x, nothing))::PointMass
     end
     output = quote
         push!(__constraints__, GraphPPL.MarginalFormConstraint(GraphPPL.IndexedVariable(:x, nothing), PointMass))
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_functionalform_constraints) output
+    TestUtils.@test_expression_generating apply_pipeline(input, convert_functional_form_constraints) output
 
-    # Test 2: convert_functionalform_constraints with a functional form constraint over multiple variables
+    # Test 2: convert_functional_form_constraints with a functional form constraint over multiple variables
     input = quote
         q(GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing))::PointMass
     end
@@ -544,9 +544,9 @@ end
             GraphPPL.MarginalFormConstraint((GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing)), PointMass)
         )
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_functionalform_constraints) output
+    TestUtils.@test_expression_generating apply_pipeline(input, convert_functional_form_constraints) output
 
-    # Test 3: convert_functionalform_constraints with a functional form constraint in a nested constraint specification
+    # Test 3: convert_functional_form_constraints with a functional form constraint in a nested constraint specification
     input = quote
         q(GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing))::PointMass
         let __outer_constraints__ = __constraints__
@@ -590,7 +590,7 @@ end
             end
         end
     end
-    TestUtils.@test_expression_generating apply_pipeline(input, convert_functionalform_constraints) output
+    TestUtils.@test_expression_generating apply_pipeline(input, convert_functional_form_constraints) output
 end
 
 @testitem "convert_message_constraints" setup = [TestUtils] begin
@@ -715,9 +715,9 @@ end
 
     for constraints in [constraints1, constraints2, constraints3]
         c = first(GraphPPL.factorization_constraints(constraints))
-        @test GraphPPL.getvariables(c) ==
+        @test GraphPPL.get_variables(c) ==
             (GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing), GraphPPL.IndexedVariable(:z, nothing))
-        @test GraphPPL.getconstraint(c) ==
+        @test GraphPPL.get_constraint(c) ==
             GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:x, nothing),)) *
               GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:y, nothing),)) *
               GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:z, nothing),))
@@ -728,13 +728,13 @@ end
     end
 
     con = first(GraphPPL.factorization_constraints(constraints))
-    @test GraphPPL.getvariables(con) == (
+    @test GraphPPL.get_variables(con) == (
         GraphPPL.IndexedVariable(:z, nothing),
         GraphPPL.IndexedVariable(:s, nothing),
         GraphPPL.IndexedVariable(:m, nothing),
         GraphPPL.IndexedVariable(:p, nothing)
     )
-    @test GraphPPL.getconstraint(con) ==
+    @test GraphPPL.get_constraint(con) ==
         GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:z, nothing),)) *
           GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:s, nothing),)) *
           GraphPPL.FactorizationConstraintEntry((
