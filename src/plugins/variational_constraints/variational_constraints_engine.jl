@@ -598,7 +598,7 @@ function materialize_constraints!(model::Model, node::FactorNodeLabel)
     constraint_bitset = get_extra(node_data, VariationalConstraintsFactorizationBitSetKey)
 
     # Factorize out `neighbors` for which `is_factorized` is `true`
-    materialize_is_factorized_neighbors!(constraint_bitset, factor_neighbor_data(model, node))
+    materialize_is_factorized_neighbors!(model, constraint_bitset, variable_neighbors(model, node))
 
     # No factorisation at all, the common case: one cluster of every interface.
     if all(contents(constraint_bitset))
@@ -614,7 +614,8 @@ function materialize_constraints!(model::Model, node::FactorNodeLabel)
         )
     end
 
-    rows = Tuple(map(row -> filter(!iszero, map(elem -> elem[2] == 1 ? elem[1] : 0, enumerate(row))), constraint_set))
+    # The indices of the interfaces in each cluster
+    rows = Tuple(map(findall, constraint_set))
     set_extra!(node_data, VariationalConstraintsFactorizationIndicesKey, rows)
 end
 
@@ -623,6 +624,16 @@ materialize_constraints!(model::Model, node::VariableNodeLabel) = nothing
 function materialize_is_factorized_neighbors!(constraint_bitset::BoundedBitSetTuple, neighbors)
     for (i, neighbor) in enumerate(neighbors)
         if is_factorized(neighbor)
+            mean_field_constraint!(constraint_bitset, i)
+        end
+    end
+    return constraint_bitset
+end
+
+# The same for the labels of the neighbors: reads the node data of each neighbor without a vector of node data
+function materialize_is_factorized_neighbors!(model::Model, constraint_bitset::BoundedBitSetTuple, neighbors::AbstractVector{VariableNodeLabel})
+    for (i, neighbor) in enumerate(neighbors)
+        if is_factorized(get_variable_data(model, neighbor))
             mean_field_constraint!(constraint_bitset, i)
         end
     end
@@ -942,9 +953,7 @@ function apply_constraints!(model::Model, context::Context, constraint_set::Cons
     foreach(message_form_constraints(constraint_set)) do mc
         apply_constraints!(model, context, mc)
     end
-    foreach(constraints(stack)) do rfc
-        apply_constraints!(model, context, rfc)
-    end
+    apply_factorization_constraints!(model, context, constraints(stack))
     for (factor_id, child) in pairs(children(context))
         inline_constraints = get(get_options(child), :constraints, nothing)
         if factor_id ∈ keys(specific_submodel_constraints(constraint_set))
@@ -983,6 +992,32 @@ end
 function apply_constraints!(model::Model, context::Context, constraint::ResolvedFactorizationConstraint)
     for node in values(factor_nodes(context))
         apply_constraints!(model, node, constraint)
+    end
+    return nothing
+end
+
+# Applies all resolved factorization constraints to each factor node of the context. The loop over the factors is the
+# outer loop, so the node behaviour (a runtime dispatch on the functional form) and the neighbor data are computed once
+# for each factor, not once for each factor and each constraint. The result does not depend on the order of the
+# constraints, because each constraint intersects the bitset of the factor.
+function apply_factorization_constraints!(model::Model, context::Context, rfcs)
+    isempty(rfcs) && return nothing
+    for node in values(factor_nodes(context))
+        node_data = get_factor_data(model, node)
+        apply_factorization_constraints!(get_node_behaviour(model, get_functional_form(node_data)), model, node, node_data, rfcs)
+    end
+    return nothing
+end
+
+apply_factorization_constraints!(::Deterministic, model::Model, node::FactorNodeLabel, node_data::FactorNodeData, rfcs) = nothing
+
+function apply_factorization_constraints!(::Stochastic, model::Model, node::FactorNodeLabel, node_data::FactorNodeData, rfcs)
+    neighbors = factor_neighbor_data(model, node)
+    constraint_bitset = get_extra(node_data, VariationalConstraintsFactorizationBitSetKey)
+    for constraint in rfcs
+        if is_applicable(neighbors, constraint)
+            intersect!(constraint_bitset, convert_to_bitsets(model, node, neighbors, constraint))
+        end
     end
     return nothing
 end
