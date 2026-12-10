@@ -1935,7 +1935,7 @@ end
 end
 
 @testitem "model_macro_interior" setup = [TestUtils] begin
-    using LinearAlgebra, MetaGraphsNext, Graphs
+    using LinearAlgebra, Graphs
     import GraphPPL:
         model_macro_interior,
         create_model,

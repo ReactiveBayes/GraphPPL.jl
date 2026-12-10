@@ -504,7 +504,7 @@ end
 end
 
 @testitem "make_node!(::Composite)" setup = [TestUtils] begin
-    using MetaGraphsNext, Graphs
+    using Graphs
     import GraphPPL: get_context, make_node!, create_model, get_or_create!, proxy_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
     #test make node for priors

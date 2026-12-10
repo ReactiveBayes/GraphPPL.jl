@@ -60,8 +60,8 @@ function add_edge!(s::BipartiteStorage{V, F, E}, v::VariableNodeLabel, f::Factor
     factors_of_v === nothing && throw(ArgumentError("The storage has no variable node with label $(v)."))
     variables_of_f = get_neighbor_list(s.factor_to_variables, f.label)
     variables_of_f === nothing && throw(ArgumentError("The storage has no factor node with label $(f)."))
-    BipartiteFactorGraphs.has_edge(s.graph, v.label, f.label) && return false
-    BipartiteFactorGraphs.add_edge!(s.graph, v.label, f.label, data)
+    # `add_edge!` of the graph returns `false` if the edge exists (one search, not two)
+    BipartiteFactorGraphs.add_edge!(s.graph, v.label, f.label, data) || return false
     push!(factors_of_v, f)
     push!(variables_of_f, v)
     return true

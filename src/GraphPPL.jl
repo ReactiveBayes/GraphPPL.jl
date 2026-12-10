@@ -6,7 +6,7 @@ using NamedTupleTools
 using Dictionaries
 using BipartiteFactorGraphs
 using BipartiteFactorGraphs.Graphs
-using MetaGraphsNext, MetaGraphsNext.JLD2
+using JLD2
 using BitSetTuples
 
 import Base: put!, haskey, getindex, getproperty, setproperty!, setindex!, vec, iterate, showerror, Exception
