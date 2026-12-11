@@ -2,21 +2,22 @@
 # We don't use models from the `model_zoo.jl` file because they are subject to change
 # These tests are meant to be stable and not change often
 
-@testitem "Simple model 1" begin
+@testitem "Simple model 1" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
         create_model,
-        getcontext,
+        get_context,
         add_toplevel_model!,
-        factor_nodes,
-        variable_nodes,
+        get_factors,
+        get_variables,
         is_constant,
-        getproperties,
+        get_variable_data,
+        get_factor_data,
         as_node,
         as_variable,
-        degree
+        factor_neighbors
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_1()
         x ~ Normal(0, 1)
@@ -26,8 +27,8 @@
 
     model = create_model(simple_model_1())
 
-    flabels = collect(factor_nodes(model))
-    vlabels = collect(variable_nodes(model))
+    flabels = collect(get_factors(model))
+    vlabels = collect(get_variables(model))
 
     # Check factors
     @test length(flabels) === 3
@@ -36,22 +37,22 @@
 
     # Check variables
     @test length(vlabels) === 7
-    @test length(collect(filter(label -> !is_constant(getproperties(model[label])), vlabels))) === 3
-    @test length(collect(filter(label -> is_constant(getproperties(model[label])), vlabels))) === 4
+    @test length(collect(filter(label -> !is_constant(get_variable_data(model, label)), vlabels))) === 3
+    @test length(collect(filter(label -> is_constant(get_variable_data(model, label)), vlabels))) === 4
     @test length(collect(filter(as_variable(:x), model))) === 1
     @test length(collect(filter(as_variable(:y), model))) === 1
     @test length(collect(filter(as_variable(:z), model))) === 1
 
-    @test degree(model, first(collect(filter(as_variable(:x), model)))) === 2
-    @test degree(model, first(collect(filter(as_variable(:y), model)))) === 2
-    @test degree(model, first(collect(filter(as_variable(:z), model)))) === 1
+    @test length(factor_neighbors(model, first(collect(filter(as_variable(:x), model))))) === 2
+    @test length(factor_neighbors(model, first(collect(filter(as_variable(:y), model))))) === 2
+    @test length(factor_neighbors(model, first(collect(filter(as_variable(:z), model))))) === 1
 end
 
-@testitem "Simple model 2" begin
+@testitem "Simple model 2" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getcontext, getorcreate!, add_toplevel_model!, as_node, NodeCreationOptions, prune!
+    import GraphPPL: create_model, get_context, get_or_create!, add_toplevel_model!, as_node, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_2(a, b, c)
         x ~ Gamma(α = b, θ = sqrt(c))
@@ -59,8 +60,8 @@ end
     end
 
     model = create_model(simple_model_2()) do model, context
-        a = getorcreate!(model, context, NodeCreationOptions(kind = :data), :a, nothing)
-        b = getorcreate!(model, context, NodeCreationOptions(kind = :data), :b, nothing)
+        a = get_or_create!(model, context, VariableNodeCreationOptions(kind = :data), :a, nothing)
+        b = get_or_create!(model, context, VariableNodeCreationOptions(kind = :data), :b, nothing)
         c = 1.0
         return (a = a, b = b, c = c)
     end
@@ -70,11 +71,11 @@ end
     @test length(collect(filter(as_node(sqrt), model))) === 0 # should be compiled out, c is a constant
 end
 
-@testitem "Simple model but wrong indexing into a single random variable" begin
+@testitem "Simple model but wrong indexing into a single random variable" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_with_wrong_indexing(y)
         x ~ MvNormal([0.0, 0.0], [1.0 0.0; 0.0 1.0])
@@ -85,15 +86,15 @@ end
     @test_throws "Indexing a single node label `x` with an index `[1]` is not allowed." create_model(
         simple_model_with_wrong_indexing()
     ) do model, context
-        return (y = getorcreate!(model, context, NodeCreationOptions(kind = :data), :y, nothing),)
+        return (y = get_or_create!(model, context, VariableNodeCreationOptions(kind = :data), :y, nothing),)
     end
 end
 
-@testitem "Simple model with lazy data (number) creation" begin
+@testitem "Simple model with lazy data (number) creation" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, is_data, is_constant, is_random, getproperties, datalabel
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, is_data, is_constant, is_random, get_variable_data, get_factor_data, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_3(a, b, c, d)
         x ~ Beta(a, b)
@@ -102,10 +103,10 @@ end
     end
 
     model = create_model(simple_model_3()) do model, context
-        a = datalabel(model, context, NodeCreationOptions(kind = :data), :a, 1)
-        b = datalabel(model, context, NodeCreationOptions(kind = :data), :b, 2.0)
-        c = datalabel(model, context, NodeCreationOptions(kind = :data), :c, π)
-        d = datalabel(model, context, NodeCreationOptions(kind = :data), :d, missing)
+        a = data_label(model, context, VariableNodeCreationOptions(kind = :data), :a, 1)
+        b = data_label(model, context, VariableNodeCreationOptions(kind = :data), :b, 2.0)
+        c = data_label(model, context, VariableNodeCreationOptions(kind = :data), :c, π)
+        d = data_label(model, context, VariableNodeCreationOptions(kind = :data), :d, missing)
         return (a = a, b = b, c = c, d = d)
     end
 
@@ -113,26 +114,28 @@ end
     @test length(collect(filter(as_node(Gamma), model))) === 1
     @test length(collect(filter(as_node(Normal), model))) === 1
 
-    @test length(filter(label -> is_data(getproperties(model[label])), collect(filter(as_variable(), model)))) === 4
-    @test length(filter(label -> is_random(getproperties(model[label])), collect(filter(as_variable(), model)))) === 3
-    @test length(filter(label -> is_constant(getproperties(model[label])), collect(filter(as_variable(), model)))) === 0
+    @test length(filter(label -> is_data(get_variable_data(model, label)), collect(filter(as_variable(), model)))) === 4
+    @test length(filter(label -> is_random(get_variable_data(model, label)), collect(filter(as_variable(), model)))) === 3
+    @test length(filter(label -> is_constant(get_variable_data(model, label)), collect(filter(as_variable(), model)))) === 0
 end
 
-@testitem "Simple model with lazy data (vector) creation" begin
+@testitem "Simple model with lazy data (vector) creation" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
         create_model,
-        getorcreate!,
-        NodeCreationOptions,
+        get_or_create!,
+        VariableNodeCreationOptions,
+        FactorNodeCreationOptions,
         MissingCollection,
-        index,
-        getproperties,
+        get_index,
+        get_variable_data,
+        get_factor_data,
         is_kind,
         VariableRef,
-        datalabel,
+        data_label,
         VariableKindData
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_submodel_3(T, x, y, Λ)
         T ~ Normal(x + y, Λ)
@@ -147,9 +150,9 @@ end
 
     @testset for n in 5:10
         model = create_model(simple_model_3(n = n)) do model, ctx
-            T = datalabel(model, ctx, NodeCreationOptions(kind = VariableKindData), :T)
-            y = datalabel(model, ctx, NodeCreationOptions(kind = VariableKindData), :y)
-            Σ = datalabel(model, ctx, NodeCreationOptions(kind = VariableKindData), :Σ)
+            T = data_label(model, ctx, VariableNodeCreationOptions(kind = VariableKindData), :T)
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = VariableKindData), :y)
+            Σ = data_label(model, ctx, VariableNodeCreationOptions(kind = VariableKindData), :Σ)
             return (T = T, y = y, Σ = Σ)
         end
 
@@ -160,14 +163,14 @@ end
         @test length(collect(filter(as_variable(:y), model))) === n
 
         # test that options are preserved
-        @test all(label -> is_kind(getproperties(model[label]), VariableKindData), collect(filter(as_variable(:T), model)))
-        @test all(label -> is_kind(getproperties(model[label]), VariableKindData), collect(filter(as_variable(:y), model)))
-        @test all(label -> is_kind(getproperties(model[label]), VariableKindData), collect(filter(as_variable(:Σ), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(filter(as_variable(:T), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(filter(as_variable(:y), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(filter(as_variable(:Σ), model)))
 
         # test that indices are of expected shape
-        Tsindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:T), model)))
-        Σsindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:Σ), model)))
-        ysindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:y), model)))
+        Tsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:T), model)))
+        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
+        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
 
         @test allunique(Tsindices)
         @test Set(Tsindices) == Set(((i, j) for i in 1:n, j in 1:n))
@@ -180,11 +183,11 @@ end
     end
 end
 
-@testitem "Simple model with lazy data creation with attached data" begin
+@testitem "Simple model with lazy data creation with attached data" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, index, getproperties, is_kind, datalabel, MissingCollection
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, get_index, get_variable_data, get_factor_data, is_kind, data_label, MissingCollection
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_4_withlength(y, Σ)
         m ~ Beta(1, 1)
@@ -248,8 +251,8 @@ end
         Σdata = Matrix(ones(n, n))
 
         model = create_model(model()) do model, ctx
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, ydata)
-            Σ = datalabel(model, ctx, NodeCreationOptions(kind = :data), :Σ, Σdata)
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
+            Σ = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :Σ, Σdata)
 
             # Check also that the methods are redirected properly
             @test length(ydata) === length(y)
@@ -278,11 +281,11 @@ end
         @test length(collect(filter(as_variable(:y), model))) === n
 
         # test that options are preserved
-        @test all(label -> is_kind(getproperties(model[label]), :data), collect(filter(as_variable(:Σ), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), :data), collect(filter(as_variable(:Σ), model)))
 
         # test that indices are of expected shape
-        Σsindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:Σ), model)))
-        ysindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:y), model)))
+        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
+        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
 
         @test allunique(Σsindices)
         @test Set(Σsindices) == Set([nothing])
@@ -294,19 +297,19 @@ end
     # Test errors
     @testset for n in 5:10, model in models
         @test_throws "is not defined for a lazy node label without data attached" create_model(model()) do model, ctx
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, MissingCollection())
-            Σ = datalabel(model, ctx, NodeCreationOptions(kind = :data), :Σ, MissingCollection())
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, MissingCollection())
+            Σ = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :Σ, MissingCollection())
 
             return (y = y, Σ = Σ)
         end
     end
 end
 
-@testitem "Simple model with lazy data creation with attached data but out of bounds" begin
+@testitem "Simple model with lazy data creation with attached data but out of bounds" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, index, getproperties, is_kind, datalabel
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, get_index, get_variable_data, get_factor_data, is_kind, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_a_vector(a)
         x ~ Beta(a[1], a[2]) # In the test the provided `a` will either a scalar or a vector of length 1
@@ -318,14 +321,14 @@ end
         @test_throws "The index `[1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_vector()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, 1)
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, 1)
             return (a = a,)
         end
 
         @test_throws "The index `[1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_vector()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, 1.0)
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, 1.0)
             return (a = a,)
         end
     end
@@ -334,28 +337,28 @@ end
         @test_throws "The index `[1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_vector()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [])
             return (a = a,)
         end
 
         @test_throws "The index `[2]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_vector()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [1])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [1])
             return (a = a,)
         end
 
         @test_throws "The index `[3]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_vector()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [1.0, 1.0])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [1.0, 1.0])
             return (a = a,)
         end
 
         @test_throws "The index `[4]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_vector()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [1.0, 1.0, 1.0])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [1.0, 1.0, 1.0])
             return (a = a,)
         end
     end
@@ -370,14 +373,14 @@ end
         @test_throws "The index `[1, 1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, 1)
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, 1)
             return (a = a,)
         end
 
         @test_throws "The index `[1, 1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, 1.0)
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, 1.0)
             return (a = a,)
         end
     end
@@ -386,7 +389,7 @@ end
         @test_throws "The index `[1, 1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [])
             return (a = a,)
         end
 
@@ -395,7 +398,7 @@ end
         @test_throws "The index `[1, 2]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [1.0, 1.0, 1.0, 1.0])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [1.0, 1.0, 1.0, 1.0])
             return (a = a,)
         end
     end
@@ -404,31 +407,31 @@ end
         @test_throws "The index `[1, 1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [;;])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [;;])
             return (a = a,)
         end
 
         @test_throws "The index `[2, 1]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [1.0 1.0;])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [1.0 1.0;])
             return (a = a,)
         end
 
         @test_throws "The index `[1, 2]` is not compatible with the underlying collection provided for the label `a`." create_model(
             simple_model_a_matrix()
         ) do model, ctx
-            a = datalabel(model, ctx, NodeCreationOptions(kind = :data), :a, [1.0; 1.0])
+            a = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :a, [1.0; 1.0])
             return (a = a,)
         end
     end
 end
 
-@testitem "Simple state space model" begin
+@testitem "Simple state space model" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, add_toplevel_model!, degree
+    import GraphPPL: create_model, add_toplevel_model!, factor_neighbors
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test that graph construction creates the right amount of nodes and variables in a simple state space model
     @model function state_space_model(n)
@@ -447,22 +450,22 @@ end
         @test length(collect(filter(as_variable(:x), model))) == n
         @test length(collect(filter(as_variable(:y), model))) == n
 
-        @test all(v -> degree(model, v) === 3, collect(filter(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
-        @test all(v -> degree(model, v) === 2, collect(filter(as_variable(:x), model))[end:end]) # The last entry has degree `2`
+        @test all(v -> length(factor_neighbors(model, v)) === 3, collect(filter(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
+        @test all(v -> length(factor_neighbors(model, v)) === 2, collect(filter(as_variable(:x), model))[end:end]) # The last entry has degree `2`
 
-        @test all(v -> degree(model, v) === 1, filter(as_variable(:y), model)) # The data entries have degree `1`
+        @test all(v -> length(factor_neighbors(model, v)) === 1, filter(as_variable(:y), model)) # The data entries have degree `1`
 
         @test length(collect(filter(as_node(Gamma), model))) == 1
         @test length(collect(filter(as_variable(:γ), model))) == 1
-        @test all(v -> degree(model, v) === n + 1, filter(as_variable(:γ), model)) # The shared variable should have degree `n + 1` (1 for the prior and `n` for the likelihoods)
+        @test all(v -> length(factor_neighbors(model, v)) === n + 1, filter(as_variable(:γ), model)) # The shared variable should have degree `n + 1` (1 for the prior and `n` for the likelihoods)
     end
 end
 
-@testitem "Simple state space model with lazy data creation with attached data" begin
+@testitem "Simple state space model with lazy data creation with attached data" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions, index, getproperties, is_random, is_data, degree
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions, get_index, get_variable_data, get_factor_data, is_random, is_data, factor_neighbors
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function state_space_model_with_lazy_data(y, Σ)
         x[1] ~ Normal(0, 1)
@@ -478,8 +481,8 @@ end
         Σdata = ones(n, n)
 
         model = GraphPPL.create_model(state_space_model_with_lazy_data()) do model, ctx
-            y = GraphPPL.datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = :data), :y, ydata)
-            Σ = GraphPPL.datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = :data), :Σ, Σdata)
+            y = GraphPPL.data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :y, ydata)
+            Σ = GraphPPL.data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :Σ, Σdata)
             return (y = y, Σ = Σ)
         end
 
@@ -489,14 +492,14 @@ end
         @test length(collect(filter(as_variable(:x), model))) === n
 
         # # test that options are preserved
-        @test all(label -> is_random(getproperties(model[label])), collect(filter(as_variable(:x), model)))
-        @test all(label -> is_data(getproperties(model[label])), collect(filter(as_variable(:y), model)))
-        @test all(label -> is_data(getproperties(model[label])), collect(filter(as_variable(:Σ), model)))
+        @test all(label -> is_random(get_variable_data(model, label)), collect(filter(as_variable(:x), model)))
+        @test all(label -> is_data(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
+        @test all(label -> is_data(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
 
         # # test that indices are of expected shape
-        Σsindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:Σ), model)))
-        xsindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:x), model)))
-        ysindices = map((label) -> index(getproperties(model[label])), collect(filter(as_variable(:y), model)))
+        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
+        xsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:x), model)))
+        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
 
         @test allunique(Σsindices)
         @test Set(Σsindices) == Set([nothing])
@@ -508,16 +511,16 @@ end
         @test Set(ysindices) == Set(1:n)
 
         # Test that the `x` variables are connected to 3 nodes (except for the last one)
-        @test all(v -> degree(model, v) === 3, collect(filter(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
-        @test all(v -> degree(model, v) === 2, collect(filter(as_variable(:x), model))[end:end]) # The last entry has degree `2`
+        @test all(v -> length(factor_neighbors(model, v)) === 3, collect(filter(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
+        @test all(v -> length(factor_neighbors(model, v)) === 2, collect(filter(as_variable(:x), model))[end:end]) # The last entry has degree `2`
     end
 end
 
-@testitem "Nested model structure" begin
+@testitem "Nested model structure" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model, add_toplevel_model!
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test that graph construction creates the right amount of nodes and variables in a nested model structure
     @model function gcv(κ, ω, z, x, y)
@@ -555,7 +558,7 @@ end
     for n in [10, 30, 50, 100, 1000]
         ydata = rand(n)
         model = GraphPPL.create_model(hgf()) do model, context
-            y = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = :data), :y, ydata)
+            y = GraphPPL.data_label(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data), :y, ydata)
             return (; y = y)
         end
 
@@ -569,11 +572,11 @@ end
     end
 end
 
-@testitem "Nested model structure but with constants" begin
+@testitem "Nested model structure but with constants" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function submodel(y, x, z)
         y ~ Normal(x, z)
@@ -584,7 +587,7 @@ end
     end
 
     model = create_model(mainmodel()) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, 1.0)
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, 1.0)
         return (y = y,)
     end
 
@@ -594,11 +597,11 @@ end
     @test length(collect(filter(as_variable(:z), model))) === 0
 end
 
-@testitem "Force create a new variable with the `new` syntax" begin
+@testitem "Force create a new variable with the `new` syntax" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, datalabel, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function submodel(y, x_prev, x_next)
         x_next ~ Normal(x_prev, 1)
@@ -618,7 +621,7 @@ end
     ydata = ones(10)
 
     @test_throws BoundsError create_model(state_space_model()) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, ydata)
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
         return (y = y,)
     end
 
@@ -632,7 +635,7 @@ end
     end
 
     model = create_model(state_space_model_with_new()) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, ydata)
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
         return (y = y,)
     end
 
@@ -641,11 +644,11 @@ end
     @test length(collect(filter(as_variable(:y), model))) === 10
 end
 
-@testitem "Anonymous variables should not be created from arithmetical operations on pure constants" begin
+@testitem "Anonymous variables should not be created from arithmetical operations on pure constants" setup = [TestUtils] begin
     using Distributions, LinearAlgebra
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel, variable_nodes, getproperties, is_random, getname
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label, get_variables, get_variable_data, get_factor_data, is_random, get_name
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function mv_iid_inverse_wishart_known_mean(y, d)
         m ~ MvNormal(zeros(d + 1 - 1 + 1 - 1), Matrix(Diagonal(ones(d + 1 - 1 + 1 - 1))))
@@ -660,15 +663,15 @@ end
 
     for d in 1:3
         model = create_model(mv_iid_inverse_wishart_known_mean(d = d)) do model, ctx
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, ydata)
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
             return (y = y,)
         end
 
-        variable_nodes(model) do label, nodedata
-            properties = getproperties(nodedata)
-            if is_random(properties)
+        foreach(get_variables(model)) do label
+            nodedata = GraphPPL.get_variable_data(model, label)
+            if is_random(nodedata)
                 # Shouldn't be any anonymous variables here
-                @test getname(properties) ∈ (:C, :m)
+                @test get_name(nodedata) ∈ (:C, :m)
             end
         end
 
@@ -685,10 +688,10 @@ end
     end
 end
 
-@testitem "Aliases in the model should be resolved automatically" begin
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, fform, factor_nodes, getproperties
+@testitem "Aliases in the model should be resolved automatically" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, get_functional_form, get_factors, get_variable_data, get_factor_data
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function aliases_for_normal(s4)
         r1 ~ Normal(μ = 1.0, τ = 1.0)
@@ -706,23 +709,23 @@ end
     end
 
     model = create_model(aliases_for_normal()) do model, ctx
-        return (; s4 = getorcreate!(model, ctx, NodeCreationOptions(kind = :data), :s4, nothing))
+        return (; s4 = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data), :s4, nothing))
     end
 
     # `as_node(Normal)` does take into account the aliasing, so it reports both `NormalMeanPrecision` and `NormalMeanVariance`
     @test length(collect(filter(as_node(Normal), model))) === 11
     # The manual search however does indicate that the aliases are resolved and `Normal` node has NOT been created (as intended)
-    @test length(collect(filter(label -> fform(getproperties(model[label])) === Normal, collect(factor_nodes(model))))) === 0
+    @test length(collect(filter(label -> get_functional_form(get_factor_data(model, label)) === Normal, collect(get_factors(model))))) === 0
     # Double check the number of `NormalMeanPrecision` and `NormalMeanVariance` nodes
     @test length(collect(filter(as_node(NormalMeanPrecision), model))) === 7
     @test length(collect(filter(as_node(NormalMeanVariance), model))) === 4
 end
 
-@testitem "Submodels can be used in the keyword arguments" begin
+@testitem "Submodels can be used in the keyword arguments" setup = [TestUtils] begin
     using Distributions, LinearAlgebra
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel, variable_nodes, getproperties, is_random, getname
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label, get_variables, get_variable_data, get_factor_data, is_random, get_name
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function prod_distributions(a, b, c)
         a ~ b * c
@@ -752,7 +755,7 @@ end
 
     model =
         create_model(multivariate_lgssm_model_with_several_submodels(mean0 = mean0, cov0 = cov0, A = A, B = B, Q = Q, P = P)) do model, ctx
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, ydata)
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
             return (y = y,)
         end
 
@@ -764,11 +767,11 @@ end
     @test length(collect(filter(as_variable(:x), model))) === 10
 end
 
-@testitem "Using distribution objects as priors" begin
+@testitem "Using distribution objects as priors" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function coin_model_priors(y, prior)
         θ ~ prior
@@ -781,18 +784,18 @@ end
     prior = Beta(1, 1)
 
     model = create_model(coin_model_priors(prior = prior)) do model, context
-        return (; y = datalabel(model, context, NodeCreationOptions(kind = :data), :y, ydata))
+        return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data), :y, ydata))
     end
 
     @test length(collect(filter(as_node(Bernoulli), model))) === 10
     @test length(collect(filter(as_node(prior), model))) === 1
 end
 
-@testitem "Equal distribution objects as priors make distinct nodes" begin
+@testitem "Equal distribution objects as priors make distinct nodes" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getcontext, NodeCreationOptions, datalabel
+    import GraphPPL: create_model, get_context, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function two_priors(y, prior1, prior2)
         θ ~ prior1
@@ -802,17 +805,17 @@ end
 
     # `Beta(1, 1) == Beta(1.0, 1.0)` in Distributions, and both are `Beta{Float64}`
     model = create_model(two_priors(prior1 = Beta(1, 1), prior2 = Beta(1.0, 1.0))) do model, context
-        return (; y = datalabel(model, context, NodeCreationOptions(kind = :data), :y, 1.0))
+        return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data), :y, 1.0))
     end
 
     @test length(collect(filter(as_node(Beta(1, 1)), model))) === 2
-    ctx = getcontext(model)
-    @test ctx[Beta(1, 1), 1] != ctx[Beta(1, 1), 2]
+    ctx = get_context(model)
+    @test GraphPPL.get_factor_node(ctx, Beta(1, 1), 1) != GraphPPL.get_factor_node(ctx, Beta(1, 1), 2)
 end
 
-@testitem "Model that passes a slice to child model" begin
+@testitem "Model that passes a slice to child model" setup = [TestUtils] begin
     using GraphPPL
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function mixed_v(y, v)
         for i in 1:3
@@ -832,13 +835,13 @@ end
     end
 
     model = GraphPPL.create_model(mixed_m())
-    context = GraphPPL.getcontext(model)
+    context = GraphPPL.get_context(model)
 
-    @test haskey(context[mixed_v, 1], :v)
+    @test GraphPPL.has_variable(GraphPPL.get_child(context, mixed_v, 1), :v)
 end
 
-@testitem "Model that constructs a new vector to pass to children" begin
-    include("testutils.jl")
+@testitem "Model that constructs a new vector to pass to children" setup = [TestUtils] begin
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function mixed_v(y, v)
         for i in 1:3
@@ -855,13 +858,13 @@ end
     end
 
     model = GraphPPL.create_model(mixed_m())
-    context = GraphPPL.getcontext(model)
+    context = GraphPPL.get_context(model)
 
-    @test haskey(context[mixed_v, 1], :v)
+    @test GraphPPL.has_variable(GraphPPL.get_child(context, mixed_v, 1), :v)
 end
 
-@testitem "Model that constructs a new matrix to pass to children" begin
-    include("testutils.jl")
+@testitem "Model that constructs a new matrix to pass to children" setup = [TestUtils] begin
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function mixed_v(y, v)
         for i in 1:3
@@ -878,16 +881,16 @@ end
     end
 
     model = GraphPPL.create_model(mixed_m())
-    context = GraphPPL.getcontext(model)
+    context = GraphPPL.get_context(model)
 
-    @test haskey(context[mixed_v, 1], :v)
+    @test GraphPPL.has_variable(GraphPPL.get_child(context, mixed_v, 1), :v)
 end
 
-@testitem "Model creation should throw if a `~` using with a constant on RHS" begin
+@testitem "Model creation should throw if a `~` using with a constant on RHS" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function broken_beta_bernoulli(y)
         # This should throw an error since `Matrix` is not defined as a proper node
@@ -900,15 +903,15 @@ end
     @test_throws "`Matrix` cannot be used as a factor node. Both the arguments and the node are not stochastic." create_model(
         broken_beta_bernoulli()
     ) do model, context
-        return (; y = datalabel(model, context, NodeCreationOptions(kind = :data), :y, rand(10)))
+        return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data), :y, rand(10)))
     end
 end
 
-@testitem "Condition based initialization of variables" begin
+@testitem "Condition based initialization of variables" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function condition_based_initialization(condition)
         if condition
@@ -931,11 +934,11 @@ end
     @test length(collect(filter(as_node(Gamma), model2))) == 1
 end
 
-@testitem "Attempt to trick Julia's parser" begin
+@testitem "Attempt to trick Julia's parser" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # We use `@isdefined` macro inside the macro generator code to check if the variable is defined
     # The idea of this test is to double check that `@model` parser and Julia in particular 
@@ -1011,18 +1014,18 @@ end
     @test length(collect(filter(as_node(Gamma), model_5))) == 0
 
     normalnode = first(collect(filter(as_node(Normal), model_5)))
-    nodeneighborsproperties = map(GraphPPL.getproperties, GraphPPL.neighbor_data(GraphPPL.getproperties(model_5[normalnode])))
+    nodeneighborsproperties = map(v -> GraphPPL.get_variable_data(model_5, v), GraphPPL.variable_neighbors(model_5, normalnode))
 
-    @test GraphPPL.is_constant(nodeneighborsproperties[2]) && GraphPPL.value(nodeneighborsproperties[2]) === m
-    @test GraphPPL.is_constant(nodeneighborsproperties[3]) && GraphPPL.value(nodeneighborsproperties[3]) === v
+    @test GraphPPL.is_constant(nodeneighborsproperties[2]) && GraphPPL.get_value(nodeneighborsproperties[2]) === m
+    @test GraphPPL.is_constant(nodeneighborsproperties[3]) && GraphPPL.get_value(nodeneighborsproperties[3]) === v
 end
 
-@testitem "Broadcasting in the model" begin
+@testitem "Broadcasting in the model" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model
     using LinearAlgebra
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function linreg()
         x .~ Normal(fill(0, 10), 1)
@@ -1047,7 +1050,7 @@ end
     @test length(collect(filter(as_node(Gamma), model))) == 10
 
     function foo end
-    GraphPPL.NodeBehaviour(::TestUtils.TestGraphPPLBackend, ::typeof(foo)) = GraphPPL.Stochastic()
+    GraphPPL.get_node_behaviour(::TestUtils.TestGraphPPLStrategy, ::typeof(foo)) = GraphPPL.Stochastic()
 
     @model function emtpy_broadcast()
         x .~ Normal(fill(0, 10), 1)
@@ -1062,7 +1065,7 @@ end
         x .~ Bernoulli(π)
     end
     model = create_model(coin_toss()) do model, context
-        return (; x = GraphPPL.getorcreate!(model, context, GraphPPL.NodeCreationOptions(kind = :data), :x, 1:10))
+        return (; x = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data), :x, 1:10))
     end
     @test length(collect(filter(as_node(Bernoulli), model))) == 10
     @test length(collect(filter(as_node(Beta), model))) == 1
@@ -1074,11 +1077,11 @@ end
     @test_throws ErrorException local model = create_model(weird_broadcast())
 end
 
-@testitem "Broadcasting with datalabels" begin
+@testitem "Broadcasting with datalabels" setup = [TestUtils] begin
     using Distributions, LinearAlgebra
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel, MissingCollection
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label, MissingCollection
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function linear_regression_broadcasted(x, y)
         a ~ Normal(mean = 0.0, var = 1.0)
@@ -1092,8 +1095,8 @@ end
 
     model = create_model(linear_regression_broadcasted()) do model, ctx
         return (
-            x = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :x, xdata),
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :y, ydata)
+            x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, ydata)
         )
     end
 
@@ -1107,24 +1110,24 @@ end
     # `xdata` is not passed
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
         return (
-            x = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :x, MissingCollection()),
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :y, ydata)
+            x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, MissingCollection()),
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, ydata)
         )
     end
 
     # `ydata` is not passed
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
         return (
-            x = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :x, xdata),
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection())
+            x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection())
         )
     end
 
     # both `xdata` and `ydata` are not passed
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
         return (
-            x = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :x, MissingCollection()),
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection())
+            x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, MissingCollection()),
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection())
         )
     end
 
@@ -1136,18 +1139,18 @@ end
     xdata = [1.0, 0.0, 1.0, 0.0]
 
     model = create_model(beta_bernoulli_broadcasted()) do model, ctx
-        return (; x = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :x, xdata),)
+        return (; x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),)
     end
 
     @test length(collect(filter(as_node(Bernoulli), model))) == 4
     @test length(collect(filter(as_node(Beta), model))) == 1
 end
 
-@testitem "Ambiguous broadcasting should give a descriptive error" begin
+@testitem "Ambiguous broadcasting should give a descriptive error" setup = [TestUtils] begin
     using Distributions, LinearAlgebra
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function faulty_beta_bernoulli_broadcasted()
         θ ~ Beta(1, 1)
@@ -1160,11 +1163,11 @@ end
     )
 end
 
-@testitem "Broadcasting over ranges" begin
+@testitem "Broadcasting over ranges" setup = [TestUtils] begin
     using Distributions, LinearAlgebra
-    import GraphPPL: create_model, getproperties, neighbor_data, is_random, is_constant, value
+    import GraphPPL: create_model, get_variable_data, get_factor_data, variable_neighbors, is_random, is_constant, get_value
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function broadcasting_over_range()
         # Should create 10 `x` variables
@@ -1184,24 +1187,22 @@ end
     xvariables = collect(filter(as_variable(:x), model))
 
     foreach(enumerate(collect(filter(as_node(sum), model)))) do (i, label)
-        nodedata = model[label]
-        nodeproperties = getproperties(nodedata)
-        nodeneighbor_properties = map(getproperties, neighbor_data(nodeproperties))
+        nodeneighbor_properties = map(v -> get_variable_data(model, v), GraphPPL.variable_neighbors(model, label))
 
         # The first index of the `sum` is xᵢ₊₁
-        @test is_random(nodeneighbor_properties[1]) && nodeneighbor_properties[1] === getproperties(model[xvariables[i + 1]])
+        @test is_random(nodeneighbor_properties[1]) && nodeneighbor_properties[1] === get_variable_data(model, xvariables[i + 1])
         # The second index of the `sum` is xᵢ
-        @test is_random(nodeneighbor_properties[2]) && nodeneighbor_properties[2] === getproperties(model[xvariables[i]])
+        @test is_random(nodeneighbor_properties[2]) && nodeneighbor_properties[2] === get_variable_data(model, xvariables[i])
         # The third index of the `sum` is the constant `1`
-        @test is_constant(nodeneighbor_properties[3]) && value(nodeneighbor_properties[3]) == 1
+        @test is_constant(nodeneighbor_properties[3]) && get_value(nodeneighbor_properties[3]) == 1
     end
 end
 
-@testitem "Complex ranges with `begin`/`end` should be supported" begin
+@testitem "Complex ranges with `begin`/`end` should be supported" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getproperties, neighbor_data, is_constant, value
+    import GraphPPL: create_model, get_variable_data, get_factor_data, variable_neighbors, is_constant, get_value
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function complex_ranges_with_begin_end_1()
         c = [1.0, 2.0]
@@ -1216,11 +1217,11 @@ end
 
         normalnodes = collect(filter(as_node(Normal), model))
 
-        c_for_y_1 = getproperties(collect(neighbor_data(getproperties(model[normalnodes[1]])))[3])
-        c_for_y_2 = getproperties(collect(neighbor_data(getproperties(model[normalnodes[2]])))[3])
+        c_for_y_1 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[1])[3])
+        c_for_y_2 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[2])[3])
         # The values are swapped intentionally, the first one depends on `c[2]` and the second one on `c[1]`
-        @test is_constant(c_for_y_1) && value(c_for_y_1) === 2.0
-        @test is_constant(c_for_y_2) && value(c_for_y_2) === 1.0
+        @test is_constant(c_for_y_1) && get_value(c_for_y_1) === 2.0
+        @test is_constant(c_for_y_2) && get_value(c_for_y_2) === 1.0
     end
 
     @model function complex_ranges_with_begin_end_2()
@@ -1252,18 +1253,18 @@ end
 
         normalnodes = collect(filter(as_node(Normal), model))
 
-        c_for_y_1 = getproperties(collect(neighbor_data(getproperties(model[normalnodes[1]])))[3])
-        c_for_y_2 = getproperties(collect(neighbor_data(getproperties(model[normalnodes[2]])))[3])
-        @test is_constant(c_for_y_1) && value(c_for_y_1) === 1.0
-        @test is_constant(c_for_y_2) && value(c_for_y_2) === 2.0
+        c_for_y_1 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[1])[3])
+        c_for_y_2 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[2])[3])
+        @test is_constant(c_for_y_1) && get_value(c_for_y_1) === 1.0
+        @test is_constant(c_for_y_2) && get_value(c_for_y_2) === 2.0
     end
 end
 
-@testitem "Anonymous variables" begin
+@testitem "Anonymous variables" setup = [TestUtils] begin
     using GraphPPL
     import GraphPPL: create_model, VariableNameAnonymous
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # Test whether generic anonymous variables are created correctly
     @model function anonymous_variables()
@@ -1288,20 +1289,22 @@ end
     @test length(collect(filter(as_variable(VariableNameAnonymous), model))) == 1
 end
 
-@testitem "data/const variables should automatically fold when used with anonymous variable and deterministic relationship" begin
+@testitem "data/const variables should automatically fold when used with anonymous variable and deterministic relationship" setup = [TestUtils] begin
     import GraphPPL:
         create_model,
-        getorcreate!,
-        NodeCreationOptions,
-        datalabel,
+        get_or_create!,
+        VariableNodeCreationOptions,
+        FactorNodeCreationOptions,
+        data_label,
         is_constant,
         is_data,
-        getproperties,
-        variable_nodes,
-        value,
+        get_variable_data,
+        get_factor_data,
+        get_variables,
+        get_value,
         VariableNameAnonymous
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function fold_datavars_1(f, a, b)
         y ~ Normal(f(a, b), 0.5)
@@ -1315,31 +1318,31 @@ end
         @testset "fold_datavars_1 with just constants" begin
             # Both `a` and `b` are just constant
             model = create_model(fold_datavars_1(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.15), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.87), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 0.15), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 0.87), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 0
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 0
 
             # In this case the `@model` macro should create an anonymous constvar for `f(a, b)`
             # since all inputs are constants and the relationship is deterministic
-            constvars = filter(label -> is_constant(getproperties(model[label])), collect(variable_nodes(model)))
+            constvars = filter(label -> is_constant(get_variable_data(model, label)), collect(get_variables(model)))
             @test length(constvars) === 4
-            @test count(constvars -> value(getproperties(model[constvars])) === 0.15, constvars) === 1
-            @test count(constvars -> value(getproperties(model[constvars])) === 0.87, constvars) === 1
-            @test count(constvars -> value(getproperties(model[constvars])) === f(0.15, 0.87), constvars) === 1
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === 0.15, constvars) === 1
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === 0.87, constvars) === 1
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === f(0.15, 0.87), constvars) === 1
         end
 
         @testset "fold_datavars_1 with constants and datavars" begin
             # Both `a` and `b` are datavars, in this case `@model` macro should create a new data variable
             # with the value referencing `f` function
             model = create_model(fold_datavars_1(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
                 return (a = a, b = b)
             end
 
@@ -1347,40 +1350,40 @@ end
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
 
-            datavars = filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))
+            datavars = filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))
             @test length(datavars) === 3
             @test count(
-                datavars -> !isnothing(value(getproperties(model[datavars]))) && first(value(getproperties(model[datavars]))) === f,
+                datavars -> !isnothing(get_value(get_variable_data(model, datavars))) && first(get_value(get_variable_data(model, datavars))) === f,
                 datavars
             ) === 1
 
             # `a` and `b` are either const or datavars
             model = create_model(fold_datavars_1(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 1.0), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 1.0), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 2
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 2
 
             # `a` and `b` are either const or datavars
             model = create_model(fold_datavars_1(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 1.0), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 1.0), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 2
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 2
 
             # `a` and `b` are either const or datavars
             model = create_model(fold_datavars_1(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :a, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing)
                 b = 1.0
                 return (a = a, b = b)
             end
@@ -1388,12 +1391,11 @@ end
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 2
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 2
 
             foreach(collect(filter(as_variable(VariableNameAnonymous), model))) do label
-                nodedata = model[label]
-                nodeproperties = getproperties(nodedata)
-                fform, args = value(nodeproperties)
+                nodeproperties = GraphPPL.get_variable_data(model, label)
+                fform, args = get_value(nodeproperties)
 
                 @test fform === f
                 @test length(args) === 2
@@ -1404,69 +1406,69 @@ end
         @testset "fold_datavars_2 with just constants" begin
             # Both `a` and `b` are just constant
             model = create_model(fold_datavars_2(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.15), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 0.87), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 0.15), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 0.87), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 0
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 0
 
-            constvars = filter(label -> is_constant(getproperties(model[label])), collect(variable_nodes(model)))
+            constvars = filter(label -> is_constant(get_variable_data(model, label)), collect(get_variables(model)))
             @test length(constvars) === 6
-            @test count(constvars -> value(getproperties(model[constvars])) === 0.15, constvars) === 1
-            @test count(constvars -> value(getproperties(model[constvars])) === 0.87, constvars) === 1
-            @test count(constvars -> value(getproperties(model[constvars])) === f(0.15, 0.87), constvars) === 2
-            @test count(constvars -> value(getproperties(model[constvars])) === f(f(0.15, 0.87), f(0.15, 0.87)), constvars) === 1
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === 0.15, constvars) === 1
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === 0.87, constvars) === 1
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === f(0.15, 0.87), constvars) === 2
+            @test count(constvars -> get_value(get_variable_data(model, constvars)) === f(f(0.15, 0.87), f(0.15, 0.87)), constvars) === 1
         end
 
         @testset "fold_datavars_2 with constants and datavars" begin
             # Both `a` and `b` are datavars
             model = create_model(fold_datavars_2(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 5
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 5
 
             # `a` and `b` are either const or datavars
             model = create_model(fold_datavars_2(f = f)) do model, ctx
-                a = getorcreate!(model, ctx, NodeCreationOptions(kind = :constant, value = 1.0), :a, nothing)
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                a = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :constant, value = 1.0), :a, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 4
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 4
 
             # `a` and `b` are either const or datavars
             model = create_model(fold_datavars_2(f = f)) do model, ctx
                 a = 1.0
-                b = getorcreate!(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                b = get_or_create!(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
                 return (a = a, b = b)
             end
 
             @test length(collect(filter(as_node(f), model))) === 0
             @test length(collect(filter(as_node(Normal), model))) === 1
             @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
-            @test length(filter(label -> is_data(getproperties(model[label])), collect(variable_nodes(model)))) === 4
+            @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 4
         end
     end
 end
 
-@testitem "return value from the `@model` should be saved in the Context" begin
+@testitem "return value from the `@model` should be saved in the Context" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, getorcreate!, NodeCreationOptions, returnval, getcontext, children
+    import GraphPPL: create_model, data_label, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, get_return_value, get_context, children
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function submodel_with_return(y, x, z, subval)
         y ~ Normal(x, z)
@@ -1493,29 +1495,29 @@ end
 
     for topval in (1, [1, 1], ("hello", "world!"))
         model = create_model(model_with_return(val = topval)) do model, ctx
-            return (y = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :y, rand(10)),)
+            return (y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, rand(10)),)
         end
 
-        toplevelcontext = getcontext(model)
+        toplevelcontext = get_context(model)
 
-        @test returnval(toplevelcontext) == topval
+        @test get_return_value(toplevelcontext) == topval
 
         sublevelreturns = []
 
         # Children are unordered, so we first gather all the return values, sort them and then check
         foreach(children(toplevelcontext)) do subcontext
-            push!(sublevelreturns, returnval(subcontext))
+            push!(sublevelreturns, get_return_value(subcontext))
         end
 
         @test sort(sublevelreturns, by = first) == [(i, "hello world!") for i in 1:10]
     end
 end
 
-@testitem "return value from the model must materialize `VariableRef`" begin
+@testitem "return value from the model must materialize `VariableRef`" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, datalabel, getorcreate!, NodeCreationOptions, returnval, getcontext, NodeLabel
+    import GraphPPL: create_model, data_label, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, get_return_value, get_context, VariableNodeLabel
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function model_with_return_of_var(y, x, z, val)
         y ~ Normal(x, z)
@@ -1523,20 +1525,20 @@ end
     end
 
     model = create_model(model_with_return_of_var(x = 1, z = 1, val = 3)) do model, ctx
-        return (y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, 1),)
+        return (y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, 1),)
     end
 
-    toplevelcontext = getcontext(model)
+    toplevelcontext = get_context(model)
 
-    @test returnval(toplevelcontext)[1] isa NodeLabel
-    @test returnval(toplevelcontext)[1] === toplevelcontext[:y]
-    @test returnval(toplevelcontext)[2] === 3
+    @test get_return_value(toplevelcontext)[1] isa VariableNodeLabel
+    @test get_return_value(toplevelcontext)[1] === GraphPPL.get_variable(toplevelcontext, :y)
+    @test get_return_value(toplevelcontext)[2] === 3
 end
 
-@testitem "`end` index should be allowed in the `~` operator" begin
+@testitem "`end` index should be allowed in the `~` operator" setup = [TestUtils] begin
     import GraphPPL: create_model
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function begin_end_in_rhs()
         s[1] ~ Beta(0.0, 1.0)
@@ -1563,10 +1565,10 @@ end
     end
 end
 
-@testitem "Use local scoped variable in two different scopes" begin
+@testitem "Use local scoped variable in two different scopes" setup = [TestUtils] begin
     import GraphPPL: create_model
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function scope_twice()
         for i in 1:5
@@ -1583,10 +1585,10 @@ end
     end
 end
 
-@testitem "datalabel should support empty indices if array is passed" begin
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel
+@testitem "data_label should support empty indices if array is passed" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function foo(y)
         x ~ MvNormal([1, 1], [1 0.0; 0.0 1.0])
@@ -1594,7 +1596,7 @@ end
     end
 
     model = create_model(foo()) do model, ctx
-        return (; y = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :y, [1.0, 1.0]))
+        return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, [1.0, 1.0]))
     end
 
     @test length(collect(filter(as_node(MvNormal), model))) == 2
@@ -1602,10 +1604,10 @@ end
     @test length(collect(filter(as_variable(:y), model))) == 1
 end
 
-@testitem "Node arguments must be unique" begin
-    import GraphPPL: create_model, getorcreate!, NodeCreationOptions, datalabel
+@testitem "Node arguments must be unique" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_or_create!, VariableNodeCreationOptions, FactorNodeCreationOptions, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function simple_model_duplicate_1()
         x ~ Normal(0.0, 1.0)
@@ -1668,7 +1670,7 @@ end
     @test_throws r"Trying to create duplicate edge.*Make sure that all the arguments to the `~` operator are unique.*" create_model(
         my_model(N = 3, sigma = 1.0)
     ) do model, ctx
-        obs = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :obs, 0.0)
+        obs = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :obs, 0.0)
         return (obs = obs,)
     end
 
@@ -1689,15 +1691,15 @@ end
     @test_throws r"Trying to create duplicate edge.*Make sure that all the arguments to the `~` operator are unique.*" create_model(
         my_model(N = 3, sigma = 1.0)
     ) do model, ctx
-        obs = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :obs, 0.0)
+        obs = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :obs, 0.0)
         return (obs = obs,)
     end
 end
 
-@testitem "Neural network model" begin
-    import GraphPPL: create_model, datalabel, NodeCreationOptions
+@testitem "Neural network model" setup = [TestUtils] begin
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function neural_dot(out, in, w)
         c[1] ~ in[1] * w[1]
@@ -1728,8 +1730,8 @@ end
     end
 
     model = create_model(neural_net()) do model, ctx
-        in = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :in, randn(3))
-        out = datalabel(model, ctx, NodeCreationOptions(kind = :data, factorized = true), :out, randn(2))
+        in = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :in, randn(3))
+        out = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :out, randn(2))
         return (in = in, out = out)
     end
 
@@ -1738,10 +1740,10 @@ end
     @test length(collect(filter(as_variable(:out), model))) == 2
 end
 
-@testitem "Comparing variables throws warning" begin
-    import GraphPPL: create_model, getorcreate!
+@testitem "Comparing variables throws warning" setup = [TestUtils] begin
+    import GraphPPL: create_model, get_or_create!
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
     @model function test_model(y)
         x ~ Normal(0.0, 1.0)
         if x == 0
@@ -1794,11 +1796,11 @@ end
     )
 end
 
-@testitem "Multivariate input to function" begin
+@testitem "Multivariate input to function" setup = [TestUtils] begin
     using GraphPPL
-    import GraphPPL: create_model, getorcreate!, datalabel
+    import GraphPPL: create_model, get_or_create!, data_label
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
     function dot end
     function relu end
 
@@ -1829,8 +1831,8 @@ end
     end
 
     model = create_model(neural_net()) do model, ctx
-        in = datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = :data), :in, rand(3))
-        out = datalabel(model, ctx, GraphPPL.NodeCreationOptions(kind = :data), :out, randn(2))
+        in = data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :in, rand(3))
+        out = data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :out, randn(2))
         return (in = in, out = out)
     end
     @test length(collect(filter(as_node(Normal), model))) == 253
@@ -1838,20 +1840,21 @@ end
     @test length(collect(filter(as_variable(:in), model))) == 3
 end
 
-@testitem "Constraints over nested models" begin
+@testitem "Constraints over nested models" setup = [TestUtils] begin
     using GraphPPL
     import GraphPPL:
         create_model,
-        getorcreate!,
-        datalabel,
-        NodeCreationOptions,
+        get_or_create!,
+        data_label,
+        VariableNodeCreationOptions,
+        FactorNodeCreationOptions,
         VariationalConstraintsPlugin,
         PluginsCollection,
         with_plugins,
-        hasextra,
-        getextra
+        has_extra,
+        get_extra
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function inner_model(x, y)
         θ ~ Normal(0.0, 1.0)
@@ -1870,14 +1873,14 @@ end
     end
 
     model = create_model(with_plugins(outer_model(), PluginsCollection(VariationalConstraintsPlugin(constraints)))) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, 1.0)
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, 1.0)
         return (y = y,)
     end
 
-    context = GraphPPL.getcontext(model)
-    node = context[inner_model, 1][NormalMeanVariance, 2]
-    @test hasextra(model[node], :factorization_constraint_indices)
-    @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+    context = GraphPPL.get_context(model)
+    node = GraphPPL.get_factor_node(GraphPPL.get_child(context, inner_model, 1), NormalMeanVariance, 2)
+    @test has_extra(GraphPPL.get_factor_data(model, node), :factorization_constraint_indices)
+    @test get_extra(GraphPPL.get_factor_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
 
     constraints = @constraints begin
         for q in inner_model
@@ -1886,20 +1889,20 @@ end
     end
 
     model = create_model(with_plugins(outer_model(), PluginsCollection(VariationalConstraintsPlugin(constraints)))) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, 1.0)
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, 1.0)
         return (y = y,)
     end
 
-    context = GraphPPL.getcontext(model)
-    node = context[inner_model, 1][NormalMeanVariance, 2]
-    @test hasextra(model[node], :factorization_constraint_indices)
-    @test getextra(model[node], :factorization_constraint_indices) == ([1], [2], [3])
+    context = GraphPPL.get_context(model)
+    node = GraphPPL.get_factor_node(GraphPPL.get_child(context, inner_model, 1), NormalMeanVariance, 2)
+    @test has_extra(GraphPPL.get_factor_data(model, node), :factorization_constraint_indices)
+    @test get_extra(GraphPPL.get_factor_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
 end
 
 @testitem "Inference with DataArray" begin
     using Distributions
     using GraphPPL
-    import GraphPPL: @model, create_model, datalabel, NodeCreationOptions, neighbors
+    import GraphPPL: @model, create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions, variable_neighbors, factor_neighbors
 
     @model function data_array_model(y)
         σ ~ Gamma(1.0, 1.0)
@@ -1909,24 +1912,24 @@ end
     end
 
     model = create_model(data_array_model()) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, rand(20))
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand(20))
         return (y = y,)
     end
 
     @test length(collect(filter(as_node(Normal), model))) == 10
     @test length(collect(filter(as_variable(:y), model))) == 20
 
-    y = model[][:y]
+    y = GraphPPL.get_variable(GraphPPL.get_context(model), :y)
 
     for i in 1:10
-        @test (y[i + 10] ∈ stack(neighbors.(Ref(model), collect(neighbors(model, y[i])))))
+        @test (y[i + 10] ∈ stack(GraphPPL.variable_neighbors.(Ref(model), collect(GraphPPL.factor_neighbors(model, y[i])))))
     end
 end
 
 @testitem "Splatting in the `~` operator" begin
     using GraphPPL
     using Distributions
-    import GraphPPL: create_model, datalabel, NodeCreationOptions, @model
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions, @model
 
     @model function splatting_model_1(y)
         a ~ Normal(0.0, 1.0)
@@ -1959,7 +1962,7 @@ end
 
     for modelfn in [splatting_model_1, splatting_model_2, splatting_model_3, splatting_model_4]
         model = create_model(modelfn()) do model, ctx
-            y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, rand())
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand())
             return (y = y,)
         end
 
@@ -1968,17 +1971,17 @@ end
         @test length(collect(filter(as_variable(:a), model))) == 1
         @test length(collect(filter(as_variable(:b), model))) == 1
         @test length(collect(filter(as_variable(:x), model))) == 0
-        context = GraphPPL.getcontext(model)
-        a = context[:a]
-        b = context[:b]
-        y = context[:y]
-        normal_node = context[Normal, 2]
-        @test a ∈ GraphPPL.neighbors(model, normal_node)
-        @test b ∈ GraphPPL.neighbors(model, normal_node)
-        @test y ∈ GraphPPL.neighbors(model, normal_node)
-        @test GraphPPL.getname(model[normal_node, a]) == :μ
-        @test GraphPPL.getname(model[normal_node, b]) == :σ
-        @test GraphPPL.getname(model[normal_node, y]) == :out
+        context = GraphPPL.get_context(model)
+        a = GraphPPL.get_variable(context, :a)
+        b = GraphPPL.get_variable(context, :b)
+        y = GraphPPL.get_variable(context, :y)
+        normal_node = GraphPPL.get_factor_node(context, Normal, 2)
+        @test a ∈ GraphPPL.variable_neighbors(model, normal_node)
+        @test b ∈ GraphPPL.variable_neighbors(model, normal_node)
+        @test y ∈ GraphPPL.variable_neighbors(model, normal_node)
+        @test GraphPPL.get_name(GraphPPL.get_edge_data(model, a, normal_node)) == :μ
+        @test GraphPPL.get_name(GraphPPL.get_edge_data(model, b, normal_node)) == :σ
+        @test GraphPPL.get_name(GraphPPL.get_edge_data(model, y, normal_node)) == :out
     end
 
     @model function splatting_model_5(y)
@@ -1988,36 +1991,36 @@ end
     end
 
     model = create_model(splatting_model_5()) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, rand())
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand())
         return (y = y,)
     end
 
     @test length(collect(filter(as_node(Normal), model))) == 2
     @test length(collect(filter(as_variable(:y), model))) == 1
     @test length(collect(filter(as_variable(:x), model))) == 2
-    context = GraphPPL.getcontext(model)
-    x = context[:x]
-    y = context[:y]
-    normal_node = context[Normal, 2]
-    @test x[1] ∈ GraphPPL.neighbors(model, normal_node)
-    @test x[2] ∈ GraphPPL.neighbors(model, normal_node)
-    @test y ∈ GraphPPL.neighbors(model, normal_node)
-    @test GraphPPL.getname(model[normal_node, x[1]]) == :μ
-    @test GraphPPL.getname(model[normal_node, x[2]]) == :σ
-    @test GraphPPL.getname(model[normal_node, y]) == :out
+    context = GraphPPL.get_context(model)
+    x = GraphPPL.get_variable(context, :x)
+    y = GraphPPL.get_variable(context, :y)
+    normal_node = GraphPPL.get_factor_node(context, Normal, 2)
+    @test x[1] ∈ GraphPPL.variable_neighbors(model, normal_node)
+    @test x[2] ∈ GraphPPL.variable_neighbors(model, normal_node)
+    @test y ∈ GraphPPL.variable_neighbors(model, normal_node)
+    @test GraphPPL.get_name(GraphPPL.get_edge_data(model, x[1], normal_node)) == :μ
+    @test GraphPPL.get_name(GraphPPL.get_edge_data(model, x[2], normal_node)) == :σ
+    @test GraphPPL.get_name(GraphPPL.get_edge_data(model, y, normal_node)) == :out
 end
 
 @testitem "Multiple indices in rhs statement" begin
     using Distributions
     using GraphPPL
-    import GraphPPL: @model, create_model, datalabel, NodeCreationOptions, neighbors
+    import GraphPPL: @model, create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions, variable_neighbors, factor_neighbors
 
     @model function multiple_indices(prior_params, y)
         x ~ Normal(prior_params[1][1], prior_params[1][2])
         y ~ Normal(x, 1.0)
     end
     model = create_model(multiple_indices(prior_params = [[1, 2]])) do model, ctx
-        y = datalabel(model, ctx, NodeCreationOptions(kind = :data), :y, rand())
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand())
         return (y = y,)
     end
 
@@ -2029,7 +2032,7 @@ end
 @testitem "Create empty array" begin
     using Distributions
     using GraphPPL
-    import GraphPPL: @model, create_model, datalabel, NodeCreationOptions, neighbors
+    import GraphPPL: @model, create_model, data_label, VariableNodeCreationOptions, FactorNodeCreationOptions, variable_neighbors, factor_neighbors
 
     @model function empty_array_model()
         x = []
@@ -2041,11 +2044,11 @@ end
     end
 end
 
-@testitem "Broadcasting with mixed positional and keyword arguments" begin
+@testitem "Broadcasting with mixed positional and keyword arguments" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     @model function bc_mixed_sub(out, x, y)
         out ~ Normal(x, y)
@@ -2076,12 +2079,21 @@ end
     @test create_model(bc_kwargs_only()) isa GraphPPL.Model
 end
 
-@testitem "Multiple anonymous variables in one context should not collapse to a single key" begin
+@testitem "Multiple anonymous variables in one context should not collapse to a single key" setup = [TestUtils] begin
     using Distributions
     import GraphPPL:
-        create_model, getcontext, children, individual_variables, variable_nodes, as_variable, is_anonymous, getproperties, VariableNameAnonymous
+        create_model,
+        get_context,
+        children,
+        individual_variables,
+        get_variables,
+        as_variable,
+        is_anonymous,
+        get_variable_data,
+        get_factor_data,
+        VariableNameAnonymous
 
-    include("testutils.jl")
+    using GraphPPL, MacroTools, Static, Distributions
 
     # `x + 1` and `y + 1` each create an anonymous variable inside the same submodel context
     @model function two_anonymous_submodel(z, x, y)
@@ -2095,7 +2107,7 @@ end
     end
 
     model = create_model(two_anonymous_outer())
-    context = getcontext(model)
+    context = get_context(model)
     inner_context = first(values(children(context)))
 
     # Both anonymous variables exist as distinct vertices in the graph ...
@@ -2108,16 +2120,14 @@ end
     @test length(unique(anonymous_keys)) === anonymous_in_graph
 
     # The node property `name` is untouched, so `is_anonymous` keeps working
-    @test length(collect(filter(v -> is_anonymous(getproperties(model[v])), collect(variable_nodes(model))))) === 2
+    @test length(collect(filter(v -> is_anonymous(get_variable_data(model, v)), collect(get_variables(model))))) === 2
 end
 
-@testitem "Mixed positional and keyword arguments in the comma form `f(a, b = c)`" begin
+@testitem "Mixed positional and keyword arguments in the comma form `f(a, b = c)`" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, getcontext, factor_nodes, variable_nodes
+    import GraphPPL: create_model, get_context, get_factors, get_variables
 
-    include("testutils.jl")
-
-    using .TestUtils.ModelZoo
+    using GraphPPL, MacroTools, Static, Distributions
 
     # `f(a, b = c)` and `f(a; b = c)` are the same call in Julia, but the comma form used to leave
     # the keyword among the positional arguments, so the generated code contained a tuple literal
@@ -2125,7 +2135,7 @@ end
     #   syntax: invalid named tuple element ...
     # The contract asserted here is that the two spellings are now indistinguishable.
     mixed_det(a; s) = a + s
-    GraphPPL.NodeBehaviour(::TestUtils.TestGraphPPLBackend, ::typeof(mixed_det)) = GraphPPL.Deterministic()
+    GraphPPL.get_node_behaviour(::TestUtils.TestGraphPPLStrategy, ::typeof(mixed_det)) = GraphPPL.Deterministic()
 
     # A nested deterministic call over constants is evaluated directly, so mixed arguments
     # genuinely work here. This is the shape reported in the original issue.
@@ -2140,8 +2150,8 @@ end
     model_comma = create_model(anon_comma())
     model_semicolon = create_model(anon_semicolon())
     @test model_comma isa GraphPPL.Model
-    @test length(collect(factor_nodes(model_comma))) === length(collect(factor_nodes(model_semicolon)))
-    @test length(collect(variable_nodes(model_comma))) === length(collect(variable_nodes(model_semicolon)))
+    @test length(collect(get_factors(model_comma))) === length(collect(get_factors(model_semicolon)))
+    @test length(collect(get_variables(model_comma))) === length(collect(get_variables(model_semicolon)))
 
     # A node that has to be materialized still cannot take both, but the comma form now reaches
     # that stated limitation instead of failing as invalid syntax, exactly like the semicolon form
@@ -2172,4 +2182,75 @@ end
 
     @test_throws "MixedArguments not supported" create_model(deterministic_comma())
     @test_throws "MixedArguments not supported" create_model(deterministic_semicolon())
+end
+
+@testitem "A `local x ~ ...` statement creates a new variable each time" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model, get_context, has_variable, get_variable, factor_neighbors, variable_neighbors
+
+    # 4.x had `gensym(model, name)` for this statement. It was removed in 2024 (4d79f27), so the statement threw a `MethodError`.
+    TestUtils.@model function local_in_loop()
+        for i in 1:3
+            local x ~ Normal(0, 1)
+            y[i] ~ Normal(x, 1)
+        end
+    end
+
+    model = create_model(local_in_loop())
+    ctx = get_context(model)
+
+    @test length(collect(filter(as_node(Normal), model))) == 6
+    @test all(k -> has_variable(ctx, Symbol(:x_, k)), 1:3)
+    @test !has_variable(ctx, :x_4)
+    # each `y[i]` depends on its own `x_i`
+    for i in 1:3
+        x = get_variable(ctx, Symbol(:x_, i))
+        @test length(collect(factor_neighbors(model, x))) == 2
+    end
+end
+
+@testitem "A number on the left side of `~` gives a clear error" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions
+
+    TestUtils.@model function number_on_lhs(y)
+        x ~ Normal(0, 1)
+        y ~ Normal(x, 1)
+    end
+
+    # 4.9 gave a `MethodError` (no `make_node!` method for a `Float64` left side)
+    @test_throws "but it must be a variable of the model" create_model(number_on_lhs(y = 1.0))
+    @test_throws "create it with `data_label`" create_model(number_on_lhs(y = 1.0))
+
+    # The advice of the error message works
+    model = create_model(number_on_lhs()) do model, ctx
+        return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, 1.0))
+    end
+    @test length(collect(filter(as_node(Normal), model))) == 2
+end
+
+@testitem "The duplicate edge error names the variable and the factor (as in 4.9)" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model
+
+    @model function duplicate_named(n)
+        local x
+        for i in 1:n
+            x[i] ~ Normal(0, 1)
+        end
+        y ~ Normal(x[2], x[2])
+    end
+
+    err = try
+        create_model(duplicate_named(n = 3))
+        nothing
+    catch e
+        e
+    end
+    @test err isa ErrorException
+    @test occursin("variable `x[2]`", err.msg)
+    # The test strategy maps `Normal` to `NormalMeanVariance`
+    @test occursin(r"factor node `[^`]*NormalMeanVariance`", err.msg)
+    @test !occursin("VariableNodeLabel", err.msg)
+    @test !occursin("FactorNodeLabel", err.msg)
 end

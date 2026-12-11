@@ -131,53 +131,53 @@
     end
 
     using GraphPPL
-    let v = ResizableArray(GraphPPL.NodeLabel, Val(1))
+    let v = ResizableArray(GraphPPL.VariableNodeLabel, Val(1))
         for i in 1:10
-            v[i] = GraphPPL.NodeLabel(:x, i)
+            v[i] = GraphPPL.VariableNodeLabel(i)
         end
         @test size(v) == (10,)
         tuple(v...) == (
-            GraphPPL.NodeLabel(:x, 1),
-            GraphPPL.NodeLabel(:x, 2),
-            GraphPPL.NodeLabel(:x, 3),
-            GraphPPL.NodeLabel(:x, 4),
-            GraphPPL.NodeLabel(:x, 5),
-            GraphPPL.NodeLabel(:x, 6),
-            GraphPPL.NodeLabel(:x, 7),
-            GraphPPL.NodeLabel(:x, 8),
-            GraphPPL.NodeLabel(:x, 9),
-            GraphPPL.NodeLabel(:x, 10)
+            GraphPPL.VariableNodeLabel(1),
+            GraphPPL.VariableNodeLabel(2),
+            GraphPPL.VariableNodeLabel(3),
+            GraphPPL.VariableNodeLabel(4),
+            GraphPPL.VariableNodeLabel(5),
+            GraphPPL.VariableNodeLabel(6),
+            GraphPPL.VariableNodeLabel(7),
+            GraphPPL.VariableNodeLabel(8),
+            GraphPPL.VariableNodeLabel(9),
+            GraphPPL.VariableNodeLabel(10)
         )
     end
 
-    let v = ResizableArray(GraphPPL.NodeLabel, Val(2))
+    let v = ResizableArray(GraphPPL.VariableNodeLabel, Val(2))
         for i in 1:10
-            v[i, i] = GraphPPL.NodeLabel(:x, i)
+            v[i, i] = GraphPPL.VariableNodeLabel(i)
         end
         @test isassigned(v, 1, 1)
         @test !isassigned(v, 2, 1)
         @test vec(v) == [
-            GraphPPL.NodeLabel(:x, 1),
-            GraphPPL.NodeLabel(:x, 2),
-            GraphPPL.NodeLabel(:x, 3),
-            GraphPPL.NodeLabel(:x, 4),
-            GraphPPL.NodeLabel(:x, 5),
-            GraphPPL.NodeLabel(:x, 6),
-            GraphPPL.NodeLabel(:x, 7),
-            GraphPPL.NodeLabel(:x, 8),
-            GraphPPL.NodeLabel(:x, 9),
-            GraphPPL.NodeLabel(:x, 10)
+            GraphPPL.VariableNodeLabel(1),
+            GraphPPL.VariableNodeLabel(2),
+            GraphPPL.VariableNodeLabel(3),
+            GraphPPL.VariableNodeLabel(4),
+            GraphPPL.VariableNodeLabel(5),
+            GraphPPL.VariableNodeLabel(6),
+            GraphPPL.VariableNodeLabel(7),
+            GraphPPL.VariableNodeLabel(8),
+            GraphPPL.VariableNodeLabel(9),
+            GraphPPL.VariableNodeLabel(10)
         ]
-        @test GraphPPL.NodeLabel(:x, 1) ∈ vec(v)
+        @test GraphPPL.VariableNodeLabel(1) ∈ vec(v)
     end
 
-    let v = ResizableArray(GraphPPL.NodeLabel, Val(2))
-        v[1, 1] = GraphPPL.NodeLabel(:x, 1)
-        v[1, 2] = GraphPPL.NodeLabel(:x, 2)
-        v[1, 3] = GraphPPL.NodeLabel(:x, 3)
-        v[2, 1] = GraphPPL.NodeLabel(:x, 4)
-        v[2, 2] = GraphPPL.NodeLabel(:x, 5)
-        v[2, 3] = GraphPPL.NodeLabel(:x, 6)
+    let v = ResizableArray(GraphPPL.VariableNodeLabel, Val(2))
+        v[1, 1] = GraphPPL.VariableNodeLabel(1)
+        v[1, 2] = GraphPPL.VariableNodeLabel(2)
+        v[1, 3] = GraphPPL.VariableNodeLabel(3)
+        v[2, 1] = GraphPPL.VariableNodeLabel(4)
+        v[2, 2] = GraphPPL.VariableNodeLabel(5)
+        v[2, 3] = GraphPPL.VariableNodeLabel(6)
 
         v = broadcast(x -> 1, v)
 
@@ -197,12 +197,12 @@
     @test get_recursive_depth(data) == 2
     @test ResizableArray(data) isa ResizableArray{Int, Vector{Vector{Int}}, 2}
 
-    let v = ResizableArray(GraphPPL.NodeLabel, Val(1))
+    let v = ResizableArray(GraphPPL.VariableNodeLabel, Val(1))
         for i in 1:10
-            v[i] = GraphPPL.NodeLabel(:x, i)
+            v[i] = GraphPPL.VariableNodeLabel(i)
         end
-        @test v[2:6] isa ResizableArray{GraphPPL.NodeLabel, Vector{GraphPPL.NodeLabel}, 1}
-        @test v[begin:end] isa ResizableArray{GraphPPL.NodeLabel, Vector{GraphPPL.NodeLabel}, 1}
+        @test v[2:6] isa ResizableArray{GraphPPL.VariableNodeLabel, Vector{GraphPPL.VariableNodeLabel}, 1}
+        @test v[begin:end] isa ResizableArray{GraphPPL.VariableNodeLabel, Vector{GraphPPL.VariableNodeLabel}, 1}
     end
 end
 
@@ -428,4 +428,46 @@ end
             @test isempty(GraphPPL.vec(empty_array))
         end
     end
+end
+
+@testitem "ResizableArray of isbits labels marks the empty slots" begin
+    import GraphPPL: ResizableArray, VariableNodeLabel
+
+    # A label is `isbits`: an empty slot of a `Vector{VariableNodeLabel}` holds a random value.
+    v = ResizableArray(VariableNodeLabel, Val(1))
+    v[5] = VariableNodeLabel(5)
+    @test !isassigned(v, 1) && !isassigned(v, 4)
+    @test isassigned(v, 5)
+    v[2] = VariableNodeLabel(2)
+    @test isassigned(v, 2) && !isassigned(v, 3)
+    # The same behavior as for a non-isbits element type: dense iteration fails, `vec` gives the assigned elements.
+    @test_throws "this slot is unassigned" collect(v)
+    @test GraphPPL.vec(v) == [VariableNodeLabel(2), VariableNodeLabel(5)]
+
+    m = ResizableArray(VariableNodeLabel, Val(2))
+    m[2, 3] = VariableNodeLabel(7)
+    @test !isassigned(m, 2, 1) && !isassigned(m, 2, 2)
+    @test isassigned(m, 2, 3)
+end
+
+@testitem "Reading an empty slot of a ResizableArray of labels throws" begin
+    import GraphPPL: ResizableArray, VariableNodeLabel
+
+    # The marker of an empty slot (label 0) is never returned: as for a non-isbits element type, it is an `UndefRefError`.
+    v = ResizableArray(VariableNodeLabel, Val(1))
+    v[1] = VariableNodeLabel(1)
+    v[3] = VariableNodeLabel(3)
+    @test v[1] === VariableNodeLabel(1)
+    @test v[3] === VariableNodeLabel(3)
+    @test_throws UndefRefError v[2]
+
+    m = ResizableArray(VariableNodeLabel, Val(2))
+    m[2, 3] = VariableNodeLabel(7)
+    @test m[2, 3] === VariableNodeLabel(7)
+    @test_throws UndefRefError m[2, 1]
+    @test_throws UndefRefError m[CartesianIndex(2, 2)]
+
+    r = ResizableArray(Ref, Val(1))
+    r[2] = Ref(1)
+    @test_throws UndefRefError r[1]
 end

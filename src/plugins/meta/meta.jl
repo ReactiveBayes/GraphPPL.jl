@@ -4,9 +4,11 @@ include("meta_macro.jl")
 """
     MetaPlugin(meta)
 
-A plugin that adds a meta information to the factor nodes of the model.
+A plugin that adds meta information to the nodes of the model.
+The plugin declares the extra field `meta` for variable nodes and factor nodes.
+A `NamedTuple` meta object can also write other keys, but only keys that another plugin in the model declares.
 """
-struct MetaPlugin{M}
+struct MetaPlugin{M} <: AbstractPlugin
     meta::M
 end
 
@@ -15,29 +17,18 @@ const EmptyMeta = @meta begin end
 MetaPlugin() = MetaPlugin(EmptyMeta)
 MetaPlugin(::Nothing) = MetaPlugin(EmptyMeta)
 
-GraphPPL.plugin_type(::MetaPlugin) = FactorNodePlugin()
+variable_fields(::Type{<:MetaPlugin}) = @NamedTuple{meta::Any}
+factor_fields(::Type{<:MetaPlugin}) = @NamedTuple{meta::Any}
 
-function preprocess_plugin(
-    plugin::MetaPlugin, model::Model, context::Context, label::NodeLabel, nodedata::NodeData, options::NodeCreationOptions
-)
-    preprocess_meta_plugin!(plugin, nodedata, getproperties(nodedata), options)
-    return label, nodedata
-end
-
-function preprocess_meta_plugin!(::MetaPlugin, nodedata::NodeData, nodeproperties::FactorNodeProperties, options::NodeCreationOptions)
+# The option `where { meta = ... }` of a statement.
+function on_factor!(::MetaPlugin, model, label::FactorNodeLabel, options)
     if haskey(options, :meta)
-        setextra!(nodedata, :meta, options[:meta])
+        set_extra!(get_factor_data(model, label), :meta, options[:meta])
     end
     return nothing
 end
 
-function preprocess_meta_plugin!(
-    plugin::MetaPlugin, nodedata::NodeData, nodeproperties::VariableNodeProperties, options::NodeCreationOptions
-)
-    return nothing
-end
-
-function postprocess_plugin(plugin::MetaPlugin, model::Model)
+function on_model!(plugin::MetaPlugin, model)
     apply_meta!(model, plugin.meta)
     return nothing
 end

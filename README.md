@@ -16,7 +16,7 @@
 [codecov-img]: https://codecov.io/gh/ReactiveBayes/GraphPPL.jl/graph/badge.svg?token=JESDYZVU9N
 [codecov-url]: https://codecov.io/gh/ReactiveBayes/GraphPPL.jl
 
-GraphPPL.jl is a probabilistic programming language focused on probabilistic graphical models. GraphPPL.jl materializes a probabilistic model as a factor graph and provides a set of tools for model specification. GraphPPL.jl is a part of the [RxInfer](https://rxinfer.ml) ecosystem, but it does not explicitly depend on any inference backend. GraphPPL exports a high-level DSL for model specification and allows users to append arbitrary information to nodes in the model. This information can be used by inference backends to perform inference on the model.
+GraphPPL.jl is a probabilistic programming language focused on probabilistic graphical models. GraphPPL.jl materializes a probabilistic model as a factor graph and provides a set of tools for model specification. GraphPPL.jl is a part of the [RxInfer](https://rxinfer.ml) ecosystem, but it does not explicitly depend on any inference backend. GraphPPL provides a high-level DSL for model specification (the `@model` macro, which is not exported) and allows users to append arbitrary information to nodes in the model. This information can be used by inference backends to perform inference on the model.
 
 ## Installation
 
@@ -54,7 +54,7 @@ generated models a user needs to have a Bayesian inference backend with GraphPPL
 For more information about GraphPPL.jl please refer to the [documentation](https://reactivebayes.github.io/GraphPPL.jl/stable).
 
 > [!NOTE]
-> `GraphPPL.jl` API has been changed in version `4.0.0`. See [Migration Guide](https://reactivebayes.github.io/GraphPPL.jl/stable/) for more details.
+> `GraphPPL.jl` API has been changed in version `5.0.0` and in version `4.0.0`. See the migration guides in the [documentation](https://reactivebayes.github.io/GraphPPL.jl/stable/) for more details.
 
 
 # License

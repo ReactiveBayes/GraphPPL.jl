@@ -4,7 +4,6 @@ using TupleTools
 using StaticArrays
 using Unrolled
 using BitSetTuples
-using MetaGraphsNext
 using DataStructures
 
 """
@@ -30,8 +29,11 @@ include("variational_constraints_engine.jl")
     VariationalConstraintsPlugin(constraints)
 
 A plugin that adds a VI related properties to the factor node for the variational inference procedure.
+It declares these extra fields:
+- variable nodes: `factorized`, `marginal_form_constraint`, `messages_form_constraint`;
+- factor nodes: `factorization_constraint_bitset`, `factorization_constraint_indices`.
 """
-struct VariationalConstraintsPlugin{C}
+struct VariationalConstraintsPlugin{C} <: AbstractPlugin
     constraints::C
 end
 
@@ -52,55 +54,45 @@ BetheFactorization() = UnspecifiedConstraints
 VariationalConstraintsPlugin() = VariationalConstraintsPlugin(NoConstraints())
 VariationalConstraintsPlugin(::Nothing) = VariationalConstraintsPlugin(NoConstraints())
 
-GraphPPL.plugin_type(::VariationalConstraintsPlugin) = FactorAndVariableNodesPlugin()
+variable_fields(::Type{<:VariationalConstraintsPlugin}) =
+    @NamedTuple{factorized::Bool, marginal_form_constraint::Any, messages_form_constraint::Any}
+factor_fields(::Type{<:VariationalConstraintsPlugin}) =
+    @NamedTuple{factorization_constraint_bitset::BoundedBitSetTuple, factorization_constraint_indices::Tuple}
 
-function preprocess_plugin(
-    plugin::VariationalConstraintsPlugin, model::Model, context::Context, label::NodeLabel, nodedata::NodeData, options::NodeCreationOptions
-)
-    preprocess_vi_plugin!(plugin, nodedata, getproperties(nodedata), options)
-    return label, nodedata
-end
-
-preprocess_vi_plugin!(
-    ::VariationalConstraintsPlugin, nodedata::NodeData, nodeproperties::FactorNodeProperties, options::NodeCreationOptions
-) = nothing
-
-function preprocess_vi_plugin!(
-    ::VariationalConstraintsPlugin, nodedata::NodeData, nodeproperties::VariableNodeProperties, options::NodeCreationOptions
-)
+# The option `factorized` of a variable (for example from `data_label`).
+function on_variable!(::VariationalConstraintsPlugin, model, label::VariableNodeLabel, options)
     if haskey(options, :factorized)
-        setextra!(nodedata, :factorized, options[:factorized])
+        set_extra!(get_variable_data(model, label), :factorized, options[:factorized])
     end
     return nothing
 end
 
-## Applies the constraints in `constraints` to `model`. This function materializes the constraints in `constraints` and applies them to `model`.
-function postprocess_plugin(plugin::VariationalConstraintsPlugin{NoConstraints}, model::Model)
-    # Attach `BitSetTuples` according to the number of neighbours of the factor node
-    foreach(factor_nodes(model)) do flabel
-        nodedata = model[flabel]
-        nodeproperties = getproperties(nodedata)
-        number_of_neighbours = length(neighbors(nodeproperties))
-        setextra!(nodedata, VariationalConstraintsFactorizationBitSetKey, BoundedBitSetTuple(trues(number_of_neighbours, number_of_neighbours)))
+# Attach a `BoundedBitSetTuple` according to the number of neighbours of each factor node
+function attach_factorization_bitsets!(model::Model)
+    for flabel in get_factors(model)
+        number_of_neighbours = length(variable_neighbors(model, flabel))
+        set_extra!(
+            get_factor_data(model, flabel),
+            VariationalConstraintsFactorizationBitSetKey,
+            BoundedBitSetTuple(trues(number_of_neighbours, number_of_neighbours))
+        )
     end
-
-    apply_constraints!(
-        model, GraphPPL.get_principal_submodel(model), GraphPPL.default_constraints(GraphPPL.fform(GraphPPL.getcontext(model)))
-    )
-
-    materialize_constraints!(model)
 end
 
 ## Applies the constraints in `constraints` to `model`. This function materializes the constraints in `constraints` and applies them to `model`.
-function postprocess_plugin(plugin::VariationalConstraintsPlugin, model::Model)
-    foreach(factor_nodes(model)) do flabel
-        nodedata = model[flabel]
-        nodeproperties = getproperties(nodedata)
-        number_of_neighbours = length(neighbors(nodeproperties))
-        setextra!(nodedata, VariationalConstraintsFactorizationBitSetKey, BoundedBitSetTuple(trues(number_of_neighbours, number_of_neighbours)))
-    end
+function on_model!(plugin::VariationalConstraintsPlugin{NoConstraints}, model::Model)
+    attach_factorization_bitsets!(model)
+    apply_constraints!(model, get_principal_submodel(model), default_constraints(get_functional_form(get_context(model))))
+    materialize_constraints!(model)
+    return nothing
+end
+
+## Applies the constraints in `constraints` to `model`. This function materializes the constraints in `constraints` and applies them to `model`.
+function on_model!(plugin::VariationalConstraintsPlugin, model::Model)
+    attach_factorization_bitsets!(model)
     with_flattened_index_cache() do
-        apply_constraints!(model, GraphPPL.get_principal_submodel(model), plugin.constraints)
+        apply_constraints!(model, get_principal_submodel(model), plugin.constraints)
     end
     materialize_constraints!(model)
+    return nothing
 end

@@ -1,55 +1,66 @@
 # Developers guide
 
-This page is aimed at developers of inference backends who aim to integrate `GraphPPL` into their packages. `GraphPPL` uses the `MetaGraphsNext` package to represent a factor graph model as a graph. In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
+This page is aimed at developers of inference packages who aim to integrate `GraphPPL` into their packages. `GraphPPL` stores a factor graph model in a graph storage; the default storage uses the `BipartiteFactorGraphs` package. In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
 
 ## Model Creation
 A model in `GraphPPL` is represented by the `GraphPPL.Model` structure.
 ```@docs
 GraphPPL.Model
 ```
-Any model is a bipartite graph of variable and factor nodes, with edges denoting which variables are used in which factors. Models can be indexed with `GraphPPL.NodeLabel` structures, which is a unique identifier of every variable and factor node composed of its name and a global counter. Every `GraphPPL.NodeLabel` points to a `GraphPPL.NodeData`, which contains all relevant information to do Bethe Free Energy minimization in the factor graph. Edges in the graph can be accessed by querying the model with a `NodeLabel` pair of an edge that exists. Note that both variable and factor nodes are represented by `GraphPPL.NodeData` structures. To retrieve whether or not a node is a variable or a factor, we can use the `is_variable` and `is_factor` functions:
+Any model is a bipartite graph of variable and factor nodes, with edges denoting which variables are used in which factors. A node is identified by a label: a [`GraphPPL.VariableNodeLabel`](@ref) or a [`GraphPPL.FactorNodeLabel`](@ref). The label of a variable node points to a [`GraphPPL.VariableNodeData`](@ref), and the label of a factor node points to a [`GraphPPL.FactorNodeData`](@ref). These records contain all relevant information to do Bethe Free Energy minimization in the factor graph. The model gives the data of a node and its neighbors with named functions:
 ```@docs
-GraphPPL.is_variable
-GraphPPL.is_factor
+GraphPPL.get_variable_data
+GraphPPL.get_factor_data
+GraphPPL.get_variables
+GraphPPL.get_factors
+GraphPPL.variable_neighbors
+GraphPPL.factor_neighbors
 ```
 
-!!! note 
+!!! note
     The representation of a `GraphPPL.Model` is a bipartite graph where both variables and factor functions are represented as nodes. The internal representation is therefore not a Forney-style factor graph.
 
-## Contexts, Submodels and retrieving NodeLabels
-After creating a `GraphPPL.Model` structure, it is important to know about the attached `Context`. The `Context` structure contains all variable and factor nodes in the scope of the model, and contains a `Context` stucture for all submodels. The context of a model can be accessed by the `GraphPPL.getcontext()` function:
+## Contexts, Submodels and retrieving node labels
+After creating a `GraphPPL.Model` structure, it is important to know about the attached `Context`. The `Context` structure contains all variable and factor nodes in the scope of the model, and contains a `Context` stucture for all submodels. The context of a model can be accessed by the `GraphPPL.get_context()` function:
 ```@docs
-GraphPPL.getcontext
+GraphPPL.get_context
 ```
 
-Contexts can be accessed like dictionaries, and will point to `NodeLabel` structures that can be used to query the graph. As a variable with the same name can also live in submodels, we nest the `Context` structures in the same hierarchy as the submodels themselves. Variables can be retrieved from the Context using a `Symbol`, whereas factors and submodels can be retrieved with their type and index. For example, to access the first `Normal` factor in the context, we can use the following syntax:
+A context gives the node labels with named functions. As a variable with the same name can also live in submodels, we nest the `Context` structures in the same hierarchy as the submodels themselves. Variables can be retrieved from the context using a `Symbol`, whereas factors and submodels can be retrieved with their type and index. For example, to access the first `Normal` factor in the context, we can use the following syntax:
 ``` @example dev-guide-factors
 using GraphPPL # hide
 using Distributions # hide
-import GraphPPL: @model, create_model, getcontext # hide
+import GraphPPL: @model, create_model, get_context # hide
 @model function test_model() # hide
     x ~ Normal(0, 1) # hide
 end # hide
 model = create_model(test_model()) # hide
-context = getcontext(model) # hide
+context = get_context(model) # hide
 
-context[Normal, 1]
+GraphPPL.get_factor_node(context, Normal, 1)
 ```
 
-Because on any level, submodels are treated as factors, we can also access submodels in the same way. For example, to access the `Normal` factor in the first submodel, we can use the following syntax:
+```@docs
+GraphPPL.get_variable
+GraphPPL.has_variable
+GraphPPL.get_factor_node
+GraphPPL.get_child
+```
+
+A submodel is not a factor node in the context. Get the context of a submodel with [`GraphPPL.get_child`](@ref), and then read its nodes in the same way. For example, to access the `Normal` factor in the first submodel, we can use the following syntax:
 ```julia
-context[submodel_name, 1][Normal, 1]
+GraphPPL.get_factor_node(GraphPPL.get_child(context, submodel_name, 1), Normal, 1)
 ```
 
 ## Variable Creation
-Variables in the graph can be created by the `GraphPPL.getorcreate!` function, that takes the model, the context, the name and the index of the variable, as well as node creation options (such as additional information that should be saved in nodes).
+Variables in the graph can be created by the `GraphPPL.get_or_create!` function, that takes the model, the context, the name and the index of the variable, as well as node creation options (such as additional information that should be saved in nodes).
 ```@docs
-GraphPPL.getorcreate!
+GraphPPL.get_or_create!
 ```
 
 ## Model macro
 
-The `GraphPPL.jl` does not export the `@model` macro by default. For interactive usages (e.g. testing or plotting) `GraphPPL.jl` implements [`GraphPPL.DefaultBackend`](@ref), but any downstream packages must define their own `@model` macro and implement their [custom backend](@ref custom-backend). 
+The `GraphPPL.jl` does not export the `@model` macro by default. For interactive usages (e.g. testing or plotting) `GraphPPL.jl` implements [`GraphPPL.DefaultStrategy`](@ref), but any downstream packages must define their own `@model` macro and implement their [custom strategy](@ref custom-strategy). 
 
 ```@example dev-guide
 import GraphPPL: @model
@@ -85,22 +96,22 @@ GraphPPL.create_model
 ```@example dev-guide
 model = GraphPPL.create_model(GraphPPL.with_plugins(gcv(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints)))) do model, context
     return (;
-        κ = GraphPPL.getorcreate!(model, context, GraphPPL.NodeCreationOptions(kind = :data, factorized = true), :κ, nothing),
-        ω = GraphPPL.getorcreate!(model, context, GraphPPL.NodeCreationOptions(kind = :data, factorized = true), :ω, nothing),
-        z = GraphPPL.getorcreate!(model, context, GraphPPL.NodeCreationOptions(kind = :data, factorized = true), :z, nothing),
-        x = GraphPPL.getorcreate!(model, context, GraphPPL.NodeCreationOptions(kind = :data, factorized = true), :x, nothing),
-        y = GraphPPL.getorcreate!(model, context, GraphPPL.NodeCreationOptions(kind = :data, factorized = true), :y, nothing)
+        κ = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :κ, nothing),
+        ω = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :ω, nothing),
+        z = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :z, nothing),
+        x = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :x, nothing),
+        y = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :y, nothing)
     )
 end;
 ```
 
-Now we have a fully materialized model that can be passed to an inference engine. Factorization constraints are saved in two ways: as a tuple of lists of indices of interfaces that represent the individual clusters (e.g. `([1], [2, 3])`) and as a [BoundedBitSetTuple](http://github.com/wouterwln/BitSetTuples.jl). The `BoundedBitSetTuple` is a more efficient way to store the factorization constraints, which stores a `BitMatrix` under the hood representing the factorization clusters. Both can be accessed by the `GraphPPL.getextra` function:
+Now we have a fully materialized model that can be passed to an inference engine. Factorization constraints are saved in two ways: as a tuple of lists of indices of interfaces that represent the individual clusters (e.g. `([1], [2, 3])`) and as a [BoundedBitSetTuple](http://github.com/wouterwln/BitSetTuples.jl). The `BoundedBitSetTuple` is a more efficient way to store the factorization constraints, which stores a `BitMatrix` under the hood representing the factorization clusters. Both can be accessed by the `GraphPPL.get_extra` function:
 
 ```@example dev-guide
-context = GraphPPL.getcontext(model)
-node = context[Normal, 1]
-@show GraphPPL.getextra(model[node], :factorization_constraint_indices)
-@show GraphPPL.getextra(model[node], :factorization_constraint_bitset)
+context = GraphPPL.get_context(model)
+node = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(context, Normal, 1))
+@show GraphPPL.get_extra(node, :factorization_constraint_indices)
+@show GraphPPL.get_extra(node, :factorization_constraint_bitset)
 nothing # hide
 ```
 
@@ -118,20 +129,19 @@ GraphPPL.ResizableArray
 GraphPPL.Context
 GraphPPL.FactorID
 GraphPPL.factor_key
-GraphPPL.NodeData
-GraphPPL.NodeLabel
-GraphPPL.EdgeLabel
+GraphPPL.VariableNodeLabel
+GraphPPL.FactorNodeLabel
+GraphPPL.VariableNodeData
+GraphPPL.FactorNodeData
 GraphPPL.ProxyLabel
 GraphPPL.Splat
 GraphPPL.indexed_last
 GraphPPL.lift_index
-GraphPPL.datalabel
+GraphPPL.data_label
 GraphPPL.StaticInterfaces
 GraphPPL.VariableRef
-GraphPPL.makevarref
+GraphPPL.make_variable_ref
 GraphPPL.MissingCollection
-GraphPPL.VariableNodeProperties
-GraphPPL.FactorNodeProperties
 GraphPPL.VarDict
 GraphPPL.AnonymousVariable
 GraphPPL.NodeDataExtraKey
@@ -146,28 +156,24 @@ GraphPPL.Deterministic
 GraphPPL.Stochastic
 GraphPPL.Atomic
 GraphPPL.Composite
-GraphPPL.NodeCreationOptions
+GraphPPL.VariableNodeCreationOptions
+GraphPPL.FactorNodeCreationOptions
 
-GraphPPL.variable_nodes
 GraphPPL.factor_nodes
 GraphPPL.missing_interfaces
 
-GraphPPL.hasextra
-GraphPPL.getextra
-GraphPPL.setextra!
+GraphPPL.has_extra
+GraphPPL.get_extra
+GraphPPL.set_extra!
 
 GraphPPL.ModelGenerator
 GraphPPL.with_plugins
-GraphPPL.with_backend
 GraphPPL.with_source
 
 GraphPPL.make_node!
 GraphPPL.add_atomic_factor_node!
 GraphPPL.add_toplevel_model!
 GraphPPL.add_variable_node!
-GraphPPL.add_composite_factor_node!
-GraphPPL.copy_markov_blanket_to_child_context
-GraphPPL.generate_nodelabel
 
 GraphPPL.FunctionalIndex
 GraphPPL.FunctionalRange
@@ -205,8 +211,98 @@ GraphPPL.is_inside_indexing
 GraphPPL.conditional_walk
 ```
 
-## Auxiliary functionality 
+## Graph storage
 
-```@docs 
-GraphPPL.prune!
+A model stores its graph in a graph storage. The default storage is `GraphPPL.BipartiteStorage`, which uses the `BipartiteFactorGraphs` package.
+Choose another storage with [`GraphPPL.with_storage`](@ref):
+
+```julia
+model = GraphPPL.create_model(GraphPPL.with_storage(my_model(), MyStorage))
+```
+
+A storage is a subtype of [`GraphPPL.AbstractGraphStorage`](@ref)`{V, F, E}`. `V`, `F`, and `E` are the types of the variable data, the factor data, and the edge data.
+`create_model` computes these types from the plugins, and then calls [`GraphPPL.create_storage`](@ref)`(S, V, F, E)` to make an empty storage.
+The storage keeps the data, but it does not read them. It knows nothing about contexts, strategies, or plugins.
+
+A new storage must implement these functions. If a function is missing, the call throws [`GraphPPL.GraphPPLInterfaceNotImplemented`](@ref).
+
+| Function | Returns |
+|:-------- |:------- |
+| `create_storage(S, V, F, E)` | An empty storage |
+| `add_variable!(s, data)`, `add_factor!(s, data)` | The new label |
+| `add_edge!(s, variable, factor, data)` | `false` if the edge exists, otherwise `true` |
+| `has_edge(s, variable, factor)` | `Bool` |
+| `get_variable_data(s, variable)`, `get_factor_data(s, factor)`, `get_edge_data(s, variable, factor)` | The data |
+| `get_variables(s)`, `get_factors(s)` | All labels, in the order of creation |
+| `variable_neighbors(s, factor)`, `factor_neighbors(s, variable)` | The neighbors, in the order of the edges |
+| `num_variables(s)`, `num_factors(s)`, `num_edges(s)` | `Int` |
+
+`variable_data_type(s)`, `factor_data_type(s)`, and `edge_data_type(s)` have a default that reads the type parameters.
+The results of the read functions are read-only. There are no functions to remove a node or an edge.
+The model has the same read functions, for example `GraphPPL.get_edge_data(model, variable, factor)` and `GraphPPL.num_variables(model)`.
+They forward to the storage.
+
+The full contract is in `architecture/05-building-blocks/graph-storage.md`.
+The function `test_graph_storage_conformance(S)` in `test/storage/graph_storage_conformance.jl` checks each rule of the contract.
+Run it on a new storage type.
+
+```@docs
+GraphPPL.AbstractGraphStorage
+GraphPPL.BipartiteStorage
+GraphPPL.ReadOnlyVector
+GraphPPL.node_number
+GraphPPL.create_storage
+GraphPPL.with_storage
+GraphPPL.node_data_types
+GraphPPL.plugin_types
+GraphPPL.EdgeData
+GraphPPL.add_variable!
+GraphPPL.add_factor!
+GraphPPL.add_edge!
+GraphPPL.connect_interface!
+GraphPPL.CreationOrderNodes
+```
+
+## Extra data in the nodes
+
+Each variable node, factor node, and edge has a store for extra data. A plugin writes to this store.
+A plugin must declare each key that it writes, with [`GraphPPL.variable_fields`](@ref), [`GraphPPL.factor_fields`](@ref), and [`GraphPPL.edge_fields`](@ref).
+The declaration is on the plugin type, and it gives the name and the type of each key:
+
+```julia
+GraphPPL.variable_fields(::Type{<:MyPlugin}) = @NamedTuple{init_msg::Any, hidden_constants::Int}
+```
+
+Read and write the extras with [`GraphPPL.has_extra`](@ref), [`GraphPPL.get_extra`](@ref), and [`GraphPPL.set_extra!`](@ref).
+The key is a `Symbol` or a typed key [`GraphPPL.NodeDataExtraKey`](@ref)`{K, T}()`. A read with a typed key returns a `T`.
+
+- `set_extra!(data, key, value)` converts the value to the declared type and writes it. It returns the converted value.
+- A second `set_extra!` with the same key on the same node throws an error, as in 4.x.
+- `set_extra!` and `get_extra(data, key)` throw an error for a key that no plugin declares.
+- For a key that no plugin declares, `has_extra(data, key)` is `false` and `get_extra(data, key, default)` gives `default`, as in 4.x.
+- If two plugins declare the same key, `create_model` throws an error.
+
+The full contract is in `architecture/05-building-blocks/node-data.md`.
+
+## Other internals
+
+```@docs
+GraphPPL.add_factor_node!
+GraphPPL.add_unique_variable_node!
+GraphPPL.create_child_context
+GraphPPL.get_if_created
+GraphPPL.get_principal_submodel
+GraphPPL.local_variable_name
+GraphPPL.postprocess_return_value
+GraphPPL.set_variable!
+GraphPPL.StaticInterfaceAliases
+GraphPPL.unassigned_value
+GraphPPL.unique_variable_key
+GraphPPL.VariableNameAnonymous
+GraphPPL.with_options
+GraphPPL.without_options
+GraphPPL.GraphPPLInterfaceNotImplemented
+GraphPPL.DuplicateExtraFieldError
+GraphPPL.UndeclaredExtraError
+GraphPPL.UndeclaredMetaKeyError
 ```

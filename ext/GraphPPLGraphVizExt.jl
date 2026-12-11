@@ -1,16 +1,18 @@
 module GraphPPLGraphVizExt
-using GraphPPL, MetaGraphsNext, GraphViz
-using GraphPPL.MetaGraphsNext
-import MetaGraphsNext: nv
 
-import GraphViz: load
+using GraphPPL, GraphViz
+
+import GraphPPL: VariableNodeLabel, FactorNodeLabel
+
+# The extension draws a `GraphPPL.Model` with GraphViz.jl. It uses only the model reads of decision 0013:
+# `get_variables`, `get_factors`, `get_variable_data`, `get_factor_data`, `variable_neighbors`, `factor_neighbors`.
 
 """
 Abstract type defining node traversal strategies for graph visualization.
 
 Concrete subtypes:
-- `SimpleIteration`: Basic iteration through vertices
-- `BFSTraversal`: Breadth-first search traversal from initial node
+- `SimpleIteration`: Basic iteration through the nodes, in the sequence of their labels
+- `BFSTraversal`: Breadth-first search traversal from the first node
 
 The choice of strategy affects both performance and visual layout.
 """
@@ -20,435 +22,8 @@ struct SimpleIteration <: TraversalStrategy end
 struct BFSTraversal <: TraversalStrategy end
 
 """
-    get_node_properties(model::GraphPPL.Model, vertex::Int64)
-
-Extracts the properties of a specific node in a `GraphPPL.Model` and returns these as a dictionary.
-
-# Arguments
-- `model::GraphPPL.Model`: The model from which the node's properties will be retrieved.
-- `vertex::Int64`: The integer index representing the node in the model's graph.
-
-# Returns
-- A `Dict{Symbol, Any}` where each key is a symbol corresponding to the node's property names 
-(including the `label`), and the value is the corresponding property value.
-"""
-function get_node_properties(model::GraphPPL.Model, vertex::Int64)
-    # Set up return value
-    namespace_variables = Dict{Symbol, Any}()
-
-    # Get the properties of the node   
-    label = MetaGraphsNext.label_for(model.graph, vertex)
-    properties = model[label].properties
-
-    # Add label to the dictionary
-    namespace_variables[:label] = label
-
-    # Get field names
-    field_names = fieldnames(typeof(properties))
-
-    # Add field names and values to the dictionary
-    for field_name in field_names
-
-        # It might be wise to add GraphPPL.NodeData to this also. 
-        namespace_variables[field_name] = getproperty(properties, field_name)
-    end
-
-    return namespace_variables
-end
-
-"""
-    get_node_properties(properties::GraphPPL.FactorNodeProperties)
-
-Extracts the properties of a factor node from a `GraphPPL.FactorNodeProperties` struct 
-and returns them as a dictionary.
-
-# Arguments
-- `properties::GraphPPL.FactorNodeProperties`: A struct containing the factor node properties 
-of a factor node in a probabilistic graphical model.
-
-# Returns
-- A `Dict{Symbol, Any}` where each key is the name of a field in the `properties` 
-object (as a symbol), and the corresponding value is the value of that field.
-"""
-function get_node_properties(properties::GraphPPL.FactorNodeProperties)
-    # Set up return value
-    namespace_variables = Dict{Symbol, Any}()
-
-    # Get field names
-    field_names = fieldnames(typeof(properties))
-
-    # Add field names and values to the dictionary
-    for field_name in field_names
-        namespace_variables[field_name] = getproperty(properties, field_name)
-    end
-
-    return namespace_variables
-end
-
-"""
-    get_node_properties(properties::GraphPPL.VariableNodeProperties)
-
-Extracts the properties of a variable node from a `GraphPPL.VariableNodeProperties` struct 
-and returns these as a dictionary.
-
-# Arguments
-- `properties::GraphPPL.VariableNodeProperties`: A struct containing the variable node properties.
-
-# Returns
-- A `Dict{Symbol, Any}` where each key is the name of a field in the `properties` 
-object (as a symbol), and the corresponding value is the value of that field.
-"""
-function get_node_properties(properties::GraphPPL.VariableNodeProperties)
-    # Set up return value
-    namespace_variables = Dict{Symbol, Any}()
-
-    # Get field names
-    field_names = fieldnames(typeof(properties))
-
-    # Add field names and values to the dictionary
-    for field_name in field_names
-        namespace_variables[field_name] = getproperty(properties, field_name)
-    end
-
-    return namespace_variables
-end
-
-"""
-    get_namespace_variables_dict(model::GraphPPL.Model)
-
-Maps each node's global counter ID to its properties.
-
-# Arguments
-- `model::GraphPPL.Model`: The model to extract node properties from
-
-# Returns
-- `Dict{Int64, Dict{Symbol, Any}}`: Maps node IDs to property dictionaries
-"""
-function get_namespace_variables_dict(model::GraphPPL.Model)
-    node_properties_dict = Dict{Int64, Dict{Symbol, Any}}()
-
-    for vertex in MetaGraphsNext.vertices(model.graph)
-        node_properties = get_node_properties(model, vertex)
-
-        global_counter_id = node_properties[:label].global_counter
-
-        node_properties_dict[global_counter_id] = node_properties
-    end
-
-    return node_properties_dict
-end
-
-"""
-    get_sanitized_variable_node_name(var_namespace_dict::Dict{Symbol, Any})
-
-Creates a sanitized string representation of a variable node in the format "label:value".
-
-# Arguments
-- `var_namespace_dict::Dict{Symbol, Any}`: Dictionary containing the variable node's properties
-
-# Returns
-- `String`: Node representation in format "label:value", where value is "nothing" if null
-"""
-function get_sanitized_variable_node_name(var_namespace_dict::Dict{Symbol, Any})
-    san_str_name_var = string(var_namespace_dict[:label]) # was :name
-
-    if isnothing(var_namespace_dict[:value])
-        str_val_var = "nothing"
-    else
-        str_val_var = string(var_namespace_dict[:value])
-    end
-
-    final_str = string(san_str_name_var, ":", str_val_var)
-
-    return final_str
-end
-
-"""
-    get_sanitized_factor_node_name(fac_namespace_dict::Dict{Symbol, Any})
-
-Converts a factor node's label to a sanitized string name.
-
-# Arguments
-- `fac_namespace_dict::Dict{Symbol, Any}`: Dictionary containing the factor node's properties
-
-# Returns
-- `String`: Sanitized string name derived from the node's label
-"""
-function get_sanitized_factor_node_name(fac_namespace_dict::Dict{Symbol, Any})
-    san_str_name_fac = string(fac_namespace_dict[:label]) # was :fform
-    san_str_name_fac = replace(san_str_name_fac, "\"" => "", "#" => "")
-    return san_str_name_fac
-end
-
-"""
-    get_sanitized_node_name(single_node_namespace_dict::Dict{Symbol, Any})
-
-Returns a sanitized name string for either a variable or factor node.
-
-# Arguments
-- `single_node_namespace_dict`: Dictionary containing node properties
-
-# Returns
-- Sanitized name string for the node
-
-Calls `get_sanitized_variable_node_name` if dict has `:name` key,
-or `get_sanitized_factor_node_name` if dict has `:fform` key.
-Throws error if neither key exists.
-"""
-function get_sanitized_node_name(single_node_namespace_dict::Dict{Symbol, Any})
-    if haskey(single_node_namespace_dict, :name)
-        san_node_name_str = get_sanitized_variable_node_name(single_node_namespace_dict)
-    elseif haskey(single_node_namespace_dict, :fform)
-        san_node_name_str = get_sanitized_factor_node_name(single_node_namespace_dict)
-    else
-        error("Input single-node namespace dictionary has neither :name nor :fform as a key.")
-    end
-    return san_node_name_str
-end
-
-"""
-    get_displayed_label(properties::GraphPPL.FactorNodeProperties) :: String
-
-Returns a quoted display label for a factor node.
-
-# Arguments
-- `properties`: Properties of the factor node
-
-# Returns
-- `String`: The factor node's pretty name enclosed in double quotes
-"""
-function get_displayed_label(properties::GraphPPL.FactorNodeProperties)
-    label = GraphPPL.prettyname(properties)
-    # Strip module prefix (e.g. "Distributions.Normal" -> "Normal")
-    label = last(split(label, "."))
-    return "\"" * label * "\""
-end
-
-"""
-    get_displayed_label(properties::GraphPPL.VariableNodeProperties) :: String
-
-Returns a formatted label string for a variable node.
-
-# Arguments
-- `properties`: Properties of the variable node
-
-# Returns
-- `String`: Label formatted as:
-  - Quoted value for constants (e.g. "5") 
-  - HTML with subscript for indexed variables (e.g. x<sub>1</sub>)
-  - Quoted name for regular variables (e.g. "x")
-"""
-function get_displayed_label(properties::GraphPPL.VariableNodeProperties)
-    if GraphPPL.is_constant(properties)
-        # Ensure constants are returned as strings enclosed in quotes
-        return "\"" * string(GraphPPL.value(properties)) * "\""
-
-    elseif !isnothing(GraphPPL.index(properties))
-        # HTML format for labels with indices
-        return string("<", GraphPPL.getname(properties), "<SUB><FONT POINT-SIZE=\"6\">", GraphPPL.index(properties), "</FONT></SUB>", ">")
-    else
-        # For non-HTML labels, ensure it's enclosed in quotes
-        return "\"" * string(GraphPPL.getname(properties)) * "\""
-    end
-end
-
-"""
-Writes DOT notation for nodes in a graph using simple iteration.
-
-Iterates through vertices and writes DOT format for:
-- Factor nodes: Blue filled squares
-- Variable nodes: Circles
-
-# Arguments
-- `io_buffer::IOBuffer`: Buffer to write DOT output
-- `model_graph::GraphPPL.Model`: Factor graph model to visualize
-- `global_namespace_dict::Dict{Int64, Dict{Symbol, Any}}`: Maps vertex IDs to metadata
-- `::SimpleIteration`: Specifies simple iteration strategy
-
-# Raises
-- `Error`: If a vertex has an unrecognized type
-"""
-function add_nodes!(
-    io_buffer::IOBuffer, model_graph::GraphPPL.Model, global_namespace_dict::Dict{Int64, Dict{Symbol, Any}}, ::SimpleIteration
-)
-    for vertex in MetaGraphsNext.vertices(model_graph.graph)
-        san_label = get_sanitized_node_name(global_namespace_dict[vertex])
-
-        # index the label of model_namespace_variables with "vertex"
-        label = MetaGraphsNext.label_for(model_graph.graph, vertex)
-
-        properties = model_graph[label].properties
-        displayed_label = get_displayed_label(properties)
-
-        if isa(properties, GraphPPL.FactorNodeProperties)
-            displayed_label = replace(displayed_label, "\"" => "", "#" => "")
-            write(io_buffer, "    \"$(san_label)\" [shape=square, style=filled, fillcolor=lightgray, label=\"$(displayed_label)\"];\n")
-        elseif isa(properties, GraphPPL.VariableNodeProperties)
-            write(io_buffer, "    \"$(san_label)\" [shape=circle, label=$(displayed_label)];\n")
-        else
-            error("Unknown node type for label $(san_label)")
-        end
-    end
-end
-
-"""
-Writes DOT syntax for nodes in a graph visualization using breadth-first search traversal.
-
-Traverses the graph starting from the first created node and writes DOT notation for each node:
-- Factor nodes are drawn as blue filled squares
-- Variable nodes are drawn as circles
-
-# Arguments
-- `io_buffer::IOBuffer`: Buffer to write the DOT string
-- `model_graph::GraphPPL.Model`: Factor graph model to extract nodes from
-- `global_namespace_dict::Dict{Int64, Dict{Symbol, Any}}`: Maps vertex IDs to namespace metadata
-- `::BFSTraversal`: Specifies BFS traversal strategy
-
-# Raises
-- `Error`: If a node has an unrecognized type
-"""
-function add_nodes!(io_buffer::IOBuffer, model_graph::GraphPPL.Model, global_namespace_dict::Dict{Int64, Dict{Symbol, Any}}, ::BFSTraversal)
-    n = nv(model_graph) # number of nodes in the model_graph
-    visited = falses(n) # array of visited nodes
-    cur_level = Vector{Int}() # current level of nodes processed in BFS/current layer of the BFS iteration
-    next_level = Vector{Int}() # next level of nodes for BFS iteration
-
-    s = 1 # always start at the initially created node of model_graph
-    if !visited[s]
-        visited[s] = true
-        push!(cur_level, s)
-    end
-
-    while !isempty(cur_level)
-        for v in cur_level # iterate over the verticies in the current level
-
-            # we use the sanitized vertex label in the visualization
-            san_label = get_sanitized_node_name(global_namespace_dict[v])
-
-            label = MetaGraphsNext.label_for(model_graph.graph, v)
-            properties = model_graph[label].properties
-            displayed_label = get_displayed_label(properties)
-
-            if isa(properties, GraphPPL.FactorNodeProperties)
-                displayed_label = replace(displayed_label, "\"" => "", "#" => "")
-                write(io_buffer, "    \"$(san_label)\" [shape=square, style=filled, fillcolor=\"#4A90D9\", fontcolor=white, penwidth=1.5, label=\"$(displayed_label)\"];\n")
-            elseif isa(properties, GraphPPL.VariableNodeProperties)
-                write(io_buffer, "    \"$(san_label)\" [shape=circle, style=filled, fillcolor=white, penwidth=1.5, label=$(displayed_label)];\n")
-            else
-                error("Unknown node type for label $(san_label)")
-            end
-
-            for v_neighb in MetaGraphsNext.neighbors(model_graph.graph, v)
-                if !visited[v_neighb]
-                    visited[v_neighb] = true
-                    push!(next_level, v_neighb)
-                end
-            end
-        end
-        empty!(cur_level)
-        cur_level, next_level = next_level, cur_level
-        sort!(cur_level)
-    end
-end
-
-"""
-Writes DOT syntax for edges in a graph visualization using simple iteration.
-
-# Arguments
-- `io_buffer::IOBuffer`: Buffer to write the DOT string
-- `model_graph::GraphPPL.Model`: Factor graph model to extract edges from 
-- `global_namespace_dict::Dict{Int64, Dict{Symbol, Any}}`: Node metadata dictionary
-- `::SimpleIteration`: Simple iteration strategy
-- `edge_length::Float64`: Visual length of edges in the graph
-
-Iterates through edges in the graph and writes DOT syntax for each one, with edge lengths
-controlled by `edge_length`. Uses node metadata from `global_namespace_dict` to generate
-node labels.
-"""
-function add_edges!(
-    io_buffer::IOBuffer,
-    model_graph::GraphPPL.Model,
-    global_namespace_dict::Dict{Int64, Dict{Symbol, Any}},
-    ::SimpleIteration,
-    edge_length::Float64
-)
-    for edge in MetaGraphsNext.edges(model_graph.graph)
-        source_vertex = MetaGraphsNext.label_for(model_graph.graph, edge.src)
-        dest_vertex = MetaGraphsNext.label_for(model_graph.graph, edge.dst)
-
-        # we use the sanitized names of the vertices in the final visualization
-        source_san_name = get_sanitized_node_name(global_namespace_dict[source_vertex.global_counter])
-        dest_san_name = get_sanitized_node_name(global_namespace_dict[dest_vertex.global_counter])
-
-        write(io_buffer, "    \"$(source_san_name)\" -- \"$(dest_san_name)\" [len=$(edge_length)];\n")
-    end
-end
-
-"""
-Generates DOT syntax for edges in a graph visualization using breadth-first search traversal.
-
-# Arguments
-- `io_buffer::IOBuffer`: Buffer to write the DOT string
-- `model_graph::GraphPPL.Model`: Factor graph model to extract edges from
-- `global_namespace_dict::Dict{Int64, Dict{Symbol, Any}}`: Node metadata dictionary
-- `::BFSTraversal`: BFS traversal strategy
-- `edge_length::Float64`: Visual length of edges in the graph
-
-Traverses the graph in BFS order and writes DOT syntax for each edge, with edge lengths 
-controlled by `edge_length`. Uses node metadata from `global_namespace_dict` to generate 
-node labels.
-"""
-function add_edges!(
-    io_buffer::IOBuffer,
-    model_graph::GraphPPL.Model,
-    global_namespace_dict::Dict{Int64, Dict{Symbol, Any}},
-    ::BFSTraversal,
-    edge_length::Float64
-)
-    edge_set = Set{Tuple{Int, Int}}()
-
-    n = nv(model_graph)
-    visited = falses(n)
-    cur_level = Vector{Int}()
-    next_level = Vector{Int}()
-
-    s = 1
-    if !visited[s]
-        visited[s] = true
-        push!(cur_level, s)
-    end
-
-    while !isempty(cur_level)
-        for v in cur_level
-            for v_neighb in MetaGraphsNext.neighbors(model_graph.graph, v)
-                edge = (min(v, v_neighb), max(v, v_neighb))
-                if !(edge in edge_set)
-                    source_vertex = MetaGraphsNext.label_for(model_graph.graph, v)
-                    dest_vertex = MetaGraphsNext.label_for(model_graph.graph, v_neighb)
-
-                    source_san_name = get_sanitized_node_name(global_namespace_dict[source_vertex.global_counter])
-
-                    dest_san_name = get_sanitized_node_name(global_namespace_dict[dest_vertex.global_counter])
-
-                    write(io_buffer, "    \"$(source_san_name)\" -- \"$(dest_san_name)\" [len=$(edge_length)];\n")
-                    push!(edge_set, edge)
-                end
-
-                if !visited[v_neighb]
-                    visited[v_neighb] = true
-                    push!(next_level, v_neighb)
-                end
-            end
-        end
-        empty!(cur_level)
-        cur_level, next_level = next_level, cur_level
-        sort!(cur_level)
-    end
-end
-
-"""
-A 'wrapper' arround a user-specified Symbolic expression which returns 
-the associated traversal type. 
+A 'wrapper' arround a user-specified Symbolic expression which returns
+the associated traversal type.
 """
 function convert_strategy(strategy::Symbol)
     if strategy == :simple
@@ -460,11 +35,141 @@ function convert_strategy(strategy::Symbol)
     end
 end
 
+const NodeLabel = Union{VariableNodeLabel, FactorNodeLabel}
+
+# The extension keys the nodes by their labels (labels are values). It uses `GraphPPL.node_number` for the sequence
+# of the drawing (the sequence of creation, storage invariant S13) and for unique names in the DOT string.
+const node_number = GraphPPL.node_number
+node_order(label::NodeLabel) = node_number(label)
+
+# All nodes of the model, in the sequence of creation.
+all_nodes(model::GraphPPL.Model) =
+    sort!(NodeLabel[collect(GraphPPL.get_variables(model)); collect(GraphPPL.get_factors(model))]; by = node_order)
+
+node_neighbors(model::GraphPPL.Model, label::VariableNodeLabel) = GraphPPL.factor_neighbors(model, label)
+node_neighbors(model::GraphPPL.Model, label::FactorNodeLabel) = GraphPPL.variable_neighbors(model, label)
+
+"""
+    get_sanitized_node_name(model, label)
+
+Returns a unique name for the node in the DOT string.
+A variable node gives "name_number:value", where value is "nothing" if the node has no value.
+A factor node gives "fform_number", without quotes and `#`.
+"""
+function get_sanitized_node_name(model::GraphPPL.Model, label::VariableNodeLabel)
+    data = GraphPPL.get_variable_data(model, label)
+    value = GraphPPL.get_value(data)
+    return string(GraphPPL.get_name(data), "_", node_number(label), ":", isnothing(value) ? "nothing" : string(value))
+end
+
+function get_sanitized_node_name(model::GraphPPL.Model, label::FactorNodeLabel)
+    data = GraphPPL.get_factor_data(model, label)
+    return replace(string(GraphPPL.get_name(data), "_", node_number(label)), "\"" => "", "#" => "")
+end
+
+"""
+    get_displayed_label(model, label) :: String
+
+Returns the label that the drawing shows for the node:
+- a factor node: the pretty name of its functional form, without the module prefix;
+- a constant: its value in quotes (e.g. "5");
+- an indexed variable: HTML with a subscript (e.g. x<sub>1</sub>);
+- another variable: its name in quotes (e.g. "x").
+"""
+function get_displayed_label(model::GraphPPL.Model, label::FactorNodeLabel)
+    name = GraphPPL.get_pretty_name(model, GraphPPL.get_functional_form(GraphPPL.get_factor_data(model, label)))
+    # Strip module prefix (e.g. "Distributions.Normal" -> "Normal")
+    name = last(split(name, "."))
+    return replace(name, "\"" => "", "#" => "")
+end
+
+function get_displayed_label(model::GraphPPL.Model, label::VariableNodeLabel)
+    data = GraphPPL.get_variable_data(model, label)
+    if GraphPPL.is_constant(data)
+        return "\"" * string(GraphPPL.get_value(data)) * "\""
+    elseif !isnothing(GraphPPL.get_index(data))
+        return string("<", GraphPPL.get_name(data), "<SUB><FONT POINT-SIZE=\"6\">", GraphPPL.get_index(data), "</FONT></SUB>", ">")
+    else
+        return "\"" * string(GraphPPL.get_name(data)) * "\""
+    end
+end
+
+write_node!(io::IO, model, label::FactorNodeLabel) = write(
+    io,
+    "    \"$(get_sanitized_node_name(model, label))\" [shape=square, style=filled, fillcolor=\"#4A90D9\", fontcolor=white, penwidth=1.5, label=\"$(get_displayed_label(model, label))\"];\n"
+)
+
+write_node!(io::IO, model, label::VariableNodeLabel) = write(
+    io,
+    "    \"$(get_sanitized_node_name(model, label))\" [shape=circle, style=filled, fillcolor=white, penwidth=1.5, label=$(get_displayed_label(model, label))];\n"
+)
+
+write_edge!(io::IO, model, a, b, edge_length) = write(
+    io, "    \"$(get_sanitized_node_name(model, a))\" -- \"$(get_sanitized_node_name(model, b))\" [len=$(edge_length)];\n"
+)
+
+# The nodes in the sequence of a breadth-first search from the first node. Each level is sorted by the node numbers.
+# A node that the search does not reach (another connected component) is not in the result, as in 4.9.
+function bfs_levels(model::GraphPPL.Model)
+    nodes = all_nodes(model)
+    isempty(nodes) && return Vector{Vector{NodeLabel}}()
+    visited = Set{NodeLabel}([first(nodes)])
+    levels = [NodeLabel[first(nodes)]]
+    while true
+        next_level = NodeLabel[]
+        for node in last(levels), neighbor in node_neighbors(model, node)
+            if !(neighbor in visited)
+                push!(visited, neighbor)
+                push!(next_level, neighbor)
+            end
+        end
+        isempty(next_level) && break
+        push!(levels, sort!(next_level; by = node_order))
+    end
+    return levels
+end
+
+"""
+Writes DOT notation for the nodes of the model, in the sequence of the traversal strategy.
+"""
+function add_nodes!(io_buffer::IOBuffer, model::GraphPPL.Model, ::SimpleIteration)
+    foreach(label -> write_node!(io_buffer, model, label), all_nodes(model))
+end
+
+function add_nodes!(io_buffer::IOBuffer, model::GraphPPL.Model, ::BFSTraversal)
+    for level in bfs_levels(model), label in level
+        write_node!(io_buffer, model, label)
+    end
+end
+
+"""
+Writes DOT notation for the edges of the model, in the sequence of the traversal strategy.
+Each edge connects a factor node and a variable node. The node with the smaller number comes first.
+"""
+function add_edges!(io_buffer::IOBuffer, model::GraphPPL.Model, ::SimpleIteration, edge_length::Float64)
+    edges = Tuple{NodeLabel, NodeLabel}[]
+    for factor in GraphPPL.get_factors(model), variable in GraphPPL.variable_neighbors(model, factor)
+        push!(edges, node_order(factor) < node_order(variable) ? (factor, variable) : (variable, factor))
+    end
+    sort!(edges; by = e -> (node_order(e[1]), node_order(e[2])))
+    foreach(e -> write_edge!(io_buffer, model, e[1], e[2], edge_length), edges)
+end
+
+function add_edges!(io_buffer::IOBuffer, model::GraphPPL.Model, ::BFSTraversal, edge_length::Float64)
+    written = Set{Tuple{VariableNodeLabel, FactorNodeLabel}}()
+    for level in bfs_levels(model), node in level, neighbor in node_neighbors(model, node)
+        edge = node isa VariableNodeLabel ? (node, neighbor) : (neighbor, node)
+        if !(edge in written)
+            write_edge!(io_buffer, model, node, neighbor, edge_length)
+            push!(written, edge)
+        end
+    end
+end
+
 """
     GraphVizGraphWrapper
 
 A wrapper type for GraphViz.Graph that restricts display capabilities to SVG and text formats only.
-
 This wrapper is designed to prevent display issues that can occur with PNG format on some systems
 by limiting the available display formats to SVG and plain text.
 
@@ -486,39 +191,32 @@ function Base.showable(mime::MIME, x::GraphVizGraphWrapper)
 end
 
 # Delegate show methods to the wrapped graph
-function Base.show(io::IO, mime::MIME"image/svg+xml", x::GraphVizGraphWrapper)
-    show(io, mime, x.graph)
-end
-
-function Base.show(io::IO, mime::MIME"text/plain", x::GraphVizGraphWrapper)
-    show(io, mime, x.dot_string)
-end
+Base.show(io::IO, mime::MIME"image/svg+xml", x::GraphVizGraphWrapper) = show(io, mime, x.graph)
+Base.show(io::IO, mime::MIME"text/plain", x::GraphVizGraphWrapper) = show(io, mime, x.dot_string)
 
 """
-Converts a GraphPPL.Model to a DOT string for visualization with GraphViz.jl.
+    GraphViz.load(model::GraphPPL.Model; strategy::Symbol, kwargs...)
+
+Converts a GraphPPL.Model to a DOT string, and loads it as a GraphViz.jl graph for visualization.
 
 # Arguments
-- `model_graph::GraphPPL.Model`: The factor graph model to visualize
-- `strategy::Symbol`: Graph traversal strategy (`:simple` or `:bfs`)
+- `model::GraphPPL.Model`: The factor graph model to visualize
+- `strategy::Symbol`: Graph traversal strategy (`:simple` or `:bfs`). Required.
 - `font_size::Int=12`: Font size for node labels
 - `edge_length::Float64=1.0`: Visual length of edges
 - `layout::String="dot"`: GraphViz layout engine ("dot", "neato", "fdp", etc)
 - `overlap::Bool=false`: Whether to allow node overlap
 - `width::Float64=10.0`: Display width in inches
-- `height::Float64=10.0`: Display height in inches 
-- `save_to::String=nothing`: Optional path to save SVG output
+- `height::Float64=10.0`: Display height in inches
+- `save_to::Union{String, Nothing}=nothing`: Optional path to save SVG output
 
 # Returns
-- `GraphVizGraphWrapper`: A wrapper around the GraphViz.Graph object that restricts display capabilities to SVG and text formats only. 
+- `GraphVizGraphWrapper`: A wrapper around the GraphViz.Graph object that restricts display capabilities to SVG and text formats only.
 Use `.graph` property to access the GraphViz.Graph object directly.
 Use `.dot_string` property to access the DOT string representation of the graph.
-
-# Details
-Generates a DOT string visualization of a GraphPPL.Model with configurable layout and styling options.
-If `save_to` is provided, saves the visualization as an SVG file.
 """
 function GraphViz.load(
-    model_graph::GraphPPL.Model;
+    model::GraphPPL.Model;
     strategy::Symbol,
     font_size::Int = 12,
     edge_length::Float64 = 1.0,
@@ -530,12 +228,7 @@ function GraphViz.load(
 )
     traversal_strategy = convert_strategy(strategy)
 
-    # get the entire namespace dict
-    global_namespace_dict = get_namespace_variables_dict(model_graph)
-
-    # use Base.IOBuffer instead of string concatenation
     io_buffer = IOBuffer()
-
     write(io_buffer, "graph G {\n")
     write(io_buffer, "    layout=$(layout);\n")
     write(io_buffer, "    rankdir=LR;\n")
@@ -545,11 +238,8 @@ function GraphViz.load(
     write(io_buffer, "    node [fontsize=$(font_size), fontname=Helvetica];\n")
     write(io_buffer, "    edge [color=\"#888888\", penwidth=1.2];\n")
 
-    # Nodes
-    add_nodes!(io_buffer, model_graph, global_namespace_dict, traversal_strategy)
-
-    # Edges
-    add_edges!(io_buffer, model_graph, global_namespace_dict, traversal_strategy, edge_length)
+    add_nodes!(io_buffer, model, traversal_strategy)
+    add_edges!(io_buffer, model, traversal_strategy, edge_length)
 
     write(io_buffer, "}")
 

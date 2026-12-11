@@ -19,7 +19,7 @@ end
 
 model = GraphPPL.create_model(coin_toss()) do model, context
     return (;
-        x = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
+        x = GraphPPL.data_label(model, context, GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
     )
 end
 
@@ -59,7 +59,7 @@ Variable labels are rendered depending on their kind:
 - **Indexed variables** — rendered with an HTML subscript (e.g. `x₁`)
 - **Plain variables** — shown as their quoted name (e.g. `"x"`)
 
-Factor node labels use `GraphPPL.prettyname` on the node's properties.
+Factor node labels use `GraphPPL.get_pretty_name(model, fform)` on the functional form of the node, without the module prefix (for example `Normal`, not `Distributions.Normal`).
 
 ### Configuration options
 
@@ -95,7 +95,7 @@ end
 
 model = GraphPPL.create_model(coin_toss()) do model, context
     return (;
-        x = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
+        x = GraphPPL.data_label(model, context, GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
     )
 end
 
@@ -106,7 +106,7 @@ The plot is saved to `tmp.png` in the current directory and the plot object is r
 
 ### Local subgraph visualization
 
-For large models it is often more useful to visualize only the neighborhood around a specific node. Pass a `NodeLabel` (or a vector of `NodeLabel`s) and a `depth` to expand the local neighborhood by that many hops:
+For large models it is often more useful to visualize only the neighborhood around a specific node. Pass a node label (a `GraphPPL.VariableNodeLabel` or a `GraphPPL.FactorNodeLabel`, or a vector of labels) and a `depth` to expand the local neighborhood by that many hops:
 
 ```julia
 # show all nodes within 2 hops of `my_node`
