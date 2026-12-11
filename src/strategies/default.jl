@@ -43,9 +43,8 @@ GraphPPL.get_default_parametrization(::DefaultStrategy, ::Atomic, fform::F, rhs:
 GraphPPL.get_default_parametrization(::DefaultStrategy, ::Composite, fform::F, rhs) where {F} =
     error("Composite nodes always have to be initialized with named arguments")
 
-# By default we use the string representation of the factor form
-GraphPPL.get_pretty_name(::DefaultStrategy, fform) = string(fform)
+# `get_pretty_name` uses the fallback of `AbstractStrategy` (`string(fform)`).
 
-# The default backend does not really have any special hyperparameters
+# The default strategy does not have any special hyperparameters
 GraphPPL.instantiate(::Type{DefaultStrategy}) = DefaultStrategy()
 

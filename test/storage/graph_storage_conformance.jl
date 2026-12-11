@@ -1,6 +1,6 @@
 # Conformance test for the graph storage contract.
 # Specification: architecture/05-building-blocks/graph-storage.md
-# Each test set is named after the invariant (S1 ... S10) that it checks.
+# Each test set is named after the invariant (S1 ... S13) that it checks.
 #
 # Usage, in a test item:
 #     include(joinpath(pkgdir(GraphPPL), "test", "storage", "graph_storage_conformance.jl"))
@@ -28,20 +28,26 @@ import GraphPPL:
     factor_neighbors,
     num_variables,
     num_factors,
-    num_edges
+    num_edges,
+    unassigned_value,
+    node_number
 
 # Opaque data types for the test. The storage must not read them.
-# The variable data is mutable, to check that the storage shares the data and does not copy it (S7).
+# The data types are mutable, to check that the storage shares the data and does not copy it (S7).
 mutable struct ConformanceVariableData
     id::Int
     note::String
 end
-struct ConformanceFactorData
+mutable struct ConformanceFactorData
     id::Int
+    note::String
 end
-struct ConformanceEdgeData
+ConformanceFactorData(id::Int) = ConformanceFactorData(id, "")
+mutable struct ConformanceEdgeData
     interface::Symbol
+    note::String
 end
+ConformanceEdgeData(interface::Symbol) = ConformanceEdgeData(interface, "")
 
 function conformance_storage(S)
     return create_storage(S, ConformanceVariableData, ConformanceFactorData, ConformanceEdgeData)
@@ -141,6 +147,11 @@ function test_graph_storage_conformance(S)
             unknown_f = last(collect(get_factors(other)))
             @test_throws Exception add_edge!(s, unknown_v, f, E(:out))
             @test_throws Exception add_edge!(s, v, unknown_f, E(:out))
+            # A label of the other kind: the number of a factor in a `VariableNodeLabel`, and the reverse (S13: one counter)
+            wrong_v = VariableNodeLabel(node_number(f))
+            wrong_f = FactorNodeLabel(node_number(v))
+            @test_throws Exception add_edge!(s, wrong_v, f, E(:out))
+            @test_throws Exception add_edge!(s, v, wrong_f, E(:out))
             @test num_edges(s) == 0
             @test isempty(collect(factor_neighbors(s, v)))
             @test isempty(collect(variable_neighbors(s, f)))
@@ -154,6 +165,18 @@ function test_graph_storage_conformance(S)
             get_variable_data(s, v).note = "after"
             @test get_variable_data(s, v).note == "after"
             @test data.note == "after"
+
+            fdata = F(1)
+            f = add_factor!(s, fdata)
+            @test get_factor_data(s, f) === fdata
+            get_factor_data(s, f).note = "after"
+            @test fdata.note == "after"
+
+            edata = E(:out)
+            add_edge!(s, v, f, edata)
+            @test get_edge_data(s, v, f) === edata
+            get_edge_data(s, v, f).note = "after"
+            @test edata.note == "after"
         end
 
         @testset "S8: consistent counts" begin
@@ -189,7 +212,10 @@ function test_graph_storage_conformance(S)
         end
 
         @testset "S10: type stability" begin
-            s = conformance_storage(S)
+            s = @inferred create_storage(S, V, F, E)
+            @test (@inferred variable_data_type(s)) === V
+            @test (@inferred factor_data_type(s)) === F
+            @test (@inferred edge_data_type(s)) === E
             v = @inferred add_variable!(s, V(1, ""))
             f = @inferred add_factor!(s, F(1))
             @test (@inferred add_edge!(s, v, f, E(:out))) === true
@@ -204,6 +230,50 @@ function test_graph_storage_conformance(S)
             @test eltype(collect(@inferred(get_factors(s)))) === FactorNodeLabel
             @test eltype(collect(@inferred(variable_neighbors(s, f)))) === VariableNodeLabel
             @test eltype(collect(@inferred(factor_neighbors(s, v)))) === FactorNodeLabel
+        end
+
+        @testset "S11: read-only results" begin
+            s = conformance_storage(S)
+            vs = [add_variable!(s, V(i, "")) for i in 1:3]
+            fs = [add_factor!(s, F(i)) for i in 1:2]
+            add_edge!(s, vs[1], fs[1], E(:a))
+            add_edge!(s, vs[2], fs[1], E(:b))
+            add_edge!(s, vs[1], fs[2], E(:c))
+            # Try to change each result. The storage must not change (the call throws, or it changes a copy).
+            attempts = (r -> empty!(r), r -> sort!(r; rev = true), r -> push!(r, first(r)), r -> resize!(r, 0))
+            for attempt in attempts
+                for read in (() -> get_variables(s), () -> get_factors(s), () -> variable_neighbors(s, fs[1]), () -> factor_neighbors(s, vs[1]))
+                    try
+                        attempt(read())
+                    catch
+                    end
+                end
+            end
+            @test collect(get_variables(s)) == vs
+            @test collect(get_factors(s)) == fs
+            @test collect(variable_neighbors(s, fs[1])) == vs[1:2]
+            @test collect(factor_neighbors(s, vs[1])) == fs
+            @test num_variables(s) == 3 && num_factors(s) == 2 && num_edges(s) == 3
+        end
+
+        @testset "S13: one counter in the sequence of creation" begin
+            s = conformance_storage(S)
+            labels = Union{VariableNodeLabel, FactorNodeLabel}[]
+            for i in 1:6
+                push!(labels, isodd(i) ? add_variable!(s, V(i, "")) : add_factor!(s, F(i)))
+                i % 3 == 0 && push!(labels, add_factor!(s, F(10 + i)))
+            end
+            numbers = map(node_number, labels)
+            @test allunique(numbers)
+            @test issorted(numbers; lt = <)
+        end
+
+        @testset "S12: labels from 1" begin
+            s = conformance_storage(S)
+            for i in 1:5
+                @test add_variable!(s, V(i, "")) !== unassigned_value(VariableNodeLabel)
+                @test add_factor!(s, F(i)) !== unassigned_value(FactorNodeLabel)
+            end
         end
     end
 end

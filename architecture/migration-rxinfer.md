@@ -4,7 +4,7 @@ This guide is for a person or an agent that ports RxInfer to GraphPPL 5.0.
 Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
 
 - Reference commit of RxInfer: `123c0d81`. Find the uses again with the `grep` command in each section.
-- Status column: **decided** means that the architecture is final, but GraphPPL does not have the code yet. **done** means that GraphPPL 5.0 has the code.
+- Status column: **done** means that GraphPPL 5.0 has the code. At this time, all rows are done.
 - The general guide for users is `docs/src/migration_4_to_5.md` (decision 0005). This file is only for RxInfer.
 - Add one entry to this file for each change that RxInfer must follow.
 
@@ -22,16 +22,23 @@ Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
 | 8 | `GraphPPL.get_model_type(backend)` and similar backend functions | Remove. The caller chooses the storage with `with_storage`. The default is `BipartiteStorage`. | done | 0003 |
 | 9 | `GraphPPL.Model` (one concrete type over MetaGraphsNext) | `GraphPPL.Model{S, T, P, X}`. Dispatch on `GraphPPL.Model` without parameters still works. | done | 0011 |
 | 10 | `NodeLabel`, `NodeData`, `VariableNodeProperties`, `FactorNodeProperties` | `VariableNodeLabel`, `FactorNodeLabel`, `VariableNodeData{X}`, `FactorNodeData{X}`, `EdgeData{X}` | done | 0004 |
+| 11 | `prune!` | Remove. RxInfer does not use it. | done | 0007 |
 | 12 | `getproperties(nodedata)`, then `getname`, `fform`, `is_random`, and others on the properties | The accessors directly on the node data, with the names of row 15: `get_name(nodedata)`, `get_functional_form(nodedata)`, `is_random(nodedata)`. `getproperties` goes away. | done | 0004, 0012 |
 | 13 | `neighbors(::FactorNodeProperties)`: a list of (label, edge label, data) | `variable_neighbors(model, label)` and `get_edge_data(model, variable, factor)`. Same order as in 4.9. | done | 0011 |
 | 14 | `is_factor(nodedata)`, `is_variable(nodedata)` | Dispatch on `FactorNodeData` and `VariableNodeData`. | done | 0004 |
 | 15 | Function names with joined words | Function names with an underscore between the words. See the section "15: renamed functions". | done | 0012 |
-| 11 | `prune!` | Remove. RxInfer does not use it. | done | 0007 |
+| 16 | A hook returns new node data | Not possible. A hook changes the extras in place. See the section "16: plugins cannot replace node data". | done | 0010 |
 | 17 | `model[label]`, `nv`, `ne`, `degree(model, label)`, `neighbors(model, label)`, `labels(model)` | `get_variable_data`, `get_factor_data`, `num_variables`, `num_factors`, `num_edges`, `variable_neighbors`, `factor_neighbors`, `get_variables`, `get_factors`. See the table in decision 0013. | done | 0013 |
 | 18 | `NodeCreationOptions` | `VariableNodeCreationOptions` for variables, `FactorNodeCreationOptions` for factors. See the section "18: two types of node creation options". | done | 0010 |
 | 19 | `context[name]`, `context[fform, index]`, `haskey(context, ...)`, `fform(context)`, `context_options(context)`, `returnval(context)` | Named functions: `get_variable`, `get_child`, `get_factor_node`, `has_variable`, `get_functional_form`, `get_options`, `get_return_value`. See the section "19: context functions". | done | 0002, 0013 |
+| 20 | `aliases`, `interfaces`, `factor_alias`, `interface_aliases`, `default_parametrization`, `NodeType`, `NodeBehaviour` | `get_aliases`, `get_interfaces`, `get_factor_alias`, `get_interface_aliases`, `get_default_parametrization`, `get_node_type`, `get_node_behaviour`. See the section "20 and 21: the strategy". | done | 0009, 0012 |
+| 21 | A backend can be any type | A strategy must be a subtype of `GraphPPL.AbstractStrategy`. | done | 0009 |
+| 22 | `getmodel`, `getkwargs`, `getbackend` | `get_model`, `get_kwargs`, `get_strategy` (row 15) | done | 0012 |
+| 23 | `EdgeLabel` | `EdgeData{X}`. See the section "23: edge data". | done | 0004 |
+| 24 | `variable_nodes(model) do label, data`, `factor_nodes(model) do label, data` | A loop over `get_variables(model)` or `get_factors(model)`. See the section "24: loops over the nodes". | done | 0013 |
+| 25 | `__evaluate_fform` | `__evaluate_functional_form` | done | 0012 |
 
-The names of the backend type in RxInfer (`ReactiveMPGraphPPLBackend`) are RxInfer names. RxInfer can keep them or rename them to "strategy".
+The names of the backend type in RxInfer (`ReactiveMPGraphPPLBackend`) are RxInfer names. RxInfer can keep them or rename them to "strategy". But the type must be a subtype of `GraphPPL.AbstractStrategy` (row 21).
 
 ## 1 to 5: plugin hooks
 
@@ -143,6 +150,7 @@ This table grows when a layer of GraphPPL gets the new names. Status "done" mean
 | `hasextra` | `has_extra` | done |
 | `getextra` | `get_extra` | done |
 | `setextra!` | `set_extra!` | done |
+| `add_edge!(model, factor, variable, interface[, index])` | `connect_interface!` (RxInfer does not call it) | done |
 | `getkey(::NodeDataExtraKey)` | `get_key` | done |
 | `getname(properties)` | `get_name(nodedata)` | done |
 | `index(properties)` | `get_index(nodedata)` | done |
@@ -152,7 +160,8 @@ This table grows when a layer of GraphPPL gets the new names. Status "done" mean
 | `getcontext(nodedata)` | `get_context(nodedata)` | done |
 | `fform(properties)` | `get_functional_form(nodedata)` | done |
 | `getcontext(model)` | `get_context(model)` | done |
-| `get_node_strategy(model)` (branch) | `get_strategy(model)` | done |
+| `getbackend(model)`, `getbackend(generator)` | `get_strategy(model)`, `get_strategy(generator)` | done |
+| `getplugins`, `getmodel`, `getkwargs` | `get_plugins`, `get_model`, `get_kwargs` | done |
 | `getsource(generator)` | `get_source(generator)` | done |
 | `getorcreate!` | `get_or_create!` | done |
 | `getifcreated` | `get_if_created` | done |
@@ -163,7 +172,7 @@ This table grows when a layer of GraphPPL gets the new names. Status "done" mean
 | `by_nodetag` | `by_node_tag` | done |
 | `getname`, `index` on `IndexedVariable` and `ProxyLabel` | `get_name`, `get_index` | done |
 | `returnval(context)`, `returnval!(context, value)` | `get_return_value`, `set_return_value!` | done |
-| `prettyname` (strategy) | `get_pretty_name` | done |
+| `prettyname(fform)` | `get_pretty_name(fform)`, or `get_pretty_name(strategy, fform)` for a strategy. Both are optional. | done |
 | `withopts`, `withoutopts` (node creation options) | `with_options`, `without_options` | done |
 | `firstwithindex`, `lastwithindex` | `first_with_index`, `last_with_index` | done |
 | `unroll_nocreate`, `set_maycreate` | `unroll_no_create`, `set_may_create` | done |
@@ -241,3 +250,63 @@ At the reference commit, RxInfer uses these functions:
 - `pairs(children(context))` gives `FactorID => Context`, as in 4.9.
 - The root context of a model has the model function as its functional form, as in 4.9.
 - `get_return_value` throws `UndefRefError` before the model sets the return value, as in 4.9.
+
+## 20 and 21: the strategy
+
+```sh
+grep -rn "GraphPPL.NodeType\|GraphPPL.NodeBehaviour\|GraphPPL.aliases\|GraphPPL.interfaces\|GraphPPL.factor_alias\|GraphPPL.interface_aliases\|GraphPPL.default_parametrization" src test ext
+```
+
+At the reference commit, there are about 60 uses: `src/model/graphppl.jl` (lines 203 to 417), `src/model/plugins/initialization_plugin.jl` (lines 368 to 381), and the tests.
+
+- Add `get_` to each name: `GraphPPL.get_aliases(::ReactiveMPGraphPPLBackend, fform)`, and so on. `NodeType` and `NodeBehaviour` become `get_node_type` and `get_node_behaviour`. The return types (`Atomic`, `Composite`, `Stochastic`, `Deterministic`) stay as in 4.9.
+- `ReactiveMPGraphPPLBackend` (`src/model/graphppl.jl`, line 11) must be a subtype of `GraphPPL.AbstractStrategy`:
+
+  ```julia
+  struct ReactiveMPGraphPPLBackend{T} <: GraphPPL.AbstractStrategy
+      should_contract_node::T
+  end
+  ```
+
+- A strategy must implement `get_aliases`, `get_factor_alias`, `get_interfaces`, `get_interface_aliases`, `get_default_parametrization`, `get_node_type`, `get_node_behaviour`, and `instantiate`. A missing method throws `GraphPPLInterfaceNotImplemented`.
+- `get_pretty_name(strategy, fform)` is optional. The default calls `get_pretty_name(fform)`, which gives `string(fform)`. RxInfer does not have to implement it. The GraphViz extension works without it.
+
+## 23: edge data
+
+```sh
+grep -rn "EdgeLabel" src
+```
+
+At the reference commit, `src/model/plugins/reactivemp_inference.jl` (lines 629 and 635) dispatches on `GraphPPL.EdgeLabel`.
+Dispatch on `GraphPPL.EdgeData`. Replace `edge.name` and `edge.index` with `GraphPPL.get_name(edge)` and `GraphPPL.get_index(edge)`.
+Read the edge data with `GraphPPL.get_edge_data(model, variable, factor)` (rows 12 to 14).
+
+## 24: loops over the nodes
+
+```sh
+grep -rn "variable_nodes\|factor_nodes" src
+```
+
+GraphPPL 5.0 does not define `variable_nodes(model)` or `factor_nodes(model)` (decision 0013). `factor_nodes(context)` stays.
+At the reference commit, these files call them with a `do` block (about 14 calls):
+`src/model/plugins/reactivemp_inference.jl` (import at line 19; lines 316 to 908), `reactivemp_free_energy.jl` (lines 55 and 67), `reactivemp_force_marginal_computation_plugin.jl` (line 29), `src/inference/batch.jl` (line 488), and `src/inference/streaming.jl` (line 283).
+
+```julia
+# 4.9
+factor_nodes(model) do label, nodedata
+    # ...
+end
+
+# 5.0
+for label in GraphPPL.get_factors(model)
+    nodedata = GraphPPL.get_factor_data(model, label)
+    # ...
+end
+```
+
+The same for variables, with `get_variables` and `get_variable_data`. The order is the order of creation, as in 4.9.
+`return factor_nodes(model) do ... end` (`reactivemp_inference.jl`, line 361) returned `nothing` in 4.9. Use `return nothing` after the loop.
+
+## 25: `__evaluate_fform`
+
+`src/model/plugins/initialization_plugin.jl` (lines 373 and 377) calls `GraphPPL.__evaluate_fform`. In 5.0, it is `GraphPPL.__evaluate_functional_form`, with the same arguments.

@@ -5,7 +5,7 @@ This page describes the major changes between GraphPPL `v3` and `v4`. The `v4` i
 ## The `@model` macro
 
 The `@model` macro is no longer exported from the library and is only provided for interactive purposes (e.g. plotting). 
-The downstream package must define their own `@model` macro and use the [`GraphPPL.model_macro_interior`](@ref) function with a [custom backend](@ref custom-strategy).
+The downstream package must define their own `@model` macro and use the [`GraphPPL.model_macro_interior`](@ref) function with a [custom strategy](@ref custom-strategy) (called a backend in version 4).
 
 ## Model definition
 

@@ -23,6 +23,7 @@ sequenceDiagram
     actor caller as Caller (user or RxInfer)
     participant gen as ModelGenerator
     participant cm as create_model
+    participant model as Model (write functions)
     participant storage as AbstractGraphStorage
     participant body as Generated model code
     participant plugins as Plugins
@@ -36,14 +37,18 @@ sequenceDiagram
     caller-->>cm: data labels, for example (y = data_label(...),)
     cm->>body: run with the interfaces (fixed arguments and data labels)
     loop each statement in the body
-        body->>storage: add nodes and edges (through make_node! and get_or_create!)
-        storage->>plugins: hooks for each new node and edge
+        body->>model: add nodes and edges (through make_node! and get_or_create!)
+        model->>storage: add_variable!, add_factor!, add_edge!
+        model->>plugins: hooks for each new node and edge (after the storage write)
     end
-    cm->>plugins: the hook for the complete model
+    cm->>model: add_toplevel_model! ends
+    model->>plugins: the hook for the complete model (on_model!)
     cm-->>caller: model
 ```
 
-## Scenarios to write
+## Scenarios of model construction
+
+The scenarios for single statements are in [`05-building-blocks/model-construction.md`](05-building-blocks/model-construction.md), section "Scenarios". Each scenario gives the sequence of calls and the test that checks it.
 
 - One `~` statement with an atomic stochastic node, for example `x ~ Normal(μ, 1.0)`.
 - One `~` statement with a deterministic node and folding, for example `x ~ Normal(f(1.0), 1.0)`.
@@ -51,3 +56,5 @@ sequenceDiagram
 - A broadcast statement, for example `y .~ Normal(x, 1.0)`.
 - A data label with an external collection.
 - A multi-output submodel call, for example `(a, b) ~ submodel(x = x)`.
+
+In each scenario, the plugin hooks run at each write to the storage, before the context gets the new name ([`05-building-blocks/plugins.md`](05-building-blocks/plugins.md)).

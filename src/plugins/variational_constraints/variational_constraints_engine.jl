@@ -244,7 +244,7 @@ Base.show(io::IO, constraint::MarginalFormConstraint{V, F} where {V <: IndexedVa
 )
 
 """
-A `MessageConstraint` represents a single constraint on the messages in a message passing schema. 
+A `MessageFormConstraint` represents a single constraint on the messages in a message passing schema. 
 These constraints closely resemble the `MarginalFormConstraint` but are used to specify constraints on the messages in a message passing schema.
 """
 struct MessageFormConstraint{V, F}
@@ -760,7 +760,7 @@ unroll_no_create(something) = unroll(set_may_create(something, False()))
 
 function resolve(model::Model, context::Context, variable::IndexedVariable{Nothing})
     # Fast path: a single variable of this context (type-stable, no proxy to unroll)
-    label = get(context.individual_variables, get_name(variable), nothing)
+    label = get(individual_variables(context), get_name(variable), nothing)
     label !== nothing && return __resolve(model, label)
     global_label = unroll_no_create(get_variable(context, get_name(variable)))
     return __resolve(model, global_label)

@@ -35,7 +35,7 @@ add_anonymous_variable_node!(model::Model, context::Context, options::VariableNo
     add_unique_variable_node!(model, context, options, VariableNameAnonymous)
 
 "The key of a variable that must not replace another variable with the same name in the context."
-unique_variable_key(name::Symbol, label::VariableNodeLabel) = Symbol(name, "_", label.label)
+unique_variable_key(name::Symbol, label::VariableNodeLabel) = Symbol(name, "_", node_number(label))
 
 # Deterministic nodes can create links to variables in the model
 # This might be important for better factorization constraints resolution

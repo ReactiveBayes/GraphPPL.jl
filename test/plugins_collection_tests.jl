@@ -113,3 +113,28 @@ end
     @test GraphPPL.num_factors(model_with) == GraphPPL.num_factors(model_without)
     @test GraphPPL.num_edges(model_with) == GraphPPL.num_edges(model_without)
 end
+
+@testitem "add_toplevel_model! runs the model hooks one time (as in 4.9)" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: PluginsCollection, add_toplevel_model!
+
+    struct CountingModelPlugin
+        count::Base.RefValue{Int}
+    end
+    GraphPPL.on_model!(plugin::CountingModelPlugin, model) = plugin.count[] += 1
+
+    @model function toplevel_model()
+        x ~ Normal(0, 1)
+    end
+
+    # A model that is built without `create_model` also gets the model hooks.
+    plugin = CountingModelPlugin(Ref(0))
+    model = TestUtils.create_test_model(plugins = PluginsCollection(plugin))
+    add_toplevel_model!(model, toplevel_model, NamedTuple())
+    @test plugin.count[] == 1
+
+    # `create_model` runs them one time too (M5), not two times.
+    plugin = CountingModelPlugin(Ref(0))
+    GraphPPL.create_model(GraphPPL.with_plugins(toplevel_model(), PluginsCollection(plugin)))
+    @test plugin.count[] == 1
+end

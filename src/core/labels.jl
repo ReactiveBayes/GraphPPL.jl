@@ -28,6 +28,16 @@ for L in (:VariableNodeLabel, :FactorNodeLabel)
     end
 end
 
+"""
+    node_number(label::Union{VariableNodeLabel, FactorNodeLabel})
+
+The number of a node. The storage numbers the variable and the factor nodes from one shared counter, from 1, in the
+sequence of creation (storage invariants S12 and S13). Thus the number of a node is unique in the model, and sorting
+nodes by their numbers gives the sequence of creation.
+"""
+node_number(label::VariableNodeLabel) = label.label
+node_number(label::FactorNodeLabel) = label.label
+
 # The storage gives labels from 1. Label 0 marks an empty slot of a `ResizableArray` (a label is `isbits`).
 unassigned_value(::Type{VariableNodeLabel}) = VariableNodeLabel(0)
 unassigned_value(::Type{FactorNodeLabel}) = FactorNodeLabel(0)

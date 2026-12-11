@@ -59,7 +59,7 @@ Variable labels are rendered depending on their kind:
 - **Indexed variables** — rendered with an HTML subscript (e.g. `x₁`)
 - **Plain variables** — shown as their quoted name (e.g. `"x"`)
 
-Factor node labels use `GraphPPL.prettyname` on the node's properties.
+Factor node labels use `GraphPPL.get_pretty_name(model, fform)` on the functional form of the node, without the module prefix (for example `Normal`, not `Distributions.Normal`).
 
 ### Configuration options
 

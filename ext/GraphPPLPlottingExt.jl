@@ -7,7 +7,8 @@ import GraphPPL.Graphs: SimpleGraph, add_edge!
 
 # The extension draws a `GraphPPL.Model` with GraphPlot.jl. It uses only the model reads of decision 0013.
 
-node_number(label::Union{VariableNodeLabel, FactorNodeLabel}) = label.label
+# The sequence of the nodes in the drawing: the sequence of creation (storage invariant S13).
+node_order(label::Union{VariableNodeLabel, FactorNodeLabel}) = GraphPPL.node_number(label)
 
 node_neighbors(model::GraphPPL.Model, label::VariableNodeLabel) = GraphPPL.factor_neighbors(model, label)
 node_neighbors(model::GraphPPL.Model, label::FactorNodeLabel) = GraphPPL.variable_neighbors(model, label)
@@ -18,13 +19,13 @@ node_name(model::GraphPPL.Model, label::FactorNodeLabel) = GraphPPL.get_function
 
 # A `SimpleGraph` of the nodes `nodes` (in the sequence of their numbers), with the edges between them, and the node names.
 function simple_graph(model::GraphPPL.Model, nodes)
-    nodes = sort!(collect(nodes); by = node_number)
-    position = Dict(node_number(node) => i for (i, node) in enumerate(nodes))
+    nodes = sort!(collect(nodes); by = node_order)
+    position = Dict{Union{VariableNodeLabel, FactorNodeLabel}, Int}(node => i for (i, node) in enumerate(nodes))
     g = SimpleGraph(length(nodes))
     for factor in nodes
         factor isa FactorNodeLabel || continue
         for variable in GraphPPL.variable_neighbors(model, factor)
-            haskey(position, node_number(variable)) && add_edge!(g, position[node_number(factor)], position[node_number(variable)])
+            haskey(position, variable) && add_edge!(g, position[factor], position[variable])
         end
     end
     return g, [node_name(model, node) for node in nodes]

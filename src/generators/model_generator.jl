@@ -157,10 +157,8 @@ function create_model(callback, generator::ModelGenerator)
     # and the extra keyword arguments obtained from the callback
     interfaces = (; fixedkwargs..., extrakwargs...)
 
+    # Also step 6 of `create_model` (model.md): the model hooks, one time (invariant M5).
     add_toplevel_model!(model, context, get_model(generator), interfaces)
-
-    # Step 6 of `create_model` (model.md): the model hooks, one time (invariant M5).
-    run_on_model!(get_plugins(model), model)
 
     return model
 end

@@ -22,11 +22,11 @@ The variation is in the schema `X`, which the plugins give.
 |---|---|---|---|
 | `VariableNodeData` | name | `Symbol` | `get_name` |
 | | index | `Any` | `get_index` |
-| | kind | `Symbol`: `:random`, `:data`, `:constant`, or `:unknown` | `get_kind`, `is_random`, `is_data`, `is_constant`, `is_kind` |
+| | kind | `Symbol`: `:random`, `:data`, `:constant`, or `:unknown`. The constructor throws an `ArgumentError` for another value. | `get_kind`, `is_random`, `is_data`, `is_constant`, `is_kind` |
 | | link | `Any` | `get_link` |
 | | value | `Any` | `get_value` |
 | | context | `Context` | `get_context` |
-| `FactorNodeData` | functional form | `Any` | `get_functional_form` |
+| `FactorNodeData` | functional form | `Any` | `get_functional_form`; `get_name` gives `string(functional_form)`, a `String` (not a `Symbol`) |
 | | context | `Context` | `get_context` |
 | `EdgeData` | interface name | `Symbol` | `get_name` |
 | | index | `Any` | `get_index` |
@@ -63,7 +63,7 @@ The names follow decision 0012. The functions keep the 4.9 meaning of `has_extra
 | `is_extra_declared(data, key)` | `Bool` | True if a plugin of the model declares the key for this record, with or without a value. The meta plugin uses it to find the `NamedTuple` keys that it can write. |
 | `get_extra(data, key)` | `T` | Returns the value. Throws an error if no value was written. |
 | `get_extra(data, key, default)` | `T` or `typeof(default)` | Returns the value, or `default` if no value was written or the schema does not declare the key. With a typed key `NodeDataExtraKey{K, T}`, `default` must be a `T` (a `MethodError` otherwise), and the result is a `T`, as in 4.9. |
-| `set_extra!(data, key, value)` | `get_value` | Writes the value. |
+| `set_extra!(data, key, value)` | `T` | Converts the value to the declared type `T`, writes it, and returns the converted value. |
 
 `key` is a `NodeDataExtraKey{K, T}` or a `Symbol`.
 With a `Symbol`, the declared type of the field is the return type.
@@ -92,7 +92,6 @@ These notes are not part of the contract.
 - `node_data_types(Tuple{P1, P2, ...})` merges the schema. The merge uses only types, and it is marked `:foldable`. Thus, the compiler folds it to a constant (the test "the schema is inferred").
 - The `Symbol` methods use `Base.@constprop :aggressive`. A read with a constant `Symbol` is inferred.
 - A new record allocates one slot for each declared key. This occurs one time, at node creation.
-- `src/nodedata/transitional.jl` keeps the old abstract types as supertypes until the `Model` step.
 
 ## Limits
 

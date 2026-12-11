@@ -15,8 +15,7 @@ This function must be implemented by concrete strategy subtypes.
 """
 function get_aliases end
 
-get_aliases(strategy::S, fform) where {S <: AbstractStrategy} =
-    error("Strategy $(typeof(strategy)) must implement a method for `get_aliases` for `$(fform)`.")
+get_aliases(strategy::AbstractStrategy, fform) = throw(GraphPPLInterfaceNotImplemented(get_aliases, typeof(strategy), AbstractStrategy))
 
 """
     get_factor_alias(strategy::AbstractStrategy, fform, interfaces)
@@ -27,8 +26,7 @@ This function must be implemented by concrete strategy subtypes.
 """
 function get_factor_alias end
 
-get_factor_alias(strategy::S, fform, interfaces) where {S <: AbstractStrategy} =
-    error("Strategy $(typeof(strategy)) must implement a method for `get_factor_alias` for `$(fform)` and `$(interfaces)`.")
+get_factor_alias(strategy::AbstractStrategy, fform, interfaces) = throw(GraphPPLInterfaceNotImplemented(get_factor_alias, typeof(strategy), AbstractStrategy))
 
 """
     get_interfaces(strategy::AbstractStrategy, fform, ninterfaces)
@@ -40,9 +38,7 @@ This function must be implemented by concrete strategy subtypes.
 """
 function get_interfaces end
 
-get_interfaces(strategy::S, fform, ninterfaces) where {S <: AbstractStrategy} = error(
-    "Strategy $(typeof(strategy)) must implement a method for `get_interfaces` for `$(fform)` and `$(ninterfaces)` number of interfaces."
-)
+get_interfaces(strategy::AbstractStrategy, fform, ninterfaces) = throw(GraphPPLInterfaceNotImplemented(get_interfaces, typeof(strategy), AbstractStrategy))
 
 """
     get_interface_aliases(strategy::AbstractStrategy, fform)
@@ -52,8 +48,8 @@ This function must be implemented by concrete strategy subtypes.
 """
 function get_interface_aliases end
 
-get_interface_aliases(strategy::S, fform) where {S <: AbstractStrategy} =
-    error("Strategy $(typeof(strategy)) must implement a method for `get_interface_aliases` for `$(fform)`.")
+get_interface_aliases(strategy::AbstractStrategy, fform) =
+    throw(GraphPPLInterfaceNotImplemented(get_interface_aliases, typeof(strategy), AbstractStrategy))
 
 """
     get_default_parametrization(strategy::AbstractStrategy, nodetype, fform, rhs)
@@ -64,20 +60,21 @@ This function must be implemented by concrete strategy subtypes.
 """
 function get_default_parametrization end
 
-get_default_parametrization(strategy::S, nodetype, fform, rhs) where {S <: AbstractStrategy} = error(
-    "Strategy $(typeof(strategy)) must implement a method for `get_default_parametrization` for `$(fform)` (`$(nodetype)`) and `$(rhs)`."
-)
+get_default_parametrization(strategy::AbstractStrategy, nodetype, fform, rhs) = throw(GraphPPLInterfaceNotImplemented(get_default_parametrization, typeof(strategy), AbstractStrategy))
 
 """
     get_pretty_name(strategy::AbstractStrategy, fform)
 
-Returns the pretty name for a given `fform`, according to the strategy.
-This function must be implemented by concrete strategy subtypes.
+    get_pretty_name(fform)
+
+The name of a factor node in plots (the GraphViz extension). Optional: a strategy can add a method for its own
+node names. The default calls the one-argument method, which gives `string(fform)`. The one-argument method can
+be extended for a type, independent of the strategy (as `prettyname(fform)` in 4.9).
 """
 function get_pretty_name end
 
-get_pretty_name(strategy::S, fform) where {S <: AbstractStrategy} =
-    error("Strategy $(typeof(strategy)) must implement a method for `get_pretty_name` for `$(fform)`.")
+get_pretty_name(::AbstractStrategy, fform) = get_pretty_name(fform)
+get_pretty_name(fform) = string(fform)
 
 """
     instantiate(strategy_type::Type{<:AbstractStrategy})
@@ -94,9 +91,7 @@ This function must be implemented for each concrete strategy type that subtypes 
 function instantiate end
 
 instantiate(strategy_type::Type{S}) where {S <: AbstractStrategy} =
-    error("Strategy of type $strategy_type must implement a method for `instantiate`.")
-
-# NodeType and NodeBehaviour definitions moved from src/core/node_types.jl
+    throw(GraphPPLInterfaceNotImplemented(instantiate, strategy_type, AbstractStrategy))
 
 """
     NodeType
@@ -122,11 +117,9 @@ struct Atomic <: NodeType end
     get_node_type(strategy::AbstractStrategy, fform)
 
 Returns a `NodeType` object (`Atomic` or `Composite`) for a given strategy and `fform`.
-This function must be implemented by concrete strategy subtypes if the default error is not desired.
+This function must be implemented by concrete strategy subtypes.
 """
-function get_node_type(strategy::S, fform) where {S <: AbstractStrategy}
-    error("Strategy $(typeof(strategy)) must implement a method for `get_node_type` for `$(fform)`.")
-end
+get_node_type(strategy::AbstractStrategy, fform) = throw(GraphPPLInterfaceNotImplemented(get_node_type, typeof(strategy), AbstractStrategy))
 
 """
     NodeBehaviour
@@ -153,9 +146,7 @@ struct Deterministic <: NodeBehaviour end
     get_node_behaviour(strategy::AbstractStrategy, fform)
 
 Returns a `NodeBehaviour` object (`Deterministic` or `Stochastic`) for a given strategy and `fform`.
-This function must be implemented by concrete strategy subtypes if the default error is not desired.
+This function must be implemented by concrete strategy subtypes.
 """
-function get_node_behaviour(strategy::S, fform) where {S <: AbstractStrategy}
-    error("Strategy $(typeof(strategy)) must implement a method for `get_node_behaviour` for `$(fform)`.")
-end
+get_node_behaviour(strategy::AbstractStrategy, fform) = throw(GraphPPLInterfaceNotImplemented(get_node_behaviour, typeof(strategy), AbstractStrategy))
 

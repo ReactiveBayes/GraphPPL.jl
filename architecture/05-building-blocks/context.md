@@ -95,7 +95,7 @@ A function is atomic or composite for one strategy, so in practice one `fform` h
 
 | ID | Invariant |
 |---|---|
-| C1 | **One kind for each name.** A name is at most one of: an individual variable, a vector variable, a tensor variable. `get_or_create!` throws an error if a call uses a name with another kind. A proxy can have the same name as a variable of the child only before the child creates the variable. |
+| C1 | **One kind for each name.** A name is at most one of: an individual variable, a vector variable, a tensor variable. `get_or_create!` throws an error if a call uses a name with another kind. A proxy is not a kind: a proxy and an individual variable can have the same name (for example, a submodel with the interface `x` that makes `local x`). Then `get_or_create!` and `get_variable` give the individual variable, as in 4.9. |
 | C2 | **Unique FactorIDs.** In one context, each `FactorID` names at most one factor node or one child. The indices of one `fform` are 1, 2, 3, ... in the sequence of the calls. |
 | C3 | **Tree.** `get_parent(get_child(context, id)) === context`, and `get_depth(child) == get_depth(context) + 1`. |
 | C4 | **No node data.** A context holds labels, not node data. |

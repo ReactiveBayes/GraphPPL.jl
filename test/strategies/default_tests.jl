@@ -63,3 +63,45 @@ end
     @test get_interfaces(DefaultStrategy(), submodel, GraphPPL.StaticInt(4)) == StaticInterfaces((:y, :x, :z, :d))
     @test get_interface_aliases(DefaultStrategy(), submodel) == StaticInterfaceAliases(())
 end
+
+@testitem "A strategy without methods throws GraphPPLInterfaceNotImplemented" begin
+    import GraphPPL:
+        AbstractStrategy,
+        GraphPPLInterfaceNotImplemented,
+        get_aliases,
+        get_factor_alias,
+        get_interfaces,
+        get_interface_aliases,
+        get_default_parametrization,
+        get_node_type,
+        get_node_behaviour,
+        get_pretty_name,
+        instantiate,
+        Atomic
+
+    struct EmptyStrategy <: AbstractStrategy end
+    s = EmptyStrategy()
+
+    @test_throws GraphPPLInterfaceNotImplemented get_aliases(s, sum)
+    @test_throws GraphPPLInterfaceNotImplemented get_factor_alias(s, sum, (:in,))
+    @test_throws GraphPPLInterfaceNotImplemented get_interfaces(s, sum, 1)
+    @test_throws GraphPPLInterfaceNotImplemented get_interface_aliases(s, sum)
+    @test_throws GraphPPLInterfaceNotImplemented get_default_parametrization(s, Atomic(), sum, (1,))
+    @test_throws GraphPPLInterfaceNotImplemented get_node_type(s, sum)
+    @test_throws GraphPPLInterfaceNotImplemented get_node_behaviour(s, sum)
+    @test_throws GraphPPLInterfaceNotImplemented instantiate(EmptyStrategy)
+    @test_throws GraphPPLInterfaceNotImplemented GraphPPL.model_macro_interior_pipelines(s)
+    @test_throws "get_node_type" get_node_type(s, sum)
+
+    # `get_pretty_name` is optional.
+    @test get_pretty_name(s, sum) == "sum"
+end
+
+@testitem "Strategy conformance (ST1 to ST10): DefaultStrategy and the test strategy" setup = [TestUtils] begin
+    using Distributions
+    include(joinpath(pkgdir(GraphPPL), "test", "strategies", "strategy_conformance.jl"))
+
+    samples = [(sum, (1, 2)), (+, (1, 2)), (Normal, (0, 1)), (Matrix, (1,))]
+    test_strategy_conformance(GraphPPL.DefaultStrategy(), samples)
+    test_strategy_conformance(TestUtils.TestGraphPPLStrategy(), samples)
+end

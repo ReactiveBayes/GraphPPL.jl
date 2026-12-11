@@ -164,6 +164,16 @@ function recursive_getindex(::Val{1}, array::Vector, index)
     return array[index]
 end
 
+# An empty slot of an `isbits` element type holds the unassigned value (for example `VariableNodeLabel(0)`).
+# Reading it is an error, as reading an empty slot of a vector of a non-`isbits` type (4.9 behaviour).
+function recursive_getindex(::Val{1}, array::Vector{T}, index::Integer) where {T}
+    value = array[index]
+    if is_unassigned(unassigned_value(T), value)
+        throw(UndefRefError())
+    end
+    return value
+end
+
 function recursive_getindex(::Val{1}, array::Vector, index::UnitRange)
     return array[index]
 end

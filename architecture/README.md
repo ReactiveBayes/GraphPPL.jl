@@ -6,9 +6,9 @@ The source code is one implementation of this specification.
 
 ## Status
 
-The 5.0 refactor is in progress on the branch `interface_disentanglement`.
+The 5.0 refactor is in pull request #336 (branch `interface_disentanglement`).
 These documents give the target design.
-Where the code is different, `REFACTOR_PORTING.md` and the decision records tell the current state.
+Where the code is different, the decision records and [`11-risks.md`](11-risks.md) tell the current state.
 
 ## Structure
 

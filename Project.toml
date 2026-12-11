@@ -9,7 +9,6 @@ BitSetTuples = "0f2f92aa-23a3-4d05-b791-88071d064721"
 DataStructures = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
 Dictionaries = "85a47980-9c8c-11e8-2b9f-f7ca1fa99fb4"
 Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
-JLD2 = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
 MacroTools = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
 NamedTupleTools = "d9ec5142-1e00-5aa0-9d6a-321866360f50"
 Static = "aedffcd0-7271-4cad-89d0-dc628f76c6d3"
@@ -22,10 +21,12 @@ Cairo = "159f3aea-2a34-519c-b102-8c37f9878175"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 GraphPlot = "a2cc645c-3eea-5389-862e-a155d0052231"
 GraphViz = "f526b714-d49f-11e8-06ff-31ed36ee7ee0"
+JLD2 = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
 
 [extensions]
 GraphPPLDistributionsExt = "Distributions"
 GraphPPLGraphVizExt = "GraphViz"
+GraphPPLJLD2Ext = "JLD2"
 GraphPPLPlottingExt = ["Cairo", "GraphPlot"]
 
 [compat]
@@ -50,14 +51,17 @@ julia = "1.10"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Cairo = "159f3aea-2a34-519c-b102-8c37f9878175"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+GraphPlot = "a2cc645c-3eea-5389-862e-a155d0052231"
 GraphViz = "f526b714-d49f-11e8-06ff-31ed36ee7ee0"
 Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
 Hwloc = "0e44f5e4-bd66-52a0-8798-143a42290a1d"
+JLD2 = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 ReTestItems = "817f1d60-ba6b-4fd5-9520-3cf149f6a823"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "Distributions", "Documenter", "Graphs", "GraphViz", "Hwloc", "LinearAlgebra", "ReTestItems", "Test"]
+test = ["Aqua", "Cairo", "Distributions", "Documenter", "GraphPlot", "Graphs", "GraphViz", "Hwloc", "JLD2", "LinearAlgebra", "ReTestItems", "Test"]

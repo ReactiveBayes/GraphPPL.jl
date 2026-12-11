@@ -17,7 +17,7 @@ from an interface.
 - `I`: The interface type that defines the required method
 
 # Fields
-- `method_name::String`: The name of the method that was not implemented
+- `method_name::F`: The function that was not implemented
 - `concrete_type::T`: The concrete type that should implement the method
 - `interface_type::I`: The interface type that defines the required method
 """

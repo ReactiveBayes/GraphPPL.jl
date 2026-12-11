@@ -1,5 +1,5 @@
 """
-    VariableRef(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index, external_collection = nothing)
+    VariableRef(model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple, external_collection = nothing, internal_collection = nothing)
 
 `VariableRef` implements a lazy reference to a variable in the model. 
 The reference does not create an actual variable in the model immediatelly, but postpones the creation 
@@ -9,9 +9,9 @@ e.g. `y[i] ~ Normal(x[i], 1.0)`.
 
 Optionally accepts an `external_collection`, which defines the upper limit on the shape of the underlying collection.
 For example, an external collection `[ 1, 2, 3 ]` can be used both as `y ~ ...` and `y[i] ~ ...`, but not as `y[i, j] ~ ...`.
-By default, the `MissingCollection` is used for the `external_collection`, which does not restrict the shape of the underlying collection.
+By default, `external_collection` is `nothing`, which does not restrict the shape of the underlying collection. `data_label` uses `MissingCollection()` for the same purpose.
 
-The `index` is always a `Tuple`. By default, `(nothing, )` is used, to indicate empty indices with no restrictions on the shape of the underlying collection. 
+The `index` is always a `Tuple`. The index `(nothing, )` indicates empty indices with no restrictions on the shape of the underlying collection. 
 If "non-nothing" index is supplied, e.g. `(1, )` the shape of the udnerlying collection will be fixed to match the index 
 (1-dimensional in case of `(1, )`, 2-dimensional in case of `(1, 1)` and so on).
 """
@@ -25,12 +25,9 @@ struct VariableRef{M, C, O, I, E, L}
     internal_collection::L
 end
 
+# Two references to the same variable are equal, also with other creation options (as in 4.9).
 Base.:(==)(left::VariableRef, right::VariableRef) =
-    left.model == right.model &&
-    left.context == right.context &&
-    left.name == right.name &&
-    left.index == right.index &&
-    left.options == right.options
+    left.model == right.model && left.context == right.context && left.name == right.name && left.index == right.index
 
 function Base.:(==)(left::VariableRef, right)
     error(
@@ -290,7 +287,7 @@ end
     data_label(model, context, options::VariableNodeCreationOptions, name, collection = MissingCollection())
 
 A function for creating proxy data labels to pass into the model upon creation.
-Can be useful in combination with `AbstractModelGenerator` and `create_model`.
+Can be useful in combination with `ModelGenerator` and `create_model`.
 The `options` must have `kind = VariableKindData`. Plugins can read other keys of `options`, for example `factorized`.
 """
 function data_label(model, context, options::VariableNodeCreationOptions, name, collection = MissingCollection())

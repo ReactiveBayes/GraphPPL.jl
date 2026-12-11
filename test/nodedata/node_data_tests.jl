@@ -281,3 +281,67 @@ end
         @test @inferred(get_extra(nodedata, constkey_d_int)) === 4
     end
 end
+
+@testitem "N1: the error of an undeclared key names the key, and a read with a default does not allocate" setup = [NodeDataSetup] begin
+    import GraphPPL: NodeDataExtraKey, get_extra, set_extra!
+
+    v, f, e = records()
+    # The error names the key and the declaration function of the record kind
+    @test_throws "`label`" set_extra!(v, :label, "x")
+    @test_throws "variable_fields" set_extra!(v, :label, "x")
+    @test_throws "`count`" get_extra(f, :count)
+    @test_throws "factor_fields" get_extra(f, :count)
+    @test_throws "`nothere`" set_extra!(e, NodeDataExtraKey{:nothere, Int}(), 1)
+    @test_throws "edge_fields" get_extra(e, NodeDataExtraKey{:nothere, Int}())
+
+    # `get_extra(data, key, default)` with a constant key does not allocate: undeclared and declared keys
+    read_undeclared(x) = get_extra(x, :label, nothing)
+    read_declared(x) = get_extra(x, :count, -1)
+    read_typed(x) = get_extra(x, NodeDataExtraKey{:nothere, Int}(), 0)
+    allocations(read::R, x) where {R} = @allocated read(x)
+    for (read, record) in ((read_undeclared, v), (read_declared, v), (read_typed, e))
+        read(record)
+        allocations(read, record)
+        @test allocations(read, record) == 0
+    end
+end
+
+@testitem "N8: the records of a concrete schema are concrete, and the core fields have the declared types" setup = [NodeDataSetup] begin
+    import GraphPPL: node_data_types, Context
+
+    V, F, E = node_data_types(Tuple{PluginA, PluginB, NoFieldsPlugin})
+    # The core fields and their declared types (node-data.md, "Core fields")
+    declared = (
+        (V, (name = Symbol, index = Any, kind = Symbol, link = Any, value = Any, context = Context)),
+        (F, (functional_form = Any, context = Context)),
+        (E, (name = Symbol, index = Any))
+    )
+    for (T, core) in declared
+        @test isconcretetype(T)
+        @test fieldnames(T) == (keys(core)..., :extras)
+        for (field, type) in pairs(core)
+            @test fieldtype(T, field) === type
+            @test isconcretetype(fieldtype(T, field)) || fieldtype(T, field) === type
+        end
+        X = fieldtype(T, :extras)
+        @test isconcretetype(X)
+        @test all(isconcretetype, fieldtypes(X))
+    end
+end
+
+@testitem "is_extra_declared: true for a declared key, with or without a value" setup = [NodeDataSetup] begin
+    import GraphPPL: NodeDataExtraKey, is_extra_declared, set_extra!, has_extra
+
+    v, f, e = records()
+    @test is_extra_declared(v, :count) && !has_extra(v, :count)
+    set_extra!(v, :count, 1)
+    @test is_extra_declared(v, :count)
+    @test is_extra_declared(v, NodeDataExtraKey{:count, Int}())
+    @test is_extra_declared(v, :maybe)                  # from the second plugin
+    @test !is_extra_declared(v, :label)                 # declared for factors, not for variables
+    @test is_extra_declared(f, :label)
+    @test !is_extra_declared(f, :count)
+    @test is_extra_declared(e, :weight)
+    @test !is_extra_declared(e, NodeDataExtraKey{:nothere, Any}())
+    @test (@inferred is_extra_declared(e, NodeDataExtraKey{:weight, Float64}())) === true
+end

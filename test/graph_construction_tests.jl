@@ -2228,3 +2228,29 @@ end
     end
     @test length(collect(filter(as_node(Normal), model))) == 2
 end
+
+@testitem "The duplicate edge error names the variable and the factor (as in 4.9)" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model
+
+    @model function duplicate_named(n)
+        local x
+        for i in 1:n
+            x[i] ~ Normal(0, 1)
+        end
+        y ~ Normal(x[2], x[2])
+    end
+
+    err = try
+        create_model(duplicate_named(n = 3))
+        nothing
+    catch e
+        e
+    end
+    @test err isa ErrorException
+    @test occursin("variable `x[2]`", err.msg)
+    # The test strategy maps `Normal` to `NormalMeanVariance`
+    @test occursin(r"factor node `[^`]*NormalMeanVariance`", err.msg)
+    @test !occursin("VariableNodeLabel", err.msg)
+    @test !occursin("FactorNodeLabel", err.msg)
+end

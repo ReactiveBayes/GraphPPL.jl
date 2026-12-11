@@ -15,6 +15,10 @@ Check if any of the variable names in the given expression are reserved in the m
 - `__lhs_interface__`
 - `__rhs_interfaces__`
 - `__interfaces__`
+- `__n_interfaces__`
+- `__options__`
+- `__returnval__`
+- `__fform__`
 
 # Arguments
 - `expr::Expr`: The expression to check for reserved variable names.
@@ -37,7 +41,10 @@ function check_reserved_variable_names_model(e::Expr)
             :(__lhs_interface__),
             :(__rhs_interfaces__),
             :(__interfaces__),
-            :(__n_interfaces__)
+            :(__n_interfaces__),
+            :(__options__),
+            :(__returnval__),
+            :(__fform__)
         ]
     )
         error("Variable name in $(prettify(e)) cannot be used as it is a reserved variable name in the model macro.")
@@ -153,7 +160,6 @@ end
 
 Return `true` if all elements in the given vector `e` are keyword argument expressions, i.e., if their heads are either `:kw` or `:parameters`.
 """
-
 function is_kwargs_expression(e::Vector)
     if length(e) > 0
         return sum([is_kwargs_expression(elem) for elem in e]) == length(e)
@@ -394,13 +400,14 @@ is_named_tuple_lhs(lhs::Expr) = lhs.head === :tuple && !isempty(lhs.args) && all
 what_walk(::typeof(add_get_or_create_expression)) = not_created_by
 
 """
-    generate_get_or_create(s::Symbol, lhs::Symbol, index::Nothing)
+    generate_get_or_create(s::Symbol, index::Nothing, rhs)
 
 Generates code to get or create a variable in the graph. This function is used to generate code for variables that are not indexed.
 
 # Arguments
 - `s::Symbol`: The symbol representing the variable.
 - `index::Nothing`: The index of the variable. This argument is always `nothing`.
+- `rhs`: The right-hand side of the statement. It tells the node type for `make_variable_ref`.
 
 # Returns
 A `quote` block with the code to get or create the variable in the graph.
@@ -408,13 +415,14 @@ A `quote` block with the code to get or create the variable in the graph.
 generate_get_or_create(s::Symbol, index::Nothing, rhs) = generate_get_or_create(s, :((nothing,)), rhs)
 
 """
-    generate_get_or_create(s::Symbol, lhs::Expr, index::AbstractArray)
+    generate_get_or_create(s::Symbol, index::AbstractArray, rhs)
 
 Generates code to get or create a variable in the graph. This function is used to generate code for variables that are indexed.
 
 # Arguments
 - `s::Symbol`: The symbol representing the variable.
 - `index::AbstractArray`: The index of the variable.
+- `rhs`: The right-hand side of the statement. It tells the node type for `make_variable_ref`.
 
 # Returns
 A `quote` block with the code to get or create the variable in the graph.
@@ -728,11 +736,12 @@ function options_vector_to_named_tuple(options::AbstractArray)
 end
 
 """
-    get_boilerplate_functions(ms_name, ms_args, num_interfaces)
+    get_boilerplate_functions(strategy_type, ms_name, ms_args, num_interfaces)
 
 Returns a quote block containing boilerplate functions for a model macro.
 
 # Arguments
+- `strategy_type`: The type of the strategy. The functions are methods for this strategy.
 - `ms_name`: The name of the model macro.
 - `ms_args`: The arguments of the model macro.
 - `num_interfaces`: The number of interfaces of the model macro.
@@ -896,13 +905,18 @@ function default_strategy end
 
 Returns a collection of syntax transformation functions for the `apply_pipeline` function based on a specific strategy.
 The functions are being applied to the model in the `model_macro_interior` macro body in the exact same order they are returned.
+This function must be implemented by concrete strategy subtypes.
 """
 function model_macro_interior_pipelines end
 
-"""
-    model_macro_interior(strategy, model_specification)
+model_macro_interior_pipelines(strategy::AbstractStrategy) =
+    throw(GraphPPLInterfaceNotImplemented(model_macro_interior_pipelines, typeof(strategy), AbstractStrategy))
 
-The function that translates the `model_specification` code into a Julia compatible code block given some `strategy`. 
+"""
+    model_macro_interior(strategy_type, model_specification)
+
+The function that translates the `model_specification` code into a Julia compatible code block given some strategy.
+`strategy_type` is the type of the strategy, not an instance, for example `DefaultStrategy`. The function calls `instantiate(strategy_type)`.
 This function must be used within the `@model` macro.
 """
 function model_macro_interior(strategy_type, model_specification)

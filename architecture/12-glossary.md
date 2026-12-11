@@ -2,7 +2,7 @@
 
 This document defines the terms that the other architecture documents use.
 Each term has one meaning only.
-The code names are in `code` font. Some names will change in 5.0 (see decisions 0005 and 0009).
+The code names are in `code` font. They are the 5.0 names (see decisions 0009 and 0012). `docs/src/migration_4_to_5.md` gives the 4.9 names.
 
 ## The graph
 
@@ -186,7 +186,7 @@ The code names are in `code` font. Some names will change in 5.0 (see decisions 
 : An object that adds behavior to model creation.
   A plugin can process each new variable node, factor node, and edge.
   A plugin can also process the complete model at the end.
-  The abstract type is `AbstractPlugin`. Each plugin declares the extra fields that it adds (see "Schema").
+  A plugin can subtype `AbstractPlugin`, but it does not have to (decision 0015). Each plugin declares the extra fields that it adds (see "Schema").
   Examples: variational constraints, meta, node ID, node tag, created-by.
 
 **ModelGenerator**

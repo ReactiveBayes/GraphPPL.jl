@@ -6,11 +6,9 @@ using NamedTupleTools
 using Dictionaries
 using BipartiteFactorGraphs
 using BipartiteFactorGraphs.Graphs
-using JLD2
 using BitSetTuples
 
-import Base: put!, haskey, getindex, getproperty, setproperty!, setindex!, vec, iterate, showerror, Exception
-import BipartiteFactorGraphs.Graphs: neighbors, degree
+import Base: haskey, getindex, setindex!, vec, iterate, showerror
 
 export as_node, as_variable, as_context, savegraph, loadgraph
 
@@ -125,6 +123,13 @@ function __init__()
                 print(io, ". Did you mean to create a new random variable with ")
                 printstyled(io, "`:=`", color = :cyan)
                 print(io, " operator instead?")
+            end
+            # Save and load are in the JLD2 extension (decision 0008)
+            if (exc.f === savegraph || exc.f === loadgraph) && any(x -> x <: Model || x == Type{Model}, argtypes) &&
+                isnothing(Base.get_extension(GraphPPL, :GraphPPLJLD2Ext))
+                print(io, "\nTo save or load a GraphPPL model, load JLD2 first: ")
+                printstyled(io, "`using JLD2`", color = :cyan)
+                print(io, ".")
             end
         end
     end

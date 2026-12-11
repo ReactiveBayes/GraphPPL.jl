@@ -123,6 +123,7 @@ set_return_value!(context::Context, value) = context.returnval[] = postprocess_r
 # The return value keeps labels, not `VariableRef`s or `ProxyLabel`s. The two types add methods in their files.
 postprocess_return_value(value) = value
 postprocess_return_value(value::Tuple) = map(postprocess_return_value, value)
+postprocess_return_value(value::NamedTuple) = map(postprocess_return_value, value)
 
 function get_path_to_root(context::Context)
     path = Context[context]

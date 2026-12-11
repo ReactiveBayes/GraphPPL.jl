@@ -47,7 +47,7 @@ GraphPPL.get_factor_node
 GraphPPL.get_child
 ```
 
-Because on any level, submodels are treated as factors, we can also access submodels in the same way. For example, to access the `Normal` factor in the first submodel, we can use the following syntax:
+A submodel is not a factor node in the context. Get the context of a submodel with [`GraphPPL.get_child`](@ref), and then read its nodes in the same way. For example, to access the `Normal` factor in the first submodel, we can use the following syntax:
 ```julia
 GraphPPL.get_factor_node(GraphPPL.get_child(context, submodel_name, 1), Normal, 1)
 ```
@@ -214,10 +214,43 @@ GraphPPL.conditional_walk
 ## Graph storage
 
 A model stores its graph in a graph storage. The default storage is `GraphPPL.BipartiteStorage`, which uses the `BipartiteFactorGraphs` package.
-Choose another storage with [`GraphPPL.with_storage`](@ref).
+Choose another storage with [`GraphPPL.with_storage`](@ref):
+
+```julia
+model = GraphPPL.create_model(GraphPPL.with_storage(my_model(), MyStorage))
+```
+
+A storage is a subtype of [`GraphPPL.AbstractGraphStorage`](@ref)`{V, F, E}`. `V`, `F`, and `E` are the types of the variable data, the factor data, and the edge data.
+`create_model` computes these types from the plugins, and then calls [`GraphPPL.create_storage`](@ref)`(S, V, F, E)` to make an empty storage.
+The storage keeps the data, but it does not read them. It knows nothing about contexts, strategies, or plugins.
+
+A new storage must implement these functions. If a function is missing, the call throws [`GraphPPL.GraphPPLInterfaceNotImplemented`](@ref).
+
+| Function | Returns |
+|:-------- |:------- |
+| `create_storage(S, V, F, E)` | An empty storage |
+| `add_variable!(s, data)`, `add_factor!(s, data)` | The new label |
+| `add_edge!(s, variable, factor, data)` | `false` if the edge exists, otherwise `true` |
+| `has_edge(s, variable, factor)` | `Bool` |
+| `get_variable_data(s, variable)`, `get_factor_data(s, factor)`, `get_edge_data(s, variable, factor)` | The data |
+| `get_variables(s)`, `get_factors(s)` | All labels, in the order of creation |
+| `variable_neighbors(s, factor)`, `factor_neighbors(s, variable)` | The neighbors, in the order of the edges |
+| `num_variables(s)`, `num_factors(s)`, `num_edges(s)` | `Int` |
+
+`variable_data_type(s)`, `factor_data_type(s)`, and `edge_data_type(s)` have a default that reads the type parameters.
+The results of the read functions are read-only. There are no functions to remove a node or an edge.
+The model has the same read functions, for example `GraphPPL.get_edge_data(model, variable, factor)` and `GraphPPL.num_variables(model)`.
+They forward to the storage.
+
+The full contract is in `architecture/05-building-blocks/graph-storage.md`.
+The function `test_graph_storage_conformance(S)` in `test/storage/graph_storage_conformance.jl` checks each rule of the contract.
+Run it on a new storage type.
 
 ```@docs
 GraphPPL.AbstractGraphStorage
+GraphPPL.BipartiteStorage
+GraphPPL.ReadOnlyVector
+GraphPPL.node_number
 GraphPPL.create_storage
 GraphPPL.with_storage
 GraphPPL.node_data_types
@@ -226,7 +259,30 @@ GraphPPL.EdgeData
 GraphPPL.add_variable!
 GraphPPL.add_factor!
 GraphPPL.add_edge!
+GraphPPL.connect_interface!
+GraphPPL.CreationOrderNodes
 ```
+
+## Extra data in the nodes
+
+Each variable node, factor node, and edge has a store for extra data. A plugin writes to this store.
+A plugin must declare each key that it writes, with [`GraphPPL.variable_fields`](@ref), [`GraphPPL.factor_fields`](@ref), and [`GraphPPL.edge_fields`](@ref).
+The declaration is on the plugin type, and it gives the name and the type of each key:
+
+```julia
+GraphPPL.variable_fields(::Type{<:MyPlugin}) = @NamedTuple{init_msg::Any, hidden_constants::Int}
+```
+
+Read and write the extras with [`GraphPPL.has_extra`](@ref), [`GraphPPL.get_extra`](@ref), and [`GraphPPL.set_extra!`](@ref).
+The key is a `Symbol` or a typed key [`GraphPPL.NodeDataExtraKey`](@ref)`{K, T}()`. A read with a typed key returns a `T`.
+
+- `set_extra!(data, key, value)` converts the value to the declared type and writes it. It returns the converted value.
+- A second `set_extra!` with the same key on the same node throws an error, as in 4.x.
+- `set_extra!` and `get_extra(data, key)` throw an error for a key that no plugin declares.
+- For a key that no plugin declares, `has_extra(data, key)` is `false` and `get_extra(data, key, default)` gives `default`, as in 4.x.
+- If two plugins declare the same key, `create_model` throws an error.
+
+The full contract is in `architecture/05-building-blocks/node-data.md`.
 
 ## Other internals
 
@@ -235,8 +291,6 @@ GraphPPL.add_factor_node!
 GraphPPL.add_unique_variable_node!
 GraphPPL.create_child_context
 GraphPPL.get_if_created
-GraphPPL.get_node_behaviour
-GraphPPL.get_node_type
 GraphPPL.get_principal_submodel
 GraphPPL.local_variable_name
 GraphPPL.postprocess_return_value

@@ -69,9 +69,14 @@ function node_data_types(::Type{Plugins}) where {Plugins <: Tuple}
     return (V, F, E)
 end
 
+const VariableKinds = (VariableKindRandom, VariableKindData, VariableKindConstant, VariableKindUnknown)
+
 function VariableNodeData{X}(;
     name::Symbol, index = nothing, kind::Symbol = VariableKindRandom, link = nothing, value = nothing, context::Context
 ) where {X}
+    if !(kind in VariableKinds)
+        throw(ArgumentError(lazy"The kind of the variable `$(name)` is `:$(kind)`. The kind must be one of `:random`, `:data`, `:constant`, or `:unknown`."))
+    end
     return VariableNodeData{X}(name, index, kind, link, value, context, new_extras_store(X))
 end
 
@@ -81,9 +86,10 @@ EdgeData{X}(; name::Symbol, index = nothing) where {X} = EdgeData{X}(name, index
 
 const NodeDataRecord = Union{VariableNodeData, FactorNodeData, EdgeData}
 
-# Core accessors. GraphPPL names split words with an underscore (`architecture/README.md`, rule 6).
+# Core accessors. GraphPPL names split words with an underscore (`architecture/README.md`, rule 8).
 get_name(data::VariableNodeData) = data.name
 get_name(data::EdgeData) = data.name
+# The name of a factor node is a `String` (the other `get_name` methods give a `Symbol`): the functional form can be any object.
 get_name(data::FactorNodeData) = string(data.functional_form)
 get_index(data::VariableNodeData) = data.index
 get_index(data::EdgeData) = data.index

@@ -81,7 +81,7 @@
     @test label3 in all_factors
 end
 
-@testitem "Factor node materialization: add_edge!" setup = [TestUtils] begin
+@testitem "Factor node materialization: connect_interface!" setup = [TestUtils] begin
     import GraphPPL:
         Context,
         create_model,
@@ -90,7 +90,7 @@ end
         EmptyFactorNodeCreationOptions,
         add_variable!,
         new_variable_data,
-        add_edge!,
+        connect_interface!,
         new_edge_data,
         has_edge,
         get_edge_data,
@@ -114,8 +114,8 @@ end
     @test !has_edge(model, var_label1, factor_label1)  # Should not exist initially
 
     edge_data1 = new_edge_data(model, :input1, 1)
-    edge_added = add_edge!(model, factor_label1, var_label1, :input1, 1)
-    @test_throws ErrorException add_edge!(model, factor_label1, var_label1, :input1, 1) # Should throw error because edge already exists
+    edge_added = connect_interface!(model, factor_label1, var_label1, :input1, 1)
+    @test_throws ErrorException connect_interface!(model, factor_label1, var_label1, :input1, 1) # Should throw error because edge already exists
 
     # Test edge was successfully added
     @test GraphPPL.num_edges(model) == initial_edge_count + 1
@@ -129,7 +129,7 @@ end
     @test !has_edge(model, var_label1, factor_label2)  # Should not exist initially
 
     edge_data2 = new_edge_data(model, :input2, 1)
-    edge_added2 = add_edge!(model, factor_label2, var_label1, :input2, 1)
+    edge_added2 = connect_interface!(model, factor_label2, var_label1, :input2, 1)
 
     # Test second edge was added successfully  
     @test edge_added2 == true
@@ -147,7 +147,7 @@ end
     @test !has_edge(model, var_label2, factor_label1)  # Should not exist initially
 
     edge_data3 = new_edge_data(model, :input3, 2)
-    edge_added3 = add_edge!(model, factor_label1, var_label2, :input3, 2)
+    edge_added3 = connect_interface!(model, factor_label1, var_label2, :input3, 2)
 
     # Test third edge was added successfully
     @test edge_added3 == true
@@ -382,8 +382,8 @@ end
     @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 1 && get_functional_form(node_data) == Normal(0, 1)
 end
 
-@testitem "add_edge!(::Model, ::FactorNodeLabel, ::VariableNodeLabel, ::Symbol)" setup = [TestUtils] begin
-    import GraphPPL: get_context, add_edge!, get_or_create!, FactorNodeCreationOptions, add_atomic_factor_node!
+@testitem "connect_interface!(::Model, ::FactorNodeLabel, ::VariableNodeLabel, ::Symbol)" setup = [TestUtils] begin
+    import GraphPPL: get_context, connect_interface!, get_or_create!, FactorNodeCreationOptions, add_atomic_factor_node!
 
     model = TestUtils.create_test_model()
     ctx = get_context(model)
@@ -391,15 +391,15 @@ end
     xref, xdata = add_atomic_factor_node!(model, ctx, options, sum)
     y = get_or_create!(model, ctx, :y, nothing)
 
-    add_edge!(model, xref, y, :interface)
+    connect_interface!(model, xref, y, :interface)
 
     @test GraphPPL.num_edges(model) == 1
 
-    @test_throws MethodError add_edge!(model, xref, y, 123)
+    @test_throws MethodError connect_interface!(model, xref, y, 123)
 end
 
-@testitem "add_edge!(::Model, ::FactorNodeLabel, ::Vector{VariableNodeLabel}, ::Symbol)" setup = [TestUtils] begin
-    import GraphPPL: get_context, add_edge!, get_or_create!, FactorNodeCreationOptions, add_atomic_factor_node!, get_edge_data, get_name, get_index
+@testitem "connect_interface!(::Model, ::FactorNodeLabel, ::Vector{VariableNodeLabel}, ::Symbol)" setup = [TestUtils] begin
+    import GraphPPL: get_context, connect_interface!, get_or_create!, FactorNodeCreationOptions, add_atomic_factor_node!, get_edge_data, get_name, get_index
 
     model = TestUtils.create_test_model()
     ctx = get_context(model)
@@ -408,7 +408,7 @@ end
 
     variables = [get_or_create!(model, ctx, i, nothing) for i in [:a, :b, :c]]
     xref, xdata = add_atomic_factor_node!(model, ctx, options, sum)
-    add_edge!(model, xref, variables, :interface)
+    connect_interface!(model, xref, variables, :interface)
 
     @test GraphPPL.num_edges(model) == 3
     # 4.9: the edge label is `EdgeLabel(:interface, 1)`

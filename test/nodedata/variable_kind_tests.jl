@@ -53,3 +53,17 @@ end
     @test is_data(yprops) && is_kind(yprops, VariableKindData)
     @test is_constant(zprops) && is_kind(zprops, VariableKindConstant)
 end
+@testitem "The kind of a variable must be :random, :data, :constant, or :unknown" setup = [TestUtils] begin
+    import GraphPPL: get_context, new_variable_data, get_kind, get_name, new_factor_data
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    for kind in (:random, :data, :constant, :unknown)
+        @test get_kind(new_variable_data(model, ctx; name = :x, kind = kind)) === kind
+    end
+    @test_throws ArgumentError new_variable_data(model, ctx; name = :x, kind = :observed)
+    @test_throws "`:observed`" new_variable_data(model, ctx; name = :x, kind = :observed)
+
+    # The name of a factor node is a String
+    @test get_name(new_factor_data(model, ctx, sum)) == "sum"
+end

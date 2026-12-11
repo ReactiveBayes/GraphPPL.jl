@@ -8,7 +8,7 @@ struct Splat{T}
 end
 
 """
-    ProxyLabel(name, index, proxied)
+    ProxyLabel(name, proxied, index, maycreate)
 
 A label that proxies another label in a probabilistic graphical model. 
 The proxied objects must implement the `is_proxied(::Type) = True()`.
@@ -44,7 +44,7 @@ function proxy_label(::True, name::Symbol, proxied::Any, index::Any, maycreate::
 end
 
 # In case if `proxied` is another `ProxyLabel` we take `|` operation with its `maycreate` to lift it further
-# This is a useful operation for `datalabels`, since they define `maycreate = True()` on their creation time
+# This is a useful operation for data labels (`data_label`), since they define `maycreate = True()` on their creation time
 # That means that all subsequent usages of data labels will always create a new label, even when used on right hand side from `~`
 function proxy_label(::True, name::Symbol, proxied::ProxyLabel, index::Any, maycreate::Any)
     return ProxyLabel(name, proxied, index, proxied.maycreate | maycreate)
@@ -115,7 +115,8 @@ Base.last(proxied, ::ProxyLabel) = proxied
 
 Base.:(==)(proxy1::ProxyLabel, proxy2::ProxyLabel) =
     proxy1.name == proxy2.name && proxy1.index == proxy2.index && proxy1.proxied == proxy2.proxied
-Base.hash(proxy::ProxyLabel, h::UInt) = hash(proxy.maycreate, hash(proxy.name, hash(proxy.index, hash(proxy.proxied, h))))
+# `==` ignores `maycreate`, so `hash` ignores it too (equal proxies have equal hashes).
+Base.hash(proxy::ProxyLabel, h::UInt) = hash(proxy.name, hash(proxy.index, hash(proxy.proxied, h)))
 
 # Iterator's interface methods
 Base.IteratorSize(proxy::ProxyLabel) = Base.IteratorSize(indexed_last(proxy))

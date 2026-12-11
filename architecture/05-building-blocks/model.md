@@ -2,9 +2,9 @@
 
 - Concrete types: `Model{S, T, P, X}`, `ModelGenerator`
 - Decisions: 0003, 0004, 0008, 0010, 0011
-- Uses: [`graph-storage.md`](graph-storage.md), [`context.md`](context.md), `node-data.md`, `strategy.md`, `plugins.md` (to be written)
+- Uses: [`graph-storage.md`](graph-storage.md), [`context.md`](context.md), [`node-data.md`](node-data.md), [`strategy.md`](strategy.md), [`plugins.md`](plugins.md)
 - Source: `src/model/model.jl`, `src/generators/model_generator.jl`, `src/plugins/plugins_collection.jl` (runs the hooks)
-- Tests: to be written in the test conversion (decision 0006). A smoke test showed M4 (the 4.9 error text), M5, and M6 (`@inferred create_model(g)`).
+- Tests: M1, M3, M4, M6, M7 in `test/model/model_invariants_tests.jl` (each test item has the ID in its name); M2 and M5 in `test/plugins_collection_tests.jl`; M4 also in `test/graph_construction_tests.jl` ("Node arguments must be unique", "The duplicate edge error names the variable and the factor").
 
 ## Responsibility
 
@@ -64,8 +64,8 @@ end
 3. Make the root context `Context(model function)` and the `Model`. As in 4.9, the root context has the model function as its functional form.
 4. Call `callback(model, context)`. If the result is not a `NamedTuple`, throw an error.
    If a key of the result is also a fixed argument of `g`, throw an error.
-5. Add the top-level model function with all arguments (`model-construction.md`).
-6. Run `on_model!` of each plugin, in the sequence of the `PluginsCollection`.
+5. Add the top-level model function with all arguments (`add_toplevel_model!`, [`model-construction.md`](model-construction.md)).
+6. Run `on_model!` of each plugin, in the sequence of the `PluginsCollection`. `add_toplevel_model!` does this step after step 5, as in 4.9, so a caller that builds a model without `create_model` also gets it.
 7. Return the model.
 
 ## Write functions
@@ -104,8 +104,8 @@ Decision 0013 maps each of them to a read function of the storage contract.
 | M1 | **One write path.** Each node and each edge in the storage came from a write function of the model. |
 | M2 | **Hooks run once.** For each write, each plugin runs the matching hook one time. The hooks run in the sequence of the `PluginsCollection`, after the storage has the new element. |
 | M3 | **Data stays in place.** A hook changes only the extras of the data, in place. The data object in the storage, and its type, do not change. |
-| M4 | **No duplicate edges.** If the edge from `v` to `f` exists, `add_edge!` throws an error that tells the user to make all arguments of `~` unique. The storage does not change, and the hooks do not run. This is the 4.9 behavior. |
-| M5 | **Model hooks run once.** `create_model` runs `on_model!` of each plugin one time, after step 5. |
+| M4 | **No duplicate edges.** If the edge from `v` to `f` exists, `add_edge!` throws an error that tells the user to make all arguments of `~` unique. The storage does not change, and the hooks do not run. This is the 4.9 behavior. The error names the variable (`x[2]`) and the functional form of the factor, not the labels. The nodes and edges that the statement added before the error stay (decision 0020). |
+| M5 | **Model hooks run once.** `add_toplevel_model!` (and thus `create_model`) runs `on_model!` of each plugin one time, after step 5. |
 | M6 | **Type stability.** If the generator has concrete type parameters, `create_model(g)` returns a concrete `Model` type, and the compiler infers it. Each read function returns a concrete type when the matching storage function does. |
 | M7 | **No shared state.** Two calls of `create_model` on one generator give two independent models. |
 

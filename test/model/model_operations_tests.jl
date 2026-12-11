@@ -588,3 +588,43 @@ end
     end, zref, xref, y)
     @test size(zref) == (2, 2)
 end
+@testitem "filter gives the nodes in the sequence of creation (as in 4.9)" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model, as_node, as_variable, node_number, get_variables, get_factors, VariableNodeLabel, FactorNodeLabel
+
+    @model function mixed_order_model()
+        x ~ Normal(0, 1)
+        y ~ Normal(x, 1)
+        z ~ Gamma(1, 1)
+    end
+
+    model = create_model(mixed_order_model())
+    nodes = collect(filter(as_variable() | as_node(), model))
+
+    # All nodes, variables and factors mixed, in the sequence of creation.
+    @test length(nodes) == length(get_variables(model)) + length(get_factors(model))
+    @test issorted(map(node_number, nodes))
+    @test any(n -> n isa VariableNodeLabel, nodes[2:end]) && any(n -> n isa FactorNodeLabel, nodes[1:(end - 1)])
+    @test !issorted(map(n -> n isa FactorNodeLabel, nodes)) # not all variables first
+
+    # A single kind keeps the sequence of the storage (S3).
+    @test collect(filter(as_variable(), model)) == collect(get_variables(model))
+    @test collect(filter(as_node(), model)) == collect(get_factors(model))
+end
+
+@testitem "filter can be reversed (last, Iterators.reverse)" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model, as_node, as_variable, node_number
+
+    @model function reverse_order_model()
+        x ~ Normal(0, 1)
+        y ~ Normal(x, 1)
+        z ~ Gamma(1, 1)
+    end
+
+    model = create_model(reverse_order_model())
+    nodes = collect(filter(as_variable() | as_node(), model))
+    @test collect(Iterators.reverse(filter(as_variable() | as_node(), model))) == reverse(nodes)
+    @test last(filter(as_node(Normal), model)) == last(collect(filter(as_node(Normal), model)))
+    @test last(filter(as_variable(), model)) == last(collect(filter(as_variable(), model)))
+end

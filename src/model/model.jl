@@ -49,9 +49,8 @@ The context of the top model. Plugins apply their specifications from this conte
 """
 get_principal_submodel(model::Model) = get_context(model)
 
-# Save and load a complete model with JLD2, as in 4.9.
-Graphs.savegraph(file::AbstractString, model::Model) = JLD2.save(file, "__model__", model)
-Graphs.loadgraph(file::AbstractString, ::Type{Model}) = JLD2.load(file, "__model__")
+# `Graphs.savegraph(file, model)` and `Graphs.loadgraph(file, Model)` save and load a complete model.
+# They are in the JLD2 extension (`ext/GraphPPLJLD2Ext.jl`, decision 0008): load JLD2 (`using JLD2`) to use them.
 get_strategy(model::Model) = model.strategy
 get_plugins(model::Model) = model.plugins
 get_source(model::Model) = model.source
@@ -141,14 +140,22 @@ Throws an error if the edge exists (invariant M4). Then the storage does not cha
 """
 function add_edge!(model::Model, variable::VariableNodeLabel, factor::FactorNodeLabel, data)
     if has_edge(model.storage, variable, factor)
+        vname = describe_variable(get_variable_data(model.storage, variable))
+        fname = describe_factor(get_factor_data(model.storage, factor))
+        ename = describe_interface(data)
         error(
-            lazy"Trying to create duplicate edge $(data) between variable $(variable) and factor node $(factor). Make sure that all the arguments to the `~` operator are unique (both left hand side and right hand side)."
+            lazy"Trying to create duplicate edge `$(ename)` between variable `$(vname)` and factor node `$(fname)`. Make sure that all the arguments to the `~` operator are unique (both left hand side and right hand side)."
         )
     end
     add_edge!(model.storage, variable, factor, data)
     run_on_edge!(model.plugins, model, variable, factor)
     return nothing
 end
+
+# Names for error messages: the names that the user wrote (as in 4.9), not the labels.
+describe_variable(data) = isnothing(get_index(data)) ? string(get_name(data)) : string(get_name(data), "[", join(get_index(data), ", "), "]")
+describe_factor(data) = string(get_functional_form(data))
+describe_interface(data) = isnothing(get_index(data)) ? string(get_name(data)) : string(get_name(data), "[", get_index(data), "]")
 
 # New records of the types of this model.
 new_variable_data(model::Model, context::Context; kwargs...) = variable_data_type(model)(; context = context, kwargs...)

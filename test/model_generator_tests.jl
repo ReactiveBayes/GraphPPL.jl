@@ -317,3 +317,43 @@ end
         end
     end"""
 end
+
+@testitem "with_storage: the model gets the storage kind of the generator" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: with_storage, create_model, get_storage, get_storage_type, BipartiteStorage, num_variables, num_factors, num_edges
+
+    @model function storage_model(a)
+        y ~ Normal(a, 1)
+    end
+
+    generator = storage_model(a = 1)
+    generator_with_storage = @inferred with_storage(generator, BipartiteStorage)
+    @test get_storage_type(generator_with_storage) === BipartiteStorage
+
+    model = create_model(generator_with_storage)
+    @test get_storage(model) isa BipartiteStorage
+    @test typeof(model).parameters[1] <: BipartiteStorage
+    @test num_variables(get_storage(model)) == num_variables(model) == 3
+    @test num_factors(get_storage(model)) == num_factors(model) == 1
+    @test num_edges(get_storage(model)) == num_edges(model) == 3
+
+    # Only a graph storage kind is permitted
+    @test_throws MethodError with_storage(generator, Int)
+end
+
+@testitem "with_source: the model gets the source of the generator" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: with_source, create_model, get_source
+
+    @model function source_model(a)
+        y ~ Normal(a, 1)
+    end
+
+    generator = source_model(a = 1)
+    original_source = get_source(generator)
+    new_generator = with_source(generator, "the new source")
+    @test get_source(new_generator) == "the new source"
+    @test get_source(generator) == original_source       # the original generator does not change
+    @test get_source(create_model(new_generator)) == "the new source"
+    @test get_source(create_model(with_source(generator, nothing))) === nothing
+end

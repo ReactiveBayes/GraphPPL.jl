@@ -20,7 +20,7 @@ Two styles make the API hard to guess. 5.0 is a breaking release (decision 0005)
 2. Names that GraphPPL does not own keep their style. Examples: `haskey`, `getindex`, `isempty`, `showerror` (Base), `nv`, `ne` (Graphs).
 3. Abbreviations are not used where a full word is clear. Example: `get_functional_form`, not `fform`.
 4. Type names stay in `CamelCase`.
-5. A layer gets the new names when we change that layer. `REFACTOR_PORTING.md` lists the old names that remain.
+5. A layer gets the new names when we change that layer. All layers have the new names (2026-12-09). `migration-rxinfer.md`, section 15, lists each rename.
 
 ## Consequences
 

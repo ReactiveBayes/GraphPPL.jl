@@ -1,5 +1,5 @@
 """
-    get_or_create!(model::ModelInterface, context::Context, name, index)
+    get_or_create!(model::Model, context::Context, options::VariableNodeCreationOptions, name, index)
 
 Get or create a variable (name) from a factor graph model and context, using an index if provided.
 
@@ -9,6 +9,7 @@ it returns it. Otherwise, it creates a new variable and returns it.
 # Arguments
 - `model::Model`: The factor graph model to search for or create the variable in.
 - `context::Context`: The context to search for or create the variable in.
+- `options::VariableNodeCreationOptions`: The options for a new variable (for example `kind`). The plugins can read them.
 - `name`: The variable (name) to search for or create. Must be a symbol.
 - `index`: Optional index for the variable. Can be an integer, a collection of integers, or `nothing`. If the index is `nothing` creates a single variable. 
 If the index is an integer creates a vector-like variable. If the index is a collection of integers creates a tensor-like variable.
@@ -50,9 +51,9 @@ function get_or_create!(model::Model, context::Context, options::VariableNodeCre
     throw_if_vector_variable(context, name)
     throw_if_tensor_variable(context, name)
     # As in 4.9, only an individual variable counts here (not a proxy with the same name).
-    # Read from the typed dictionary: a read through `get_variable` can also give a proxy, so its result type is not concrete.
-    if haskey(context.individual_variables, name)
-        return context.individual_variables[name]
+    # Read from the typed dictionary (`individual_variables`): a read through `get_variable` can also give a proxy, so its result type is not concrete.
+    if haskey(individual_variables(context), name)
+        return individual_variables(context)[name]
     end
     return add_variable_node!(model, context, options, name, index)
 end
@@ -64,7 +65,7 @@ function get_or_create!(model::Model, context::Context, options::VariableNodeCre
         add_variable_node!(model, context, options, name, index)
     end
     # The collection exists now. Read it from the typed dictionary, so that the result type is concrete (as in 4.9).
-    return context.vector_variables[name]
+    return vector_variables(context)[name]
 end
 
 function get_or_create!(
@@ -76,7 +77,7 @@ function get_or_create!(
     if !has_variable(context, name, index)
         add_variable_node!(model, context, options, name, index)
     end
-    return context.tensor_variables[name]
+    return tensor_variables(context)[name]
 end
 
 """

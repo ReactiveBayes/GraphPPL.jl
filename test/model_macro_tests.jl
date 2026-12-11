@@ -91,6 +91,23 @@ end
     end
     @test_throws ErrorException apply_pipeline(input, check_reserved_variable_names_model)
 
+    # Each name that the generated code uses is reserved
+    for name in (
+        :__model__,
+        :__context__,
+        :__parent_context__,
+        :__lhs_interface__,
+        :__rhs_interfaces__,
+        :__interfaces__,
+        :__n_interfaces__,
+        :__options__,
+        :__returnval__,
+        :__fform__
+    )
+        input = Expr(:block, :($name = 1), :(x ~ Normal(0, 1)))
+        @test_throws ErrorException apply_pipeline(input, check_reserved_variable_names_model)
+    end
+
     # Test 3: test that other variable names do not throw an error
     input = quote
         x = 1

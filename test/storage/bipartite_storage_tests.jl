@@ -42,3 +42,26 @@ end
     @test_throws KeyError get_edge_data(s, vars[2], small)
     @test !has_edge(s, vars[2], small)
 end
+
+@testitem "BipartiteStorage reads are read-only views" begin
+    import GraphPPL: BipartiteStorage, create_storage, add_variable!, add_factor!, add_edge!, get_variables, get_factors, variable_neighbors, ReadOnlyVector
+
+    s = create_storage(BipartiteStorage, Int, Int, Int)
+    v = add_variable!(s, 1)
+    w = add_variable!(s, 2)
+    f = add_factor!(s, 1)
+    g = add_factor!(s, 2)
+    add_edge!(s, v, f, 1)
+    add_edge!(s, w, f, 1)
+    # Two elements each, so that `sort!(...; rev = true)` must write.
+    for result in (get_variables(s), get_factors(s), variable_neighbors(s, f))
+        @test result isa ReadOnlyVector
+        @test_throws MethodError push!(result, first(result))
+        @test_throws Exception empty!(result)
+        @test_throws Exception sort!(result; rev = true)
+    end
+    # A view: a node added after the read is visible.
+    variables = get_variables(s)
+    add_variable!(s, 3)
+    @test length(variables) == 3
+end

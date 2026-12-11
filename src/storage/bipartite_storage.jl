@@ -1,12 +1,20 @@
 """
-    BipartiteStorage{V, F, E}
+    ReadOnlyVector{T}
 
-The default graph storage. A thin adapter over `BipartiteFactorGraphs.BipartiteFactorGraph`.
-
-`BipartiteFactorGraph` keeps the neighbors of a node sorted by vertex ID. The contract requires the
-edge insertion order (S4), so this adapter keeps its own ordered neighbor list for each node.
-It also keeps the node lists in creation order (S3).
+A read-only view of a vector. The storage reads return their internal vectors wrapped in it, so that a caller
+cannot change the storage by mistake (for example with `push!` or `sort!`). It is a view: a later write to the
+storage is visible in it.
 """
+struct ReadOnlyVector{T, V <: AbstractVector{T}} <: AbstractVector{T}
+    parent::V
+end
+
+Base.size(v::ReadOnlyVector) = size(v.parent)
+Base.@propagate_inbounds Base.getindex(v::ReadOnlyVector, i::Int) = v.parent[i]
+Base.IndexStyle(::Type{<:ReadOnlyVector}) = IndexLinear()
+Base.iterate(v::ReadOnlyVector, state...) = iterate(v.parent, state...)
+Base.parent(v::ReadOnlyVector) = v.parent
+
 # The concrete type of the wrapped graph. A field of type `BipartiteFactorGraph{V, F, E}` is not concrete.
 # The node data is in a `VertexDict` (a vector indexed by the vertex ID), which is faster than a `Dict`.
 # The edge data type of the graph is `Nothing`: the graph then stores no edge data (no hash table).
@@ -19,6 +27,15 @@ const BipartiteStorageGraph{V, F} = BipartiteFactorGraph{
 # so that `get_edge_data` does not scan a long neighbor list.
 const EDGE_POSITION_INDEX_THRESHOLD = 32
 
+"""
+    BipartiteStorage{V, F, E}
+
+The default graph storage. A thin adapter over `BipartiteFactorGraphs.BipartiteFactorGraph`.
+
+`BipartiteFactorGraph` keeps the neighbors of a node sorted by vertex ID. The contract requires the
+edge insertion order (S4), so this adapter keeps its own ordered neighbor list for each node.
+It also keeps the node lists in creation order (S3).
+"""
 struct BipartiteStorage{V, F, E} <: AbstractGraphStorage{V, F, E}
     graph::BipartiteStorageGraph{V, F}
     variables::Vector{VariableNodeLabel}
@@ -110,11 +127,11 @@ function get_edge_data(s::BipartiteStorage, v::VariableNodeLabel, f::FactorNodeL
     return @inbounds s.factor_edges[f.label][k]
 end
 
-get_variables(s::BipartiteStorage) = s.variables
-get_factors(s::BipartiteStorage) = s.factors
+get_variables(s::BipartiteStorage) = ReadOnlyVector(s.variables)
+get_factors(s::BipartiteStorage) = ReadOnlyVector(s.factors)
 
-variable_neighbors(s::BipartiteStorage, f::FactorNodeLabel) = s.factor_to_variables[f.label]
-factor_neighbors(s::BipartiteStorage, v::VariableNodeLabel) = s.variable_to_factors[v.label]
+variable_neighbors(s::BipartiteStorage, f::FactorNodeLabel) = ReadOnlyVector(s.factor_to_variables[f.label])
+factor_neighbors(s::BipartiteStorage, v::VariableNodeLabel) = ReadOnlyVector(s.variable_to_factors[v.label])
 
 num_variables(s::BipartiteStorage) = length(s.variables)
 num_factors(s::BipartiteStorage) = length(s.factors)

@@ -449,3 +449,25 @@ end
     @test !isassigned(m, 2, 1) && !isassigned(m, 2, 2)
     @test isassigned(m, 2, 3)
 end
+
+@testitem "Reading an empty slot of a ResizableArray of labels throws" begin
+    import GraphPPL: ResizableArray, VariableNodeLabel
+
+    # The marker of an empty slot (label 0) is never returned: as for a non-isbits element type, it is an `UndefRefError`.
+    v = ResizableArray(VariableNodeLabel, Val(1))
+    v[1] = VariableNodeLabel(1)
+    v[3] = VariableNodeLabel(3)
+    @test v[1] === VariableNodeLabel(1)
+    @test v[3] === VariableNodeLabel(3)
+    @test_throws UndefRefError v[2]
+
+    m = ResizableArray(VariableNodeLabel, Val(2))
+    m[2, 3] = VariableNodeLabel(7)
+    @test m[2, 3] === VariableNodeLabel(7)
+    @test_throws UndefRefError m[2, 1]
+    @test_throws UndefRefError m[CartesianIndex(2, 2)]
+
+    r = ResizableArray(Ref, Val(1))
+    r[2] = Ref(1)
+    @test_throws UndefRefError r[1]
+end

@@ -286,3 +286,118 @@ end
     set_variable!(ctx, VariableNodeLabel(1), :v, 1)
     @test (@inferred get_variable(ctx, :v, 1)) === VariableNodeLabel(1)
 end
+
+@testitem "C1: a tensor variable and an individual or a vector variable cannot have the same name" setup = [TestUtils] begin
+    import GraphPPL: get_context, get_or_create!, num_variables
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+
+    # A tensor variable first, then the other kinds
+    get_or_create!(model, ctx, :t, 1, 1)
+    n = num_variables(model)
+    @test_throws "already a tensor variable" get_or_create!(model, ctx, :t, nothing)
+    @test_throws "already a tensor variable" get_or_create!(model, ctx, :t, 1)
+    @test_throws "already a tensor variable" get_or_create!(model, ctx, :t, 2)
+
+    # The other kinds first, then a tensor variable
+    get_or_create!(model, ctx, :x, nothing)
+    get_or_create!(model, ctx, :y, 1)
+    n = num_variables(model)
+    @test_throws "already an individual variable" get_or_create!(model, ctx, :x, 1, 1)
+    @test_throws "already a vector variable" get_or_create!(model, ctx, :y, 1, 1)
+    @test_throws "already a vector variable" get_or_create!(model, ctx, :y, 2, 3)
+
+    # A failed call adds no variable
+    @test num_variables(model) == n
+end
+
+@testitem "C4: a context holds labels, not node data" setup = [TestUtils] begin
+    import GraphPPL: Context, create_model, get_context, children, VariableNodeData, FactorNodeData, EdgeData
+
+    NodeDataTypes = Union{VariableNodeData, FactorNodeData, EdgeData}
+
+    # True if the type `T`, or a type in its parameters, is a node data type
+    function mentions_node_data(T, seen = Set{Any}())
+        T in seen && return false
+        push!(seen, T)
+        T isa Union && return mentions_node_data(T.a, seen) || mentions_node_data(T.b, seen)
+        T isa UnionAll && return mentions_node_data(Base.unwrap_unionall(T), seen)
+        T isa DataType || return false
+        T !== Union{} && T <: NodeDataTypes && return true
+        return any(p -> p isa Type && mentions_node_data(p, seen), T.parameters)
+    end
+
+    @test !mentions_node_data(Union{Int, GraphPPL.VariableNodeLabel})
+    @test mentions_node_data(Vector{VariableNodeData{@NamedTuple{}}})   # the check finds node data in a parameter
+
+    # Static: no field type of the context mentions a node data type
+    for field in fieldnames(Context)
+        @test !mentions_node_data(fieldtype(Context, field))
+    end
+
+    # The dictionaries of labels have label element types
+    @test eltype(fieldtype(Context, :individual_variables)) === GraphPPL.VariableNodeLabel
+    @test eltype(eltype(fieldtype(Context, :vector_variables))) === GraphPPL.VariableNodeLabel
+    @test eltype(eltype(fieldtype(Context, :tensor_variables))) === GraphPPL.VariableNodeLabel
+    @test eltype(fieldtype(Context, :proxies)) === GraphPPL.ProxyLabel
+    @test eltype(fieldtype(Context, :factor_nodes)) === GraphPPL.FactorNodeLabel
+    @test eltype(fieldtype(Context, :children)) === Context
+
+    # Dynamic: no key or value in the contexts of a model with submodels is node data
+    # (`submodel_counts` has the key type `Any`, and `returnval` holds `Any`)
+    model = create_model(TestUtils.outer())
+    function check_context(context)
+        for field in fieldnames(Context)
+            value = getfield(context, field)
+            if value isa GraphPPL.UnorderedDictionary
+                for (k, v) in pairs(value)
+                    @test !(k isa NodeDataTypes)
+                    @test !(v isa NodeDataTypes)
+                    v isa AbstractArray && @test !any(x -> x isa NodeDataTypes, v)
+                end
+            elseif value isa Ref
+                @test !(isassigned(value) && value[] isa NodeDataTypes)
+            else
+                @test !(value isa NodeDataTypes)
+            end
+        end
+        foreach(check_context, values(children(context)))
+    end
+    check_context(get_context(model))
+end
+
+@testitem "C1: a proxy and an individual variable with the same name (the individual variable wins)" setup = [TestUtils] begin
+    import GraphPPL:
+        create_child_context, get_context, get_or_create!, proxy_label, get_variable, FactorNodeCreationOptions, VariableNodeLabel, ProxyLabel
+
+    function child end
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    xref = proxy_label(:x, get_or_create!(model, ctx, :x, nothing), nothing)
+    child_context = create_child_context(ctx, child, FactorNodeCreationOptions(), (in = xref,))
+    @test get_variable(child_context, :in) isa ProxyLabel
+
+    # The child makes an individual variable with the name of the proxy (for example after `local in`).
+    # It is a new variable. A read of the name gives the individual variable, not the proxy (as in 4.9).
+    label = get_or_create!(model, child_context, :in, nothing)
+    @test label isa VariableNodeLabel
+    @test get_variable(child_context, :in) === label
+    @test get_or_create!(model, child_context, :in, nothing) === label
+end
+
+@testitem "set_return_value! converts the elements of a NamedTuple, as of a Tuple" setup = [TestUtils] begin
+    import GraphPPL: get_context, get_or_create!, set_return_value!, get_return_value, proxy_label, VariableNodeLabel, ProxyLabel
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    x = get_or_create!(model, ctx, :x, nothing)
+    p = proxy_label(:x, x, nothing)
+    set_return_value!(ctx, (a = p, b = (p, 1)))
+    value = get_return_value(ctx)
+    @test value isa NamedTuple
+    @test value.a isa VariableNodeLabel
+    @test value.b[1] isa VariableNodeLabel
+    @test value.b[2] == 1
+end

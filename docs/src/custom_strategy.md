@@ -27,14 +27,32 @@ GraphPPL.DefaultStrategy
 
 ## Recommended way of using `GraphPPL` from a strategy-specific inference package
 
-An inference package should implement its own strategy structure, a subtype of [`GraphPPL.AbstractStrategy`](@ref), together with its own `@model` macro (or a different name)
-that calls the `@model` macro from `GraphPPL` with this strategy. Below is the list of strategy-specific functions, each of which should be implemented
-in order for the strategy to be fully specified.
+An inference package should implement its own strategy structure, a subtype of [`GraphPPL.AbstractStrategy`](@ref), together with its own `@model` macro (or a different name).
+This macro calls [`GraphPPL.model_macro_interior`](@ref)`(StrategyType, spec)` with the strategy type (see the pattern at the end of this page).
+
+A strategy must implement these functions:
+
+- [`GraphPPL.model_macro_interior_pipelines`](@ref)
+- [`GraphPPL.get_node_behaviour`](@ref) (returns a [`GraphPPL.NodeBehaviour`](@ref))
+- [`GraphPPL.get_node_type`](@ref) (returns a [`GraphPPL.NodeType`](@ref))
+- [`GraphPPL.get_aliases`](@ref)
+- [`GraphPPL.get_interfaces`](@ref)
+- [`GraphPPL.get_factor_alias`](@ref)
+- [`GraphPPL.get_interface_aliases`](@ref)
+- [`GraphPPL.get_default_parametrization`](@ref)
+- [`GraphPPL.instantiate`](@ref)
+
+If one of the `get_*` functions or `instantiate` is missing, the call throws [`GraphPPL.GraphPPLInterfaceNotImplemented`](@ref).
+
+One function is optional: [`GraphPPL.get_pretty_name`](@ref)`(strategy, fform)` gives the name of a factor node in the visualization.
+The default calls `get_pretty_name(fform)`, which gives `string(fform)`. Extend `get_pretty_name(fform)` to change the name for one type.
 
 ```@docs
 GraphPPL.AbstractStrategy
 GraphPPL.model_macro_interior_pipelines
+GraphPPL.get_node_behaviour
 GraphPPL.NodeBehaviour
+GraphPPL.get_node_type
 GraphPPL.NodeType
 GraphPPL.get_aliases
 GraphPPL.get_interfaces

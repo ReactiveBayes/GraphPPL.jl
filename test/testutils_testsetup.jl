@@ -45,7 +45,6 @@
     GraphPPL.get_interface_aliases(::TestGraphPPLStrategy, f) = GraphPPL.get_interface_aliases(GraphPPL.DefaultStrategy(), f)
     GraphPPL.get_default_parametrization(::TestGraphPPLStrategy, nodetype, f, rhs) =
         GraphPPL.get_default_parametrization(GraphPPL.DefaultStrategy(), nodetype, f, rhs)
-    GraphPPL.get_pretty_name(::TestGraphPPLStrategy, fform) = GraphPPL.get_pretty_name(GraphPPL.DefaultStrategy(), fform)
     GraphPPL.instantiate(::Type{TestGraphPPLStrategy}) = TestGraphPPLStrategy()
 
     # Check that we can alias the `+` into `sum` and `*` into `prod`

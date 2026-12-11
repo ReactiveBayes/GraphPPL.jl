@@ -384,3 +384,24 @@ end
     @test_throws "Comparing Factor Graph variable `x[1,2]` with a value. This is not possible as the value of `x[1,2]` is not known at model construction time." 0 >=
         xref
 end
+@testitem "`VariableRef` equality ignores the creation options (as in 4.9)" setup = [TestUtils] begin
+    import GraphPPL: VariableRef, get_context, VariableNodeCreationOptions, VariableKindData
+
+    model = TestUtils.create_test_model()
+    ctx = get_context(model)
+    a = VariableRef(model, ctx, VariableNodeCreationOptions(), :x, (nothing,))
+    b = VariableRef(model, ctx, VariableNodeCreationOptions(kind = VariableKindData), :x, (nothing,))
+    @test a == b
+    @test a != VariableRef(model, ctx, VariableNodeCreationOptions(), :y, (nothing,))
+end
+
+@testitem "Equal `ProxyLabel`s have equal hashes (maycreate is ignored)" setup = [TestUtils] begin
+    import GraphPPL: ProxyLabel, VariableNodeLabel
+    using Static
+
+    a = ProxyLabel(:x, VariableNodeLabel(1), nothing, True())
+    b = ProxyLabel(:x, VariableNodeLabel(1), nothing, False())
+    @test a == b
+    @test hash(a) == hash(b)
+    @test length(Set([a, b])) == 1
+end

@@ -144,7 +144,7 @@ nothing #hide
 
 ## Visualizing the model
 
-`GraphPPL` exports a simple visualization function that can be used to visualize the factor graph of a model. This requires the `GraphPlot` and `Cairo` packages to be installed. To visualize the `coin_toss` model, we can run:
+`GraphPPL` has a package extension that adds a method of `GraphPlot.gplot` to visualize the factor graph of a model. This requires the `GraphPlot` and `Cairo` packages to be installed. To visualize the `coin_toss` model, we can run:
 
 ```@example getting-started
 using GraphPlot, Cairo

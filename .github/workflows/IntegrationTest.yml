@@ -26,7 +26,9 @@ jobs:
                 os: [ubuntu-latest]
                 package:
                     # you can add more packages to this list, they will run in parallel
-                    - { user: ReactiveBayes, repo: RxInfer.jl }
+                    # `ref`: the downstream branch that supports this major version of GraphPPL.
+                    # GraphPPL 5.0 needs the RxInfer branch `graphppl-5` (architecture/10-quality.md, F2).
+                    - { user: ReactiveBayes, repo: RxInfer.jl, ref: graphppl-5 }
 
         steps:
             - uses: actions/checkout@v5
@@ -35,10 +37,22 @@ jobs:
                   version: ${{ matrix.julia-version }}
                   arch: x64
             - uses: julia-actions/julia-buildpkg@v1
+            - name: Choose the downstream branch
+              id: downstream_ref
+              shell: bash
+              run: |
+                  url="https://github.com/${{ matrix.package.user }}/${{ matrix.package.repo }}.git"
+                  if git ls-remote --exit-code --heads "$url" "${{ matrix.package.ref }}" > /dev/null; then
+                    echo "ref=${{ matrix.package.ref }}" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "::warning::The branch ${{ matrix.package.ref }} of ${{ matrix.package.repo }} does not exist. The test uses the default branch, which does not support GraphPPL 5.0."
+                    echo "ref=" >> "$GITHUB_OUTPUT"
+                  fi
             - name: Clone Downstream
               uses: actions/checkout@v5
               with:
                   repository: ${{ matrix.package.user }}/${{ matrix.package.repo }}
+                  ref: ${{ steps.downstream_ref.outputs.ref }}
                   path: downstream
             - name: Load this and run the downstream tests
               shell: julia --project=downstream {0}

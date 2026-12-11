@@ -37,7 +37,6 @@ julia> index([ 2.0, 3.0 ])
 (index::FunctionalIndex{R, F})(collection) where {R, F} = __functional_index_apply(R, index.f, collection)::Integer
 
 Base.getindex(x::AbstractArray, fi::FunctionalIndex) = x[fi(x)]
-# Base.getindex(x::NodeLabel, index::FunctionalIndex) = index(x)
 
 __functional_index_apply(::Symbol, f, collection) = f(collection)
 __functional_index_apply(subindex::FunctionalIndex, f::Tuple{typeof(+), <:Integer}, collection) = subindex(collection) .+ f[2]

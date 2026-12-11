@@ -63,8 +63,48 @@ as_variable(any) = VariableNodePredicate{any}()
 as_variable() = IsVariableNode()
 as_context(any; children = false) = SubmodelPredicate{any, typeof(static(children))}()
 
+"""
+    CreationOrderNodes(variables, factors)
+
+All nodes of a model, variables and factors mixed, in the sequence of creation (as `labels(model)` in 4.9).
+Each input is in the sequence of creation (storage invariant S3), and the node numbers come from one shared counter (S13),
+so the iterator merges the two sequences by `node_number`. It allocates nothing.
+"""
+struct CreationOrderNodes{V, F}
+    variables::V
+    factors::F
+end
+
+Base.IteratorSize(::Type{<:CreationOrderNodes}) = Base.HasLength()
+Base.length(nodes::CreationOrderNodes) = length(nodes.variables) + length(nodes.factors)
+Base.eltype(::Type{<:CreationOrderNodes}) = Union{VariableNodeLabel, FactorNodeLabel}
+
+function Base.iterate(nodes::CreationOrderNodes, state = (iterate(nodes.variables), iterate(nodes.factors)))
+    vnext, fnext = state
+    if vnext === nothing && fnext === nothing
+        return nothing
+    elseif fnext === nothing || (vnext !== nothing && node_number(vnext[1]) < node_number(fnext[1]))
+        return vnext[1], (iterate(nodes.variables, vnext[2]), fnext)
+    else
+        return fnext[1], (vnext, iterate(nodes.factors, fnext[2]))
+    end
+end
+
+# Reverse iteration (for example `last(filter(predicate, model))`, as in 4.9): merge from the end, the larger number first.
+function Base.iterate(
+    r::Iterators.Reverse{<:CreationOrderNodes},
+    state = (iterate(Iterators.reverse(r.itr.variables)), iterate(Iterators.reverse(r.itr.factors)))
+)
+    vnext, fnext = state
+    if vnext === nothing && fnext === nothing
+        return nothing
+    elseif fnext === nothing || (vnext !== nothing && node_number(vnext[1]) > node_number(fnext[1]))
+        return vnext[1], (iterate(Iterators.reverse(r.itr.variables), vnext[2]), fnext)
+    else
+        return fnext[1], (vnext, iterate(Iterators.reverse(r.itr.factors), fnext[2]))
+    end
+end
+
 function Base.filter(predicate::AbstractModelFilterPredicate, model::Model)
-    return Iterators.filter(
-        something -> apply(predicate, model, something), vcat(collect(get_variables(model)), collect(get_factors(model)))
-    )
+    return Iterators.filter(something -> apply(predicate, model, something), CreationOrderNodes(get_variables(model), get_factors(model)))
 end

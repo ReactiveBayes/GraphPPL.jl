@@ -16,7 +16,6 @@
 |---|---|
 | The behavior of 4.9 on `main` is the reference | Decision 0005 and decision 0006. |
 | A matching RxInfer pull request is necessary before the release of 5.0 | RxInfer is the main user of GraphPPL (decision 0005). |
-| The branch `interface_disentanglement` stays local until it is in a good state | Decision of the maintainers, 2026-12-08. |
 
 ## Conventions
 

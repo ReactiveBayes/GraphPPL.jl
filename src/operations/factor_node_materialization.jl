@@ -1,9 +1,9 @@
 """
     add_atomic_factor_node!(model::Model, context::Context, options::FactorNodeCreationOptions, fform)
 
-Add an atomic factor node to the model with the given name.
-The function generates a new symbol for the node and adds it to the model with
-the generated symbol as the key and a `FactorNodeData` struct.
+Add an atomic factor node to the model.
+The function makes a new `FactorNodeData`, adds it to the model (this runs the `on_factor!` hooks of the plugins),
+and adds the new label to the context.
 
 Args:
     - `model::Model`: The model to which the node is added.
@@ -12,7 +12,7 @@ Args:
     - `fform::Any`: The functional form of the node.
 
 Returns:
-    - The generated label for the node.
+    - A tuple `(label, nodedata)`: the new `FactorNodeLabel` and its `FactorNodeData`.
 """
 function add_atomic_factor_node! end
 
@@ -25,33 +25,40 @@ function add_atomic_factor_node!(
     return label, nodedata
 end
 
-function add_edge!(
+"""
+    connect_interface!(model, factor::FactorNodeLabel, variable, interface_name::Symbol[, index])
+
+Connect the interface `interface_name` of the factor node to `variable`: a label, a proxy, a `VariableRef`, or a collection of them.
+A collection gets one edge for each element, with the indices 1, 2, ... Each edge goes through the model write function
+`add_edge!(model, variable, factor, data)` (invariants M1 and M4). In 4.9 this function was the `add_edge!` method with the factor first.
+"""
+function connect_interface!(
     model::Model,
     factor_node_id::FactorNodeLabel,
     variable_node_id::Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef},
     interface_name::Symbol
 )
-    return add_edge!(model, factor_node_id, variable_node_id, interface_name, nothing)
+    return connect_interface!(model, factor_node_id, variable_node_id, interface_name, nothing)
 end
 
-function add_edge!(
+function connect_interface!(
     model::Model,
     factor_node_id::FactorNodeLabel,
     variable_node_id::Union{AbstractArray, Tuple, NamedTuple},
     interface_name::Symbol
 )
-    return add_edge!(model, factor_node_id, variable_node_id, interface_name, 1)
+    return connect_interface!(model, factor_node_id, variable_node_id, interface_name, 1)
 end
 
-add_edge!(
+connect_interface!(
     model::Model,
     factor_node_id::FactorNodeLabel,
     variable_node_id::Union{<:ProxyLabel, <:VariableNodeLabel},
     interface_name::Symbol,
     index
-) = add_edge!(model, factor_node_id, unroll(variable_node_id), interface_name, index)
+) = connect_interface!(model, factor_node_id, unroll(variable_node_id), interface_name, index)
 
-function add_edge!(
+function connect_interface!(
     model::Model, factor_node_id::FactorNodeLabel, variable_node_id::VariableNodeLabel, interface_name::Symbol, index
 )
     edgedata = new_edge_data(model, interface_name, index)
@@ -60,7 +67,7 @@ function add_edge!(
     return true
 end
 
-function add_edge!(
+function connect_interface!(
     model::Model,
     factor_node_id::FactorNodeLabel,
     variable_nodes::Union{AbstractArray, Tuple, NamedTuple},
@@ -68,7 +75,7 @@ function add_edge!(
     index
 )
     for variable_node in variable_nodes
-        add_edge!(model, factor_node_id, variable_node, interface_name, index)
+        connect_interface!(model, factor_node_id, variable_node, interface_name, index)
         index += increase_index(variable_node)
     end
 end
@@ -127,17 +134,18 @@ function get_interface_aliases(::StaticInterfaceAliases{aliases}, ::StaticInterf
 end
 
 """
-    missing_interfaces(node_type, val, known_interfaces)
+    missing_interfaces(model::Model, fform, val, known_interfaces::NamedTuple)
 
 Returns the interfaces that are missing for a node. This is used when inferring the interfaces for a node that is composite.
 
 # Arguments
-- `node_type`: The type of the node as a Function object.
+- `model::Model`: The model. Its strategy gives the interfaces of `fform`.
+- `fform`: The functional form of the node.
 - `val`: The value of the amount of interfaces the node is supposed to have. This is a `Static.StaticInt` object.
 - `known_interfaces`: The known interfaces for the node.
 
 # Returns
-- `missing_interfaces`: A `Vector` of the missing interfaces.
+- `missing_interfaces`: A `StaticInterfaces` object with the missing interfaces.
 """
 function missing_interfaces(model::Model, fform::F, val, known_interfaces::NamedTuple) where {F}
     return missing_interfaces(get_interfaces(model, fform, val), StaticInterfaces(keys(known_interfaces)))
@@ -224,7 +232,7 @@ function materialize_factor_node!(
 ) where {F}
     factor_node_id, factor_node_data = add_atomic_factor_node!(model, context, options, fform)
     foreach(pairs(interfaces)) do (interface_name, interface)
-        add_edge!(model, factor_node_id, interface, interface_name)
+        connect_interface!(model, factor_node_id, interface, interface_name)
     end
     return factor_node_id, factor_node_data
 end
@@ -295,7 +303,7 @@ make_node!(
     rhs_interfaces
 ) where {F} = make_node!(Atomic(), get_node_behaviour(model, fform), model, ctx, options, fform, lhs_interface, rhs_interfaces)
 
-#If a node is deterministic, we check if there are any NodeLabel objects in the rhs_interfaces (direct check if node should be materialized)
+# If a node is deterministic, we check if there are any node labels in the rhs_interfaces (direct check if node should be materialized)
 make_node!(
     atomic::Atomic,
     deterministic::Deterministic,
@@ -308,7 +316,7 @@ make_node!(
 ) where {F} =
     make_node!(contains_node_label(rhs_interfaces), atomic, deterministic, model, ctx, options, fform, lhs_interface, rhs_interfaces)
 
-# If the node should not be materialized (if it's Atomic, Deterministic and contains no NodeLabel objects), we return the `fform` evaluated at the interfaces
+# If the node should not be materialized (if it's Atomic, Deterministic and contains no node labels), we return the `fform` evaluated at the interfaces
 # This works only if the `lhs_interface` is `AnonymousVariable` (or the corresponding `ProxyLabel` with `AnonymousVariable` as the proxied variable)
 __evaluate_functional_form(fform::F, args::Tuple) where {F} = fform(args...)
 __evaluate_functional_form(fform::F, args::NamedTuple) where {F} = fform(; args...)
@@ -511,16 +519,16 @@ end
 """
     make_node!
 
-Make a new factor node in the Model and specified Context, attach it to the specified interfaces, and return the interface that is on the lhs of the `~` operator.
+Make a new factor node in the Model and specified Context, attach it to the specified interfaces, and return a tuple `(label, lhs)`:
+the label of the new factor node (the child `Context` for a submodel, or `nothing` if no node is made) and the interface that is on the lhs of the `~` operator.
 
 # Arguments
 - `model::Model`: The model to add the node to.
 - `ctx::Context`: The context in which to add the node.
+- `options::FactorNodeCreationOptions`: The options for the new node. The plugins read them.
 - `fform`: The function that the node represents.
 - `lhs_interface`: The interface that is on the lhs of the `~` operator.
 - `rhs_interfaces`: The interfaces that are the arguments of fform on the rhs of the `~` operator.
-- `__parent_options__::NamedTuple = nothing`: The options to attach to the node.
-- `__debug__::Bool = false`: Whether to attach debug information to the factor node.
 """
 function make_node!(
     materialize::True,
@@ -559,8 +567,9 @@ function add_terminated_submodel!(
 end
 
 """
-Add the `fform` as the toplevel model to the `model` and `context` with the specified `interfaces`.
-Should be called only once for a given `Model` object. `create_model` runs the model hooks of the plugins after this function.
+Add the `fform` as the toplevel model to the `model` and `context` with the specified `interfaces`,
+then run the model hooks (`on_model!`) of the plugins (step 6 of `create_model`, invariant M5), as in 4.9.
+Should be called only once for a given `Model` object.
 """
 function add_toplevel_model! end
 
@@ -570,5 +579,6 @@ end
 
 function add_toplevel_model!(model::Model, context::Context, fform, interfaces)
     add_terminated_submodel!(model, context, fform, interfaces)
+    run_on_model!(get_plugins(model), model)
     return model
 end

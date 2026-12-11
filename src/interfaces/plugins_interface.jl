@@ -36,6 +36,6 @@ on_edge!(plugin, model, variable, factor) = nothing
 """
     on_model!(plugin, model)
 
-Runs one time, after `create_model` has added the complete model. Return `nothing`.
+Runs one time, after `add_toplevel_model!` (called by `create_model`) has added the complete model. Return `nothing`.
 """
 on_model!(plugin, model) = nothing

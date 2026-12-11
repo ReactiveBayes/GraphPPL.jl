@@ -35,14 +35,17 @@ Reason: each pass is small and has its own test. A strategy can change the seque
 
 ## Typed keys and the schema
 
-A key for the extras has a name and a type, for example `NodeDataExtraKey{:init_msg, Any}` in 4.9. The name of this type in 5.0 is not decided yet.
+A key for the extras has a name and a type, for example `NodeDataExtraKey{:init_msg, Any}`. 5.0 keeps the name `NodeDataExtraKey` of 4.9.
 The plugins declare their keys. `create_model` makes one schema for each element.
 Reason: each read from the extras returns the declared type, with no hash lookup (decision 0004).
 
 ## Abstract types with fallback methods
 
-Each interface is an abstract type. Each function of the interface has a fallback method that gives `GraphPPLInterfaceNotImplemented`.
+Each interface is an abstract type. Each required function of the interface has a fallback method that gives `GraphPPLInterfaceNotImplemented`.
 Reason: a missing method gives a clear error that tells the function and the interface.
+Two kinds of functions are optional, and their fallback does not throw:
+- The plugin hooks (`on_variable!`, `on_factor!`, `on_edge!`, `on_model!`). The fallback does nothing. A plugin implements only the hooks that it needs.
+- `get_pretty_name(strategy, fform)` of a strategy. The fallback calls `get_pretty_name(fform)`, which returns `string(fform)`.
 The fallback methods do not replace the conformance tests.
 
 ## Conformance tests

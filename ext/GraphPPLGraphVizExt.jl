@@ -35,13 +35,16 @@ function convert_strategy(strategy::Symbol)
     end
 end
 
-# The storage gives each node (variable or factor) a unique number from one shared counter.
-node_number(label::VariableNodeLabel) = label.label
-node_number(label::FactorNodeLabel) = label.label
+const NodeLabel = Union{VariableNodeLabel, FactorNodeLabel}
 
-# All nodes of the model, in the sequence of their numbers (the sequence of creation).
+# The extension keys the nodes by their labels (labels are values). It uses `GraphPPL.node_number` for the sequence
+# of the drawing (the sequence of creation, storage invariant S13) and for unique names in the DOT string.
+const node_number = GraphPPL.node_number
+node_order(label::NodeLabel) = node_number(label)
+
+# All nodes of the model, in the sequence of creation.
 all_nodes(model::GraphPPL.Model) =
-    sort!(Union{VariableNodeLabel, FactorNodeLabel}[collect(GraphPPL.get_variables(model)); collect(GraphPPL.get_factors(model))]; by = node_number)
+    sort!(NodeLabel[collect(GraphPPL.get_variables(model)); collect(GraphPPL.get_factors(model))]; by = node_order)
 
 node_neighbors(model::GraphPPL.Model, label::VariableNodeLabel) = GraphPPL.factor_neighbors(model, label)
 node_neighbors(model::GraphPPL.Model, label::FactorNodeLabel) = GraphPPL.variable_neighbors(model, label)
@@ -109,19 +112,19 @@ write_edge!(io::IO, model, a, b, edge_length) = write(
 # A node that the search does not reach (another connected component) is not in the result, as in 4.9.
 function bfs_levels(model::GraphPPL.Model)
     nodes = all_nodes(model)
-    isempty(nodes) && return Vector{Vector{Union{VariableNodeLabel, FactorNodeLabel}}}()
-    visited = Set{Int}([node_number(first(nodes))])
-    levels = [Union{VariableNodeLabel, FactorNodeLabel}[first(nodes)]]
+    isempty(nodes) && return Vector{Vector{NodeLabel}}()
+    visited = Set{NodeLabel}([first(nodes)])
+    levels = [NodeLabel[first(nodes)]]
     while true
-        next_level = Union{VariableNodeLabel, FactorNodeLabel}[]
+        next_level = NodeLabel[]
         for node in last(levels), neighbor in node_neighbors(model, node)
-            if !(node_number(neighbor) in visited)
-                push!(visited, node_number(neighbor))
+            if !(neighbor in visited)
+                push!(visited, neighbor)
                 push!(next_level, neighbor)
             end
         end
         isempty(next_level) && break
-        push!(levels, sort!(next_level; by = node_number))
+        push!(levels, sort!(next_level; by = node_order))
     end
     return levels
 end
@@ -144,18 +147,18 @@ Writes DOT notation for the edges of the model, in the sequence of the traversal
 Each edge connects a factor node and a variable node. The node with the smaller number comes first.
 """
 function add_edges!(io_buffer::IOBuffer, model::GraphPPL.Model, ::SimpleIteration, edge_length::Float64)
-    edges = Tuple{Union{VariableNodeLabel, FactorNodeLabel}, Union{VariableNodeLabel, FactorNodeLabel}}[]
+    edges = Tuple{NodeLabel, NodeLabel}[]
     for factor in GraphPPL.get_factors(model), variable in GraphPPL.variable_neighbors(model, factor)
-        push!(edges, node_number(factor) < node_number(variable) ? (factor, variable) : (variable, factor))
+        push!(edges, node_order(factor) < node_order(variable) ? (factor, variable) : (variable, factor))
     end
-    sort!(edges; by = e -> (node_number(e[1]), node_number(e[2])))
+    sort!(edges; by = e -> (node_order(e[1]), node_order(e[2])))
     foreach(e -> write_edge!(io_buffer, model, e[1], e[2], edge_length), edges)
 end
 
 function add_edges!(io_buffer::IOBuffer, model::GraphPPL.Model, ::BFSTraversal, edge_length::Float64)
-    written = Set{Tuple{Int, Int}}()
+    written = Set{Tuple{VariableNodeLabel, FactorNodeLabel}}()
     for level in bfs_levels(model), node in level, neighbor in node_neighbors(model, node)
-        edge = minmax(node_number(node), node_number(neighbor))
+        edge = node isa VariableNodeLabel ? (node, neighbor) : (neighbor, node)
         if !(edge in written)
             write_edge!(io_buffer, model, node, neighbor, edge_length)
             push!(written, edge)
@@ -192,18 +195,20 @@ Base.show(io::IO, mime::MIME"image/svg+xml", x::GraphVizGraphWrapper) = show(io,
 Base.show(io::IO, mime::MIME"text/plain", x::GraphVizGraphWrapper) = show(io, mime, x.dot_string)
 
 """
-Converts a GraphPPL.Model to a DOT string for visualization with GraphViz.jl.
+    GraphViz.load(model::GraphPPL.Model; strategy::Symbol, kwargs...)
+
+Converts a GraphPPL.Model to a DOT string, and loads it as a GraphViz.jl graph for visualization.
 
 # Arguments
 - `model::GraphPPL.Model`: The factor graph model to visualize
-- `strategy::Symbol`: Graph traversal strategy (`:simple` or `:bfs`)
+- `strategy::Symbol`: Graph traversal strategy (`:simple` or `:bfs`). Required.
 - `font_size::Int=12`: Font size for node labels
 - `edge_length::Float64=1.0`: Visual length of edges
 - `layout::String="dot"`: GraphViz layout engine ("dot", "neato", "fdp", etc)
 - `overlap::Bool=false`: Whether to allow node overlap
 - `width::Float64=10.0`: Display width in inches
 - `height::Float64=10.0`: Display height in inches
-- `save_to::String=nothing`: Optional path to save SVG output
+- `save_to::Union{String, Nothing}=nothing`: Optional path to save SVG output
 
 # Returns
 - `GraphVizGraphWrapper`: A wrapper around the GraphViz.Graph object that restricts display capabilities to SVG and text formats only.

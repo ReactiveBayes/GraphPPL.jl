@@ -1,6 +1,6 @@
 # [Node tag plugin](@id plugins-node-tag)
 
-GraphPPL provides a built-in plugin to mark factor nodes with a specific tag for later analysis or debugging purposes.
+GraphPPL provides a built-in plugin to mark factor nodes and variable nodes with a specific tag for later analysis or debugging purposes.
 
 ```@docs 
 GraphPPL.NodeTagPlugin
