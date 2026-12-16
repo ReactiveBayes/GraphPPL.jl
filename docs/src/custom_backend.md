@@ -43,6 +43,12 @@ GraphPPL.default_parametrization
 GraphPPL.instantiate
 ```
 
+Backends can also customize whether GraphPPL emits optional warnings during model construction.
+
+```@docs
+GraphPPL.warnings_enabled
+```
+
 !!! note
     The `GraphPPL.model_macro_interior` automatically creates a method for `GraphPPL.default_backend`.
 

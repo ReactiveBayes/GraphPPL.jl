@@ -181,7 +181,7 @@ const MetaExtraKey = NodeDataExtraKey{:meta, Any}()
 
 function save_meta!(model::Model, node::NodeLabel, meta::MetaObject{S, T} where {S, T <: NamedTuple})
     data = getmetainfo(meta)
-    if !haskey(data, :meta)
+    if !haskey(data, :meta) && warnings_enabled(model)
         @warn "Meta object $(meta) does not have a meta field"
     end
     for key in keys(data)
