@@ -247,6 +247,15 @@ getsource(model::Model) = model.source
 getcounter(model::Model) = model.counter[]
 setcounter!(model::Model, value) = model.counter[] = value
 
+"""
+    warnings_enabled(backend)
+
+Whether GraphPPL emits optional warnings during model construction. Defaults to
+`true`. Backends can specialize this method to opt out.
+"""
+warnings_enabled(backend) = true
+warnings_enabled(model::Model) = warnings_enabled(getbackend(model))
+
 Graphs.savegraph(file::AbstractString, model::GraphPPL.Model) = save(file, "__model__", model)
 Graphs.loadgraph(file::AbstractString, ::Type{GraphPPL.Model}) = load(file, "__model__")
 
