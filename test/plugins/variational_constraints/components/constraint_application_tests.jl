@@ -302,7 +302,7 @@ end
         with_plugins(TestUtils.node_with_ambiguous_anonymous(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin()))
     )
     context = GraphPPL.get_context(model)
-    normal_node = last(filter(GraphPPL.as_node(TestUtils.NormalMeanVariance), model))
+    normal_node = last(GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.NormalMeanVariance), model))
     neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
@@ -319,7 +319,7 @@ end
     # Test ResolvedFactorizationConstraint with a Mixture node
     model = create_model(GraphPPL.with_plugins(TestUtils.mixture(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
     context = GraphPPL.get_context(model)
-    mixture_node = first(filter(GraphPPL.as_node(TestUtils.Mixture), model))
+    mixture_node = first(GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.Mixture), model))
     neighbors = GraphPPL.factor_neighbor_data(model, mixture_node)
     let constraint = ResolvedFactorizationConstraint(
             ResolvedConstraintLHS((
@@ -369,7 +369,7 @@ end
     context = GraphPPL.get_context(model)
     constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), ArbitraryFunctionalFormConstraint())
     apply_constraints!(model, context, constraint)
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
     end
 
@@ -378,10 +378,10 @@ end
     context = GraphPPL.get_context(model)
     constraint = MarginalFormConstraint(IndexedVariable(:x, nothing), ArbitraryFunctionalFormConstraint())
     apply_constraints!(model, context, constraint)
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
     end
-    for node in filter(GraphPPL.as_variable(:y), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:y), model)
         @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey)
     end
 
@@ -391,7 +391,7 @@ end
     constraint = MarginalFormConstraint(IndexedVariable(:x, 1), ArbitraryFunctionalFormConstraint())
     apply_constraints!(model, context, constraint)
     applied_node = GraphPPL.get_variable(context, :x)[1]
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         if node == applied_node
             @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == ArbitraryFunctionalFormConstraint()
         else
@@ -416,7 +416,7 @@ end
     model = create_model(GraphPPL.with_plugins(TestUtils.simple_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin())))
     context = GraphPPL.get_context(model)
     constraint = MessageFormConstraint(IndexedVariable(:x, nothing), ArbitraryMessageFormConstraint())
-    node = first(filter(GraphPPL.as_variable(:x), model))
+    node = first(GraphPPL.filter_variables(GraphPPL.as_variable(:x), model))
     apply_constraints!(model, context, constraint)
     @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
 
@@ -425,10 +425,10 @@ end
     context = GraphPPL.get_context(model)
     constraint = MessageFormConstraint(IndexedVariable(:x, nothing), ArbitraryMessageFormConstraint())
     apply_constraints!(model, context, constraint)
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
     end
-    for node in filter(GraphPPL.as_variable(:y), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:y), model)
         @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey)
     end
 
@@ -438,7 +438,7 @@ end
     constraint = MessageFormConstraint(IndexedVariable(:x, 1), ArbitraryMessageFormConstraint())
     apply_constraints!(model, context, constraint)
     applied_node = GraphPPL.get_variable(context, :x)[1]
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         if node == applied_node
             @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == ArbitraryMessageFormConstraint()
         else
@@ -553,7 +553,7 @@ end
     end
     model = create_model(with_plugins(TestUtils.filled_matrix_model(), PluginsCollection(VariationalConstraintsPlugin(c))))
 
-    for node in filter(TestUtils.as_node(TestUtils.Normal), model)
+    for node in GraphPPL.filter_factors(TestUtils.as_node(TestUtils.Normal), model)
         @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 
@@ -574,7 +574,7 @@ end
     end
 
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_1))))
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 
@@ -584,7 +584,7 @@ end
 
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_2))))
     ctx = get_context(model)
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :prec)[1])
             @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         else
@@ -598,7 +598,7 @@ end
 
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_3))))
     ctx = get_context(model)
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :prec)[2])
             @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         else
@@ -611,7 +611,7 @@ end
     end
     model = create_model(with_plugins(uneven_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_4))))
     ctx = get_context(model)
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :prec)[1, 3])
             @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
         else
@@ -697,7 +697,7 @@ end
 
     model = create_model(with_plugins(ordinary_v(), PluginsCollection(VariationalConstraintsPlugin(constraints_9))))
     ctx = get_context(model)
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 
@@ -737,7 +737,7 @@ end
     model = create_model(with_plugins(TestUtils.vector_model(), PluginsCollection(VariationalConstraintsPlugin(constraints_11))))
 
     ctx = get_context(model)
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         if any(x -> x ∈ GraphPPL.variable_neighbors(model, node), GraphPPL.get_variable(ctx, :y)[1])
             @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2, 3])
         else
@@ -768,7 +768,7 @@ end
     end
     model = create_model(with_plugins(some_matrix(), PluginsCollection(VariationalConstraintsPlugin(constraints_13))))
     ctx = get_context(model)
-    for node in filter(as_node(Normal), model)
+    for node in GraphPPL.filter_factors(as_node(Normal), model)
         @test get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices) == ([1], [2], [3])
     end
 end
@@ -809,10 +809,10 @@ end
             end
         end
 
-        @test length(collect(filter(as_node(Normal), model))) === 1
-        @test length(collect(filter(as_node(f), model))) === 0
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+        @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
 
-        foreach(collect(filter(as_node(Normal), model))) do node
+        foreach(collect(GraphPPL.filter_factors(as_node(Normal), model))) do node
             @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationIndicesKey) == ([1], [2], [3])
         end
     end
@@ -842,7 +842,7 @@ end
         model, context, MarginalFormConstraint(IndexedVariable(:x, nothing), SecondArbitraryFormConstraint())
     )
 
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == FirstArbitraryFormConstraint()
     end
 
@@ -855,7 +855,7 @@ end
         model, context, MessageFormConstraint(IndexedVariable(:x, nothing), SecondArbitraryFormConstraint())
     )
 
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == FirstArbitraryFormConstraint()
     end
 end

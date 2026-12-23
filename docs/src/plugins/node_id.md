@@ -33,13 +33,12 @@ model = GraphPPL.create_model(
         GraphPPL.PluginsCollection(GraphPPL.NodeIdPlugin())
     )
 )
-nothing #hide
 ```
 
 After, we can fetch all the node ids.
 
 ```@example plugin-node-id
-labels = collect(filter(GraphPPL.as_node(), model))
+labels = collect(GraphPPL.filter_factors(GraphPPL.as_node(), model))
 foreach(labels) do label
     println(GraphPPL.get_extra(GraphPPL.get_factor_data(model, label), :id))
 end

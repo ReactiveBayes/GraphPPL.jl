@@ -1,6 +1,6 @@
 # 0011: One concrete model type wraps a graph storage
 
-- Status: accepted
+- Status: accepted. 0021 replaces point 3 (the adapter around BipartiteFactorGraphs).
 - Date: 2026-12-08
 - Replaces: points 1 and 2 of decision 0009
 

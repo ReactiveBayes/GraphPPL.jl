@@ -6,7 +6,7 @@
 - Conformance test: `test_strategy_conformance(strategy)` in `test/strategies/strategy_conformance.jl`. Test code is only in `test/`. There is no test function in the package.
 - If a strategy does not implement a required function, the call throws `GraphPPLInterfaceNotImplemented`.
 - Decisions: 0003, 0009, 0012
-- Used by: [`model-construction.md`](model-construction.md) (through the forwarding methods on `Model`, `src/model/model.jl`), [`dsl.md`](dsl.md), the filter predicates (`src/operations/model_filtering.jl`), the GraphViz extension
+- Used by: [`model-construction.md`](model-construction.md) (through the forwarding methods on `Model`, `src/model/model.jl`), [`dsl.md`](dsl.md), the filter predicates (`src/operations/model_filtering.jl`), the model view (`src/visualization/`)
 
 ## Responsibility
 
@@ -49,7 +49,7 @@ The fallback of `model_macro_interior_pipelines` is in `src/dsl/model_macro.jl`.
 
 | Function | Default | Description |
 |---|---|---|
-| `get_pretty_name(s, fform)` | `get_pretty_name(fform)`, which returns `string(fform)` | The name of a factor node in a drawing. The GraphViz extension calls `get_pretty_name(model, fform)` and removes the module prefix. A package can also add a method of the one-argument `get_pretty_name(fform)` for its own type, for all strategies. |
+| `get_pretty_name(s, fform)` | `get_pretty_name(fform)`, which returns `string(fform)` | The name of a factor node in a drawing. The model view calls `get_pretty_name(model, fform)` and removes the module prefix. A package can also add a method of the one-argument `get_pretty_name(fform)` for its own type, for all strategies. |
 | `warnings_enabled(s)` | `true` | Whether GraphPPL emits optional warnings during model construction (4.10). `Model` forwards it. |
 
 ## Methods that the `@model` macro adds

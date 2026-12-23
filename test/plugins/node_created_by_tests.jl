@@ -117,9 +117,9 @@ end
 
     model = create_model(with_plugins(simple_model(), PluginsCollection(NodeCreatedByPlugin())))
 
-    fnormal = map(label -> GraphPPL.get_factor_data(model, label), filter(as_node(Normal), model))
-    fgamma = map(label -> GraphPPL.get_factor_data(model, label), filter(as_node(Gamma), model))
-    fbeta = map(label -> GraphPPL.get_factor_data(model, label), filter(as_node(Beta), model))
+    fnormal = map(label -> GraphPPL.get_factor_data(model, label), GraphPPL.filter_factors(as_node(Normal), model))
+    fgamma = map(label -> GraphPPL.get_factor_data(model, label), GraphPPL.filter_factors(as_node(Gamma), model))
+    fbeta = map(label -> GraphPPL.get_factor_data(model, label), GraphPPL.filter_factors(as_node(Beta), model))
 
     io = IOBuffer()
 

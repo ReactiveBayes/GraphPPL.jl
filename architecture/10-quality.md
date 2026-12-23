@@ -49,6 +49,6 @@ alternated runs. All 23 cases build graphs of the same size on both versions. 5.
 
 | ID | Requirement | Check |
 |---|---|---|
-| M1 | No code outside a storage implementation reads its fields. | Review. Search for reads of storage fields (for example `.graph`, `.variables`, `.factor_to_variables`) outside `src/storage/`. The GraphViz wrapper in `ext/GraphPPLGraphVizExt.jl` has its own `.graph` field; that is not a storage field. Also search for `.label`: outside `src/storage/` and `src/core/labels.jl`, code uses `node_number(label)` (decision 0014). |
+| M1 | No code outside a storage implementation reads its fields. | Review. Search for reads of storage fields (for example `.graph`, `.variables`, `.factor_to_variables`) outside `src/storage/`. Also search for `.label`: outside `src/storage/` and `src/core/labels.jl`, code uses `node_number(label)` (decision 0014). |
 | M2 | Each contract in section 5 has a conformance test. | Review |
 | M3 | Each design decision has a record in section 9. | Review |

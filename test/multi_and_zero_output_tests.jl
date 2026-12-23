@@ -21,10 +21,10 @@
 
     # The submodel has 1 Normal inside, plus the outer model has 1 Normal => 3 total Normal nodes
     # (two_output_sub creates 2 Normals, main creates 1)
-    @test length(collect(filter(as_node(Normal), model))) === 3
-    @test length(collect(filter(as_variable(:a), model))) === 1
-    @test length(collect(filter(as_variable(:b), model))) === 1
-    @test length(collect(filter(as_variable(:x), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 3
+    @test length(collect(GraphPPL.filter_variables(as_variable(:a), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:b), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === 1
 end
 
 @testitem "Multi-output submodel: three outputs" setup = [TestUtils] begin
@@ -50,10 +50,10 @@ end
     end
 
     # three_output_sub: 3 Normals, main: 1 Normal => 4 Normals total
-    @test length(collect(filter(as_node(Normal), model))) === 4
-    @test length(collect(filter(as_variable(:a), model))) === 1
-    @test length(collect(filter(as_variable(:b), model))) === 1
-    @test length(collect(filter(as_variable(:c), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 4
+    @test length(collect(GraphPPL.filter_variables(as_variable(:a), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:b), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:c), model))) === 1
 end
 
 @testitem "Multi-output submodel: wrong number of LHS variables" setup = [TestUtils] begin
@@ -128,9 +128,9 @@ end
     end
 
     # Each iteration creates 2 Normals -> 3 * 2 = 6
-    @test length(collect(filter(as_node(Normal), model))) === 6
-    @test length(collect(filter(as_variable(:a), model))) === 3
-    @test length(collect(filter(as_variable(:b), model))) === 3
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 6
+    @test length(collect(GraphPPL.filter_variables(as_variable(:a), model))) === 3
+    @test length(collect(GraphPPL.filter_variables(as_variable(:b), model))) === 3
 end
 
 @testitem "Multi-output submodel: named LHS basic" setup = [TestUtils] begin
@@ -154,10 +154,10 @@ end
         return (x = x,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) === 3
-    @test length(collect(filter(as_variable(:out_a), model))) === 1
-    @test length(collect(filter(as_variable(:out_b), model))) === 1
-    @test length(collect(filter(as_variable(:x), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 3
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out_a), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out_b), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === 1
 end
 
 @testitem "Multi-output submodel: named LHS order-invariant" setup = [TestUtils] begin
@@ -182,9 +182,9 @@ end
         return (x = x,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) === 3
-    @test length(collect(filter(as_variable(:out_a), model))) === 1
-    @test length(collect(filter(as_variable(:out_b), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 3
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out_a), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out_b), model))) === 1
 end
 
 @testitem "Multi-output submodel: named LHS in a loop" setup = [TestUtils] begin
@@ -209,9 +209,9 @@ end
         return (x = x,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) === 6
-    @test length(collect(filter(as_variable(:out_a), model))) === 3
-    @test length(collect(filter(as_variable(:out_b), model))) === 3
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 6
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out_a), model))) === 3
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out_b), model))) === 3
 end
 
 @testitem "Multi-output submodel: named LHS invalid interface name" setup = [TestUtils] begin

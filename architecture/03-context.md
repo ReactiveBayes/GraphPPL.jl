@@ -8,14 +8,12 @@ flowchart LR
     rxinfer[RxInfer<br/>inference package]
     reactivemp[ReactiveMP<br/>message passing]
     graphppl[[GraphPPL<br/>model language and factor graph]]
-    bfg[BipartiteFactorGraphs.jl<br/>graph storage]
-    ext[GraphViz, plotting,<br/>Distributions, JLD2<br/>package extensions]
+    ext[Distributions, JLD2<br/>package extensions]
 
     author -- "writes @model functions" --> graphppl
     author -- "calls infer" --> rxinfer
     rxinfer -- "creates models with its strategy and plugins,<br/>reads the factor graph" --> graphppl
     rxinfer -- "builds message passing nodes" --> reactivemp
-    graphppl -- "keeps the graph in" --> bfg
     ext -- "extend" --> graphppl
 ```
 
@@ -39,5 +37,4 @@ flowchart LR
 |---|---|---|
 | Model author | `@model` functions, data, constraints, meta | Error messages, a factor graph (for plots) |
 | RxInfer | A strategy, plugins, the storage type (optional) | A model: the factor graph, the contexts, and the node data |
-| BipartiteFactorGraphs.jl | A bipartite graph with data on the vertices and the edges | Nothing |
 | Package extensions | Visualization, save and load | The public API |

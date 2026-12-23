@@ -588,7 +588,7 @@ end
     end, zref, xref, y)
     @test size(zref) == (2, 2)
 end
-@testitem "filter gives the nodes in the sequence of creation (as in 4.9)" setup = [TestUtils] begin
+@testitem "filter_nodes gives the variables, then the factors, each in the sequence of creation" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model, as_node, as_variable, node_number, get_variables, get_factors, VariableNodeLabel, FactorNodeLabel
 
@@ -599,17 +599,17 @@ end
     end
 
     model = create_model(mixed_order_model())
-    nodes = collect(filter(as_variable() | as_node(), model))
+    nodes = collect(GraphPPL.filter_nodes(as_variable() | as_node(), model))
 
-    # All nodes, variables and factors mixed, in the sequence of creation.
+    # All nodes: the variables, then the factors (decision 0021)
     @test length(nodes) == length(get_variables(model)) + length(get_factors(model))
-    @test issorted(map(node_number, nodes))
-    @test any(n -> n isa VariableNodeLabel, nodes[2:end]) && any(n -> n isa FactorNodeLabel, nodes[1:(end - 1)])
-    @test !issorted(map(n -> n isa FactorNodeLabel, nodes)) # not all variables first
+    @test nodes == [collect(get_variables(model)); collect(get_factors(model))]
+    @test map(node_number, get_variables(model)) == 1:length(get_variables(model))
+    @test map(node_number, get_factors(model)) == 1:length(get_factors(model))
 
     # A single kind keeps the sequence of the storage (S3).
-    @test collect(filter(as_variable(), model)) == collect(get_variables(model))
-    @test collect(filter(as_node(), model)) == collect(get_factors(model))
+    @test collect(GraphPPL.filter_variables(as_variable(), model)) == collect(get_variables(model))
+    @test collect(GraphPPL.filter_factors(as_node(), model)) == collect(get_factors(model))
 end
 
 @testitem "filter can be reversed (last, Iterators.reverse)" setup = [TestUtils] begin
@@ -623,8 +623,8 @@ end
     end
 
     model = create_model(reverse_order_model())
-    nodes = collect(filter(as_variable() | as_node(), model))
-    @test collect(Iterators.reverse(filter(as_variable() | as_node(), model))) == reverse(nodes)
-    @test last(filter(as_node(Normal), model)) == last(collect(filter(as_node(Normal), model)))
-    @test last(filter(as_variable(), model)) == last(collect(filter(as_variable(), model)))
+    nodes = collect(GraphPPL.filter_nodes(as_variable() | as_node(), model))
+    @test collect(Iterators.reverse(GraphPPL.filter_nodes(as_variable() | as_node(), model))) == reverse(nodes)
+    @test last(GraphPPL.filter_factors(as_node(Normal), model)) == last(collect(GraphPPL.filter_factors(as_node(Normal), model)))
+    @test last(GraphPPL.filter_variables(as_variable(), model)) == last(collect(GraphPPL.filter_variables(as_variable(), model)))
 end

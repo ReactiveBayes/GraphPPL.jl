@@ -45,7 +45,7 @@ A hexagon is an abstract type.
 | Plugins | Declare the extra fields that they need. Add data to nodes and edges, and process the complete model. | Built-in plugins, and downstream packages | [`plugins.md`](plugins.md) |
 | Node data | Records for variables, factors, and edges. Each record has a typed store for extra data. The plugins declare the keys of that store. | GraphPPL | [`node-data.md`](node-data.md) |
 
-The extensions (GraphViz, plotting, Distributions, JLD2) are clients of the public API.
+The extensions (Distributions, JLD2) are clients of the public API.
 They are not a layer.
 [`public-api.md`](public-api.md) lists the names that downstream packages can use.
 

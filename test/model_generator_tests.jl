@@ -61,7 +61,7 @@ end
     @test globalobservationref[] isa VariableNodeLabel
     @test GraphPPL.is_data(GraphPPL.get_variable_data(model, globalobservationref[]))
 
-    nnodes = collect(filter(as_node(Normal), model))
+    nnodes = collect(GraphPPL.filter_factors(as_node(Normal), model))
 
     @test length(nnodes) === 1
 
@@ -89,7 +89,7 @@ end
     for a in rand(2), b in rand(2)
         model = create_model(basic_model(inputs = [a, b]))
 
-        betanodes = collect(filter(as_node(Beta), model))
+        betanodes = collect(GraphPPL.filter_factors(as_node(Beta), model))
 
         @test length(betanodes) === 1
 

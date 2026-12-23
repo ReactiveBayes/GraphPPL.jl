@@ -32,20 +32,20 @@
 
     # Check factors
     @test length(flabels) === 3
-    @test length(collect(filter(as_node(Normal), model))) === 2
-    @test length(collect(filter(as_node(Gamma), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 2
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) === 1
 
     # Check variables
     @test length(vlabels) === 7
     @test length(collect(filter(label -> !is_constant(get_variable_data(model, label)), vlabels))) === 3
     @test length(collect(filter(label -> is_constant(get_variable_data(model, label)), vlabels))) === 4
-    @test length(collect(filter(as_variable(:x), model))) === 1
-    @test length(collect(filter(as_variable(:y), model))) === 1
-    @test length(collect(filter(as_variable(:z), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:z), model))) === 1
 
-    @test length(factor_neighbors(model, first(collect(filter(as_variable(:x), model))))) === 2
-    @test length(factor_neighbors(model, first(collect(filter(as_variable(:y), model))))) === 2
-    @test length(factor_neighbors(model, first(collect(filter(as_variable(:z), model))))) === 1
+    @test length(factor_neighbors(model, first(collect(GraphPPL.filter_variables(as_variable(:x), model))))) === 2
+    @test length(factor_neighbors(model, first(collect(GraphPPL.filter_variables(as_variable(:y), model))))) === 2
+    @test length(factor_neighbors(model, first(collect(GraphPPL.filter_variables(as_variable(:z), model))))) === 1
 end
 
 @testitem "Simple model 2" setup = [TestUtils] begin
@@ -66,9 +66,9 @@ end
         return (a = a, b = b, c = c)
     end
 
-    @test length(collect(filter(as_node(Gamma), model))) === 1
-    @test length(collect(filter(as_node(Normal), model))) === 1
-    @test length(collect(filter(as_node(sqrt), model))) === 0 # should be compiled out, c is a constant
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(sqrt), model))) === 0 # should be compiled out, c is a constant
 end
 
 @testitem "Simple model but wrong indexing into a single random variable" setup = [TestUtils] begin
@@ -110,13 +110,13 @@ end
         return (a = a, b = b, c = c, d = d)
     end
 
-    @test length(collect(filter(as_node(Beta), model))) === 1
-    @test length(collect(filter(as_node(Gamma), model))) === 1
-    @test length(collect(filter(as_node(Normal), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
 
-    @test length(filter(label -> is_data(get_variable_data(model, label)), collect(filter(as_variable(), model)))) === 4
-    @test length(filter(label -> is_random(get_variable_data(model, label)), collect(filter(as_variable(), model)))) === 3
-    @test length(filter(label -> is_constant(get_variable_data(model, label)), collect(filter(as_variable(), model)))) === 0
+    @test length(filter(label -> is_data(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(), model)))) === 4
+    @test length(filter(label -> is_random(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(), model)))) === 3
+    @test length(filter(label -> is_constant(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(), model)))) === 0
 end
 
 @testitem "Simple model with lazy data (vector) creation" setup = [TestUtils] begin
@@ -156,21 +156,21 @@ end
             return (T = T, y = y, Σ = Σ)
         end
 
-        @test length(collect(filter(as_node(Beta), model))) === 1
-        @test length(collect(filter(as_node(Normal), model))) === n^2
-        @test length(collect(filter(as_variable(:T), model))) === n^2
-        @test length(collect(filter(as_variable(:Σ), model))) === 1
-        @test length(collect(filter(as_variable(:y), model))) === n
+        @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) === 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === n^2
+        @test length(collect(GraphPPL.filter_variables(as_variable(:T), model))) === n^2
+        @test length(collect(GraphPPL.filter_variables(as_variable(:Σ), model))) === 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) === n
 
         # test that options are preserved
-        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(filter(as_variable(:T), model)))
-        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(filter(as_variable(:y), model)))
-        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(filter(as_variable(:Σ), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(GraphPPL.filter_variables(as_variable(:T), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(GraphPPL.filter_variables(as_variable(:y), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), VariableKindData), collect(GraphPPL.filter_variables(as_variable(:Σ), model)))
 
         # test that indices are of expected shape
-        Tsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:T), model)))
-        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
-        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
+        Tsindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:T), model)))
+        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:Σ), model)))
+        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:y), model)))
 
         @test allunique(Tsindices)
         @test Set(Tsindices) == Set(((i, j) for i in 1:n, j in 1:n))
@@ -275,17 +275,17 @@ end
             return (y = y, Σ = Σ)
         end
 
-        @test length(collect(filter(as_node(Beta), model))) === 1
-        @test length(collect(filter(as_node(Normal), model))) === n
-        @test length(collect(filter(as_variable(:Σ), model))) === 1
-        @test length(collect(filter(as_variable(:y), model))) === n
+        @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) === 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === n
+        @test length(collect(GraphPPL.filter_variables(as_variable(:Σ), model))) === 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) === n
 
         # test that options are preserved
-        @test all(label -> is_kind(get_variable_data(model, label), :data), collect(filter(as_variable(:Σ), model)))
+        @test all(label -> is_kind(get_variable_data(model, label), :data), collect(GraphPPL.filter_variables(as_variable(:Σ), model)))
 
         # test that indices are of expected shape
-        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
-        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
+        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:Σ), model)))
+        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:y), model)))
 
         @test allunique(Σsindices)
         @test Set(Σsindices) == Set([nothing])
@@ -446,18 +446,18 @@ end
     for n in [10, 30, 50, 100, 1000]
         model = create_test_model()
         add_toplevel_model!(model, state_space_model, (n = n,))
-        @test length(collect(filter(as_node(Normal), model))) == 2 * n
-        @test length(collect(filter(as_variable(:x), model))) == n
-        @test length(collect(filter(as_variable(:y), model))) == n
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2 * n
+        @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) == n
+        @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) == n
 
-        @test all(v -> length(factor_neighbors(model, v)) === 3, collect(filter(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
-        @test all(v -> length(factor_neighbors(model, v)) === 2, collect(filter(as_variable(:x), model))[end:end]) # The last entry has degree `2`
+        @test all(v -> length(factor_neighbors(model, v)) === 3, collect(GraphPPL.filter_variables(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
+        @test all(v -> length(factor_neighbors(model, v)) === 2, collect(GraphPPL.filter_variables(as_variable(:x), model))[end:end]) # The last entry has degree `2`
 
-        @test all(v -> length(factor_neighbors(model, v)) === 1, filter(as_variable(:y), model)) # The data entries have degree `1`
+        @test all(v -> length(factor_neighbors(model, v)) === 1, GraphPPL.filter_variables(as_variable(:y), model)) # The data entries have degree `1`
 
-        @test length(collect(filter(as_node(Gamma), model))) == 1
-        @test length(collect(filter(as_variable(:γ), model))) == 1
-        @test all(v -> length(factor_neighbors(model, v)) === n + 1, filter(as_variable(:γ), model)) # The shared variable should have degree `n + 1` (1 for the prior and `n` for the likelihoods)
+        @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) == 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:γ), model))) == 1
+        @test all(v -> length(factor_neighbors(model, v)) === n + 1, GraphPPL.filter_variables(as_variable(:γ), model)) # The shared variable should have degree `n + 1` (1 for the prior and `n` for the likelihoods)
     end
 end
 
@@ -486,20 +486,20 @@ end
             return (y = y, Σ = Σ)
         end
 
-        @test length(collect(filter(as_node(Normal), model))) === 2n
-        @test length(collect(filter(as_variable(:Σ), model))) === 1
-        @test length(collect(filter(as_variable(:y), model))) === n
-        @test length(collect(filter(as_variable(:x), model))) === n
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 2n
+        @test length(collect(GraphPPL.filter_variables(as_variable(:Σ), model))) === 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) === n
+        @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === n
 
         # # test that options are preserved
-        @test all(label -> is_random(get_variable_data(model, label)), collect(filter(as_variable(:x), model)))
-        @test all(label -> is_data(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
-        @test all(label -> is_data(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
+        @test all(label -> is_random(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:x), model)))
+        @test all(label -> is_data(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:y), model)))
+        @test all(label -> is_data(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:Σ), model)))
 
         # # test that indices are of expected shape
-        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:Σ), model)))
-        xsindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:x), model)))
-        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(filter(as_variable(:y), model)))
+        Σsindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:Σ), model)))
+        xsindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:x), model)))
+        ysindices = map((label) -> get_index(get_variable_data(model, label)), collect(GraphPPL.filter_variables(as_variable(:y), model)))
 
         @test allunique(Σsindices)
         @test Set(Σsindices) == Set([nothing])
@@ -511,8 +511,8 @@ end
         @test Set(ysindices) == Set(1:n)
 
         # Test that the `x` variables are connected to 3 nodes (except for the last one)
-        @test all(v -> length(factor_neighbors(model, v)) === 3, collect(filter(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
-        @test all(v -> length(factor_neighbors(model, v)) === 2, collect(filter(as_variable(:x), model))[end:end]) # The last entry has degree `2`
+        @test all(v -> length(factor_neighbors(model, v)) === 3, collect(GraphPPL.filter_variables(as_variable(:x), model))[1:(end - 1)]) # Intermediate entries have degree `3`
+        @test all(v -> length(factor_neighbors(model, v)) === 2, collect(GraphPPL.filter_variables(as_variable(:x), model))[end:end]) # The last entry has degree `2`
     end
 end
 
@@ -562,13 +562,13 @@ end
             return (; y = y)
         end
 
-        @test length(collect(filter(as_node(Normal), model))) == (4 * n) + 7
-        @test length(collect(filter(as_node(exp), model))) == 2 * n
-        @test length(collect(filter(as_node(prod), model))) == 2 * n
-        @test length(collect(filter(as_node(sum), model))) == 2 * n
-        @test length(collect(filter(as_node(Gamma), model))) == 1
-        @test length(collect(filter(as_node(Normal) & as_context(gcv), model))) == 2 * n
-        @test length(collect(filter(as_variable(:x_1), model))) == n + 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == (4 * n) + 7
+        @test length(collect(GraphPPL.filter_factors(as_node(exp), model))) == 2 * n
+        @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) == 2 * n
+        @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) == 2 * n
+        @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) == 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal) & as_context(gcv), model))) == 2 * n
+        @test length(collect(GraphPPL.filter_variables(as_variable(:x_1), model))) == n + 1
     end
 end
 
@@ -591,10 +591,10 @@ end
         return (y = y,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) === 1
-    @test length(collect(filter(as_variable(:y), model))) === 1
-    @test length(collect(filter(as_variable(:x), model))) === 0
-    @test length(collect(filter(as_variable(:z), model))) === 0
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) === 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === 0
+    @test length(collect(GraphPPL.filter_variables(as_variable(:z), model))) === 0
 end
 
 @testitem "Force create a new variable with the `new` syntax" setup = [TestUtils] begin
@@ -639,9 +639,9 @@ end
         return (y = y,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) === 20
-    @test length(collect(filter(as_variable(:x), model))) === 10
-    @test length(collect(filter(as_variable(:y), model))) === 10
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 20
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === 10
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) === 10
 end
 
 @testitem "Anonymous variables should not be created from arithmetical operations on pure constants" setup = [TestUtils] begin
@@ -675,16 +675,16 @@ end
             end
         end
 
-        @test length(collect(filter(as_node(MvNormal), model))) === 11
-        @test length(collect(filter(as_node(InverseWishart), model))) === 1
-        @test length(collect(filter(as_node(Matrix), model))) === 0
-        @test length(collect(filter(as_node(Diagonal), model))) === 0
-        @test length(collect(filter(as_node(ones), model))) === 0
-        @test length(collect(filter(as_node(+), model))) === 0
-        @test length(collect(filter(as_node(-), model))) === 0
-        @test length(collect(filter(as_node(sum), model))) === 0
-        @test length(collect(filter(as_variable(:C), model))) === 1
-        @test length(collect(filter(as_variable(:m), model))) === 1
+        @test length(collect(GraphPPL.filter_factors(as_node(MvNormal), model))) === 11
+        @test length(collect(GraphPPL.filter_factors(as_node(InverseWishart), model))) === 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Matrix), model))) === 0
+        @test length(collect(GraphPPL.filter_factors(as_node(Diagonal), model))) === 0
+        @test length(collect(GraphPPL.filter_factors(as_node(ones), model))) === 0
+        @test length(collect(GraphPPL.filter_factors(as_node(+), model))) === 0
+        @test length(collect(GraphPPL.filter_factors(as_node(-), model))) === 0
+        @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) === 0
+        @test length(collect(GraphPPL.filter_variables(as_variable(:C), model))) === 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:m), model))) === 1
     end
 end
 
@@ -713,12 +713,12 @@ end
     end
 
     # `as_node(Normal)` does take into account the aliasing, so it reports both `NormalMeanPrecision` and `NormalMeanVariance`
-    @test length(collect(filter(as_node(Normal), model))) === 11
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 11
     # The manual search however does indicate that the aliases are resolved and `Normal` node has NOT been created (as intended)
     @test length(collect(filter(label -> get_functional_form(get_factor_data(model, label)) === Normal, collect(get_factors(model))))) === 0
     # Double check the number of `NormalMeanPrecision` and `NormalMeanVariance` nodes
-    @test length(collect(filter(as_node(NormalMeanPrecision), model))) === 7
-    @test length(collect(filter(as_node(NormalMeanVariance), model))) === 4
+    @test length(collect(GraphPPL.filter_factors(as_node(NormalMeanPrecision), model))) === 7
+    @test length(collect(GraphPPL.filter_factors(as_node(NormalMeanVariance), model))) === 4
 end
 
 @testitem "Submodels can be used in the keyword arguments" setup = [TestUtils] begin
@@ -759,12 +759,12 @@ end
             return (y = y,)
         end
 
-    @test length(collect(filter(as_node(MvNormal), model))) === 21
-    @test length(collect(filter(as_node(prod), model))) === 20
+    @test length(collect(GraphPPL.filter_factors(as_node(MvNormal), model))) === 21
+    @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) === 20
 
-    @test length(collect(filter(as_variable(:a), model))) === 0
-    @test length(collect(filter(as_variable(:b), model))) === 0
-    @test length(collect(filter(as_variable(:x), model))) === 10
+    @test length(collect(GraphPPL.filter_variables(as_variable(:a), model))) === 0
+    @test length(collect(GraphPPL.filter_variables(as_variable(:b), model))) === 0
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) === 10
 end
 
 @testitem "Using distribution objects as priors" setup = [TestUtils] begin
@@ -787,8 +787,8 @@ end
         return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data), :y, ydata))
     end
 
-    @test length(collect(filter(as_node(Bernoulli), model))) === 10
-    @test length(collect(filter(as_node(prior), model))) === 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Bernoulli), model))) === 10
+    @test length(collect(GraphPPL.filter_factors(as_node(prior), model))) === 1
 end
 
 @testitem "Equal distribution objects as priors make distinct nodes" setup = [TestUtils] begin
@@ -808,7 +808,7 @@ end
         return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data), :y, 1.0))
     end
 
-    @test length(collect(filter(as_node(Beta(1, 1)), model))) === 2
+    @test length(collect(GraphPPL.filter_factors(as_node(Beta(1, 1)), model))) === 2
     ctx = get_context(model)
     @test GraphPPL.get_factor_node(ctx, Beta(1, 1), 1) != GraphPPL.get_factor_node(ctx, Beta(1, 1), 2)
 end
@@ -924,14 +924,14 @@ end
     model1 = create_model(condition_based_initialization(condition = true))
     model2 = create_model(condition_based_initialization(condition = false))
 
-    @test length(collect(filter(as_variable(:y), model1))) == 1
-    @test length(collect(filter(as_variable(:y), model2))) == 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model1))) == 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model2))) == 1
 
-    @test length(collect(filter(as_node(Normal), model1))) == 1
-    @test length(collect(filter(as_node(Gamma), model1))) == 0
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model1))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model1))) == 0
 
-    @test length(collect(filter(as_node(Normal), model2))) == 0
-    @test length(collect(filter(as_node(Gamma), model2))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model2))) == 0
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model2))) == 1
 end
 
 @testitem "Attempt to trick Julia's parser" setup = [TestUtils] begin
@@ -960,8 +960,8 @@ end
 
     for modelfn in [tricky_model_1, tricky_model_2]
         model_3 = create_model(modelfn())
-        @test length(collect(filter(as_variable(:b), model_3))) == 1
-        @test length(collect(filter(as_node(Normal), model_3))) == 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:b), model_3))) == 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model_3))) == 1
     end
 
     global yy = 1
@@ -980,8 +980,8 @@ end
 
     model_3 = create_model(tricky_model_3())
 
-    @test length(collect(filter(as_variable(:yy), model_3))) == 1
-    @test length(collect(filter(as_node(Normal), model_3))) == 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:yy), model_3))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model_3))) == 1
     # We test here that the `@model` macro does not confuse the global `yy` in the model after model creation
     @test yy === 1
 
@@ -997,9 +997,9 @@ end
 
     model_4 = create_model(model_that_uses_global_variables_1())
 
-    @test length(collect(filter(as_variable(:b), model_4))) == 1
-    @test length(collect(filter(as_node(Normal), model_4))) == 1
-    @test length(collect(filter(as_node(Gamma), model_4))) == 0
+    @test length(collect(GraphPPL.filter_variables(as_variable(:b), model_4))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model_4))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model_4))) == 0
 
     global m = 0.0
     global v = 1.0
@@ -1009,11 +1009,11 @@ end
 
     model_5 = create_model(model_that_uses_global_variables_1())
 
-    @test length(collect(filter(as_variable(:b), model_5))) == 1
-    @test length(collect(filter(as_node(Normal), model_5))) == 1
-    @test length(collect(filter(as_node(Gamma), model_5))) == 0
+    @test length(collect(GraphPPL.filter_variables(as_variable(:b), model_5))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model_5))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model_5))) == 0
 
-    normalnode = first(collect(filter(as_node(Normal), model_5)))
+    normalnode = first(collect(GraphPPL.filter_factors(as_node(Normal), model_5)))
     nodeneighborsproperties = map(v -> GraphPPL.get_variable_data(model_5, v), GraphPPL.variable_neighbors(model_5, normalnode))
 
     @test GraphPPL.is_constant(nodeneighborsproperties[2]) && GraphPPL.get_value(nodeneighborsproperties[2]) === m
@@ -1035,9 +1035,9 @@ end
     end
 
     model = create_model(linreg())
-    @test length(collect(filter(as_node(Normal), model))) == 40
-    @test length(collect(filter(as_node(sum), model))) == 10
-    @test length(collect(filter(as_node(prod), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 40
+    @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) == 10
 
     @model function nested_normal()
         x .~ Normal(fill(0, 10), 1)
@@ -1046,8 +1046,8 @@ end
     end
 
     model = create_model(nested_normal())
-    @test length(collect(filter(as_node(Normal), model))) == 40
-    @test length(collect(filter(as_node(Gamma), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 40
+    @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) == 10
 
     function foo end
     GraphPPL.get_node_behaviour(::TestUtils.TestGraphPPLStrategy, ::typeof(foo)) = GraphPPL.Stochastic()
@@ -1058,7 +1058,7 @@ end
     end
 
     model = create_model(emtpy_broadcast())
-    @test length(collect(filter(as_node(foo), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(foo), model))) == 10
 
     @model function coin_toss(x)
         π ~ Beta(1, 1)
@@ -1067,8 +1067,8 @@ end
     model = create_model(coin_toss()) do model, context
         return (; x = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data), :x, 1:10))
     end
-    @test length(collect(filter(as_node(Bernoulli), model))) == 10
-    @test length(collect(filter(as_node(Beta), model))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Bernoulli), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) == 1
 
     @model function weird_broadcast()
         π ~ Beta(1, 1)
@@ -1100,12 +1100,12 @@ end
         )
     end
 
-    @test length(collect(filter(as_node(Normal), model))) == 12
-    @test length(collect(filter(as_node(sum), model))) == 10
-    @test length(collect(filter(as_node(prod), model))) == 10
-    @test length(collect(filter(as_node(det), model))) == 0
-    @test length(collect(filter(as_node(diagm), model))) == 0
-    @test length(collect(filter(as_node(ones), model))) == 0
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 12
+    @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) == 10
+    @test length(collect(GraphPPL.filter_factors(as_node(det), model))) == 0
+    @test length(collect(GraphPPL.filter_factors(as_node(diagm), model))) == 0
+    @test length(collect(GraphPPL.filter_factors(as_node(ones), model))) == 0
 
     # `xdata` is not passed
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
@@ -1142,8 +1142,8 @@ end
         return (; x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),)
     end
 
-    @test length(collect(filter(as_node(Bernoulli), model))) == 4
-    @test length(collect(filter(as_node(Beta), model))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Bernoulli), model))) == 4
+    @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) == 1
 end
 
 @testitem "Ambiguous broadcasting should give a descriptive error" setup = [TestUtils] begin
@@ -1181,12 +1181,12 @@ end
 
     model = create_model(broadcasting_over_range())
 
-    @test length(collect(filter(as_node(Normal), model))) == 11
-    @test length(collect(filter(as_node(sum), model))) == 9
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 11
+    @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) == 9
 
-    xvariables = collect(filter(as_variable(:x), model))
+    xvariables = collect(GraphPPL.filter_variables(as_variable(:x), model))
 
-    foreach(enumerate(collect(filter(as_node(sum), model)))) do (i, label)
+    foreach(enumerate(collect(GraphPPL.filter_factors(as_node(sum), model)))) do (i, label)
         nodeneighbor_properties = map(v -> get_variable_data(model, v), GraphPPL.variable_neighbors(model, label))
 
         # The first index of the `sum` is xᵢ₊₁
@@ -1213,9 +1213,9 @@ end
     @testset "Test case 1" begin
         model = create_model(complex_ranges_with_begin_end_1())
 
-        @test length(collect(filter(as_node(Normal), model))) == 2
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
 
-        normalnodes = collect(filter(as_node(Normal), model))
+        normalnodes = collect(GraphPPL.filter_factors(as_node(Normal), model))
 
         c_for_y_1 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[1])[3])
         c_for_y_2 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[2])[3])
@@ -1249,9 +1249,9 @@ end
     ]
         model = create_model(modelfn())
 
-        @test length(collect(filter(as_node(Normal), model))) == 2
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
 
-        normalnodes = collect(filter(as_node(Normal), model))
+        normalnodes = collect(GraphPPL.filter_factors(as_node(Normal), model))
 
         c_for_y_1 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[1])[3])
         c_for_y_2 = GraphPPL.get_variable_data(model, GraphPPL.variable_neighbors(model, normalnodes[2])[3])
@@ -1272,8 +1272,8 @@ end
     end
 
     model = create_model(anonymous_variables())
-    @test length(collect(filter(as_node(Normal), model))) == 2
-    @test length(collect(filter(as_variable(VariableNameAnonymous), model))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
+    @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) == 1
 
     # Test whether anonymous variables are created correctly when we pass a deterministic function with stochastic inputs as an argument
 
@@ -1285,8 +1285,8 @@ end
     end
 
     model = create_model(det_anonymous_variables())
-    @test length(collect(filter(as_node(foo), model))) == 2
-    @test length(collect(filter(as_variable(VariableNameAnonymous), model))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(foo), model))) == 2
+    @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) == 1
 end
 
 @testitem "data/const variables should automatically fold when used with anonymous variable and deterministic relationship" setup = [TestUtils] begin
@@ -1323,9 +1323,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 1
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 0
 
             # In this case the `@model` macro should create an anonymous constvar for `f(a, b)`
@@ -1346,9 +1346,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 1
 
             datavars = filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))
             @test length(datavars) === 3
@@ -1364,9 +1364,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 1
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 2
 
             # `a` and `b` are either const or datavars
@@ -1376,9 +1376,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 1
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 2
 
             # `a` and `b` are either const or datavars
@@ -1388,12 +1388,12 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 1
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 1
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 2
 
-            foreach(collect(filter(as_variable(VariableNameAnonymous), model))) do label
+            foreach(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) do label
                 nodeproperties = GraphPPL.get_variable_data(model, label)
                 fform, args = get_value(nodeproperties)
 
@@ -1411,9 +1411,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 3
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 0
 
             constvars = filter(label -> is_constant(get_variable_data(model, label)), collect(get_variables(model)))
@@ -1432,9 +1432,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 3
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 5
 
             # `a` and `b` are either const or datavars
@@ -1444,9 +1444,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 3
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 4
 
             # `a` and `b` are either const or datavars
@@ -1456,9 +1456,9 @@ end
                 return (a = a, b = b)
             end
 
-            @test length(collect(filter(as_node(f), model))) === 0
-            @test length(collect(filter(as_node(Normal), model))) === 1
-            @test length(collect(filter(as_variable(VariableNameAnonymous), model))) === 3
+            @test length(collect(GraphPPL.filter_factors(as_node(f), model))) === 0
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 1
+            @test length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model))) === 3
             @test length(filter(label -> is_data(get_variable_data(model, label)), collect(get_variables(model)))) === 4
         end
     end
@@ -1547,9 +1547,9 @@ end
     end
 
     @testset let model = create_model(begin_end_in_rhs())
-        @test length(collect(filter(as_node(Beta), model))) == 1
-        @test length(collect(filter(as_node(Normal), model))) == 2
-        @test length(collect(filter(as_variable(:s), model))) == 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) == 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
+        @test length(collect(GraphPPL.filter_variables(as_variable(:s), model))) == 1
     end
 
     @model function begin_end_in_lhs()
@@ -1559,9 +1559,9 @@ end
     end
 
     @testset let model = create_model(begin_end_in_lhs())
-        @test length(collect(filter(as_node(Beta), model))) == 1
-        @test length(collect(filter(as_node(Normal), model))) == 2
-        @test length(collect(filter(as_variable(:s), model))) == 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Beta), model))) == 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
+        @test length(collect(GraphPPL.filter_variables(as_variable(:s), model))) == 1
     end
 end
 
@@ -1580,8 +1580,8 @@ end
     end
 
     @testset let model = create_model(scope_twice())
-        @test length(collect(filter(as_node(Normal), model))) == 10
-        @test_broken length(collect(filter(as_variable(:tmp), model))) == 10
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 10
+        @test_broken length(collect(GraphPPL.filter_variables(as_variable(:tmp), model))) == 10
     end
 end
 
@@ -1599,9 +1599,9 @@ end
         return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, [1.0, 1.0]))
     end
 
-    @test length(collect(filter(as_node(MvNormal), model))) == 2
-    @test length(collect(filter(as_variable(:x), model))) == 1
-    @test length(collect(filter(as_variable(:y), model))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(MvNormal), model))) == 2
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) == 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) == 1
 end
 
 @testitem "Node arguments must be unique" setup = [TestUtils] begin
@@ -1735,9 +1735,9 @@ end
         return (in = in, out = out)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) == 3 * 10 + 10 * 16 + 16 * 2
-    @test length(collect(filter(as_variable(:in), model))) == 3
-    @test length(collect(filter(as_variable(:out), model))) == 2
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 3 * 10 + 10 * 16 + 16 * 2
+    @test length(collect(GraphPPL.filter_variables(as_variable(:in), model))) == 3
+    @test length(collect(GraphPPL.filter_variables(as_variable(:out), model))) == 2
 end
 
 @testitem "Comparing variables throws warning" setup = [TestUtils] begin
@@ -1835,9 +1835,9 @@ end
         out = data_label(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data), :out, randn(2))
         return (in = in, out = out)
     end
-    @test length(collect(filter(as_node(Normal), model))) == 253
-    @test length(collect(filter(as_node(dot), model))) == 28
-    @test length(collect(filter(as_variable(:in), model))) == 3
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 253
+    @test length(collect(GraphPPL.filter_factors(as_node(dot), model))) == 28
+    @test length(collect(GraphPPL.filter_variables(as_variable(:in), model))) == 3
 end
 
 @testitem "Constraints over nested models" setup = [TestUtils] begin
@@ -1916,8 +1916,8 @@ end
         return (y = y,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) == 10
-    @test length(collect(filter(as_variable(:y), model))) == 20
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 10
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) == 20
 
     y = GraphPPL.get_variable(GraphPPL.get_context(model), :y)
 
@@ -1966,11 +1966,11 @@ end
             return (y = y,)
         end
 
-        @test length(collect(filter(as_node(Normal), model))) == 2
-        @test length(collect(filter(as_variable(:y), model))) == 1
-        @test length(collect(filter(as_variable(:a), model))) == 1
-        @test length(collect(filter(as_variable(:b), model))) == 1
-        @test length(collect(filter(as_variable(:x), model))) == 0
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
+        @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) == 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:a), model))) == 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:b), model))) == 1
+        @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) == 0
         context = GraphPPL.get_context(model)
         a = GraphPPL.get_variable(context, :a)
         b = GraphPPL.get_variable(context, :b)
@@ -1995,9 +1995,9 @@ end
         return (y = y,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) == 2
-    @test length(collect(filter(as_variable(:y), model))) == 1
-    @test length(collect(filter(as_variable(:x), model))) == 2
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) == 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) == 2
     context = GraphPPL.get_context(model)
     x = GraphPPL.get_variable(context, :x)
     y = GraphPPL.get_variable(context, :y)
@@ -2024,9 +2024,9 @@ end
         return (y = y,)
     end
 
-    @test length(collect(filter(as_node(Normal), model))) == 2
-    @test length(collect(filter(as_variable(:y), model))) == 1
-    @test length(collect(filter(as_variable(:x), model))) == 1
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
+    @test length(collect(GraphPPL.filter_variables(as_variable(:y), model))) == 1
+    @test length(collect(GraphPPL.filter_variables(as_variable(:x), model))) == 1
 end
 
 @testitem "Create empty array" begin
@@ -2111,7 +2111,7 @@ end
     inner_context = first(values(children(context)))
 
     # Both anonymous variables exist as distinct vertices in the graph ...
-    anonymous_in_graph = length(collect(filter(as_variable(VariableNameAnonymous), model)))
+    anonymous_in_graph = length(collect(GraphPPL.filter_variables(as_variable(VariableNameAnonymous), model)))
     @test anonymous_in_graph === 2
 
     # ... and both must be reachable through the context registry, not just the last one
@@ -2199,7 +2199,7 @@ end
     model = create_model(local_in_loop())
     ctx = get_context(model)
 
-    @test length(collect(filter(as_node(Normal), model))) == 6
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 6
     @test all(k -> has_variable(ctx, Symbol(:x_, k)), 1:3)
     @test !has_variable(ctx, :x_4)
     # each `y[i]` depends on its own `x_i`
@@ -2226,7 +2226,7 @@ end
     model = create_model(number_on_lhs()) do model, ctx
         return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, 1.0))
     end
-    @test length(collect(filter(as_node(Normal), model))) == 2
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
 end
 
 @testitem "The duplicate edge error names the variable and the factor (as in 4.9)" setup = [TestUtils] begin

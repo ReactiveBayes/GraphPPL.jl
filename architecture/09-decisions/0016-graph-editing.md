@@ -1,6 +1,6 @@
 # 0016: Model patches for model discovery
 
-- Status: proposed (the direction is agreed, the syntax is open)
+- Status: deferred to a separate effort after 5.0. The hard part is scope: which `mu` a patch changes if a submodel also has a `mu`, and if the patch itself is a submodel with a `mu`.
 - Date: 2026-12-11, revised 2026-12-23
 - Partly supersedes: 0007 (point 2), only if in-place editing (part 2) is accepted
 

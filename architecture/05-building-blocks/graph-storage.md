@@ -73,7 +73,7 @@ Each invariant has an ID. The conformance test has one test set for each ID.
 | S10 | **Type stability.** For concrete `V`, `F`, and `E`, each function returns a type that the compiler can infer. The data functions return exactly `V`, `F`, and `E`. |
 | S11 | **Read-only results.** A caller cannot change the storage through the result of a read function. If a caller tries to change the result (for example with `push!`, `sort!`, or `empty!`), the call throws an error, or it changes only a copy. A result can be a view: it can show the nodes and edges that are added after the read. `BipartiteStorage` returns a `ReadOnlyVector`. |
 | S12 | **Labels from 1.** The number in a label is 1 or more. Label 0 marks an empty slot of a `ResizableArray` (`unassigned_value`, `src/core/labels.jl`). |
-| S13 | **One counter.** The storage numbers the variable and the factor nodes from one shared counter, in the sequence of creation. Thus `node_number` of a node is unique in the storage, and it is larger than the number of each node that was added before it. `filter(predicate, model)` and the plotting extensions use this to give the nodes in the sequence of creation, as 4.9 did. Decision 0021 proposes to remove this invariant. |
+| S13 | Removed by decision 0021. Variables and factors can have separate numbers. |
 
 ## Why the edge order is important (S4)
 

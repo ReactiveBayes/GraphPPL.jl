@@ -71,7 +71,7 @@ end
         for constraint in no_factorization_constraints
             model = create_model(with_plugins(simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraint))))
 
-            @test all(filter(as_node(Normal), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
                 interfaces = TestUtils.edge_names(model, node)
                 @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
                 return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1, 2, 3),)
@@ -117,7 +117,7 @@ end
         for constraint in constraints
             model = create_model(with_plugins(simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraint))))
 
-            @test all(filter(as_node(Normal), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
                 interfaces = TestUtils.edge_names(model, node)
                 @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
                 return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1, 2), (3,))
@@ -163,7 +163,7 @@ end
         for constraint in constraints
             model = create_model(with_plugins(simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraint))))
 
-            @test all(filter(as_node(Normal), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
                 interfaces = TestUtils.edge_names(model, node)
                 @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
                 return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1, 3), (2,))
@@ -209,7 +209,7 @@ end
         for constraint in constraints
             model = create_model(with_plugins(simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraint))))
 
-            @test all(filter(as_node(Normal), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
                 interfaces = TestUtils.edge_names(model, node)
                 @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
                 return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1,), (2, 3))
@@ -275,7 +275,7 @@ end
         for constraint in constraints
             model = create_model(with_plugins(simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraint))))
 
-            @test all(filter(as_node(Normal), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
                 interfaces = TestUtils.edge_names(model, node)
                 @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
                 return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1,), (2,), (3,))
@@ -318,7 +318,7 @@ end
             return (; a, b, c)
         end
 
-        @test all(filter(as_node(Gamma) | as_node(Normal), model)) do node
+        @test all(GraphPPL.filter_nodes(as_node(Gamma) | as_node(Normal), model)) do node
             interfaces = TestUtils.edge_names(model, node)
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) ===
@@ -369,20 +369,20 @@ end
                 return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data, factorized = true), :y, 1:n))
             end
 
-            @test length(collect(filter(as_node(Normal), model))) === 2 * n
-            @test length(collect(filter(as_node(TestUtils.NormalMeanVariance), model))) === n + 1
-            @test length(collect(filter(as_node(TestUtils.NormalMeanPrecision), model))) === n - 1
-            @test length(collect(filter(as_node(prod), model))) === n - 1
-            @test length(collect(filter(as_node(sum), model))) === n - 1
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) === 2 * n
+            @test length(collect(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanVariance), model))) === n + 1
+            @test length(collect(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanPrecision), model))) === n - 1
+            @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) === n - 1
+            @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) === n - 1
 
-            @test all(filter(as_node(TestUtils.NormalMeanVariance), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanVariance), model)) do node
                 # This must be factorized out just because of the implicit constraint for conststs and datavars
                 interfaces = TestUtils.edge_names(model, node)
                 @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
                 return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1,), (2,), (3,))
             end
 
-            @test all(filter(as_node(TestUtils.NormalMeanPrecision), model)) do node
+            @test all(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanPrecision), model)) do node
                 # The test tests that the factorization constraint around the node `x[i] ~ Normal(a * x[i - 1] + b, 1)`
                 # is correctly resolved to structured, since empty constraints do not factorize out this case
                 interfaces = TestUtils.edge_names(model, node)
@@ -398,13 +398,13 @@ end
                 return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data, factorized = true), :y, 1:n))
             end
 
-            @test length(collect(filter(as_node(Normal), model))) == 2 * n
-            @test length(collect(filter(as_node(TestUtils.NormalMeanVariance), model))) === n + 1
-            @test length(collect(filter(as_node(TestUtils.NormalMeanPrecision), model))) === n - 1
-            @test length(collect(filter(as_node(prod), model))) === n - 1
-            @test length(collect(filter(as_node(sum), model))) === n - 1
+            @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2 * n
+            @test length(collect(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanVariance), model))) === n + 1
+            @test length(collect(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanPrecision), model))) === n - 1
+            @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) === n - 1
+            @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) === n - 1
 
-            @test all(filter(as_node(TestUtils.NormalMeanPrecision) | as_node(TestUtils.NormalMeanVariance), model)) do node
+            @test all(GraphPPL.filter_nodes(as_node(TestUtils.NormalMeanPrecision) | as_node(TestUtils.NormalMeanVariance), model)) do node
                 # The test tests that the factorization constraint around the node `x[i] ~ Normal(a * x[i - 1] + b, 1)`
                 # is correctly resolved to mean-field, because `a * x[i - 1] + b` is deterministically linked to `x[i - 1]`, thus 
                 # the interfaces must be factorized out
@@ -463,9 +463,9 @@ end
             return (; a, b, y)
         end
 
-        @test length(collect(filter(as_node(MvNormal), model))) === n - 1
+        @test length(collect(GraphPPL.filter_factors(as_node(MvNormal), model))) === n - 1
 
-        @test all(filter(as_node(MvNormal), model)) do node
+        @test all(GraphPPL.filter_factors(as_node(MvNormal), model)) do node
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             # desired constraints 
             desired = Set([(1, 2), (3,)])
@@ -561,11 +561,11 @@ end
             return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data, factorized = true), :y, 1:n))
         end
 
-        @test length(collect(filter(as_node(Normal), model))) == 2 * n
-        @test length(collect(filter(as_node(prod), model))) === n - 1
-        @test length(collect(filter(as_node(sum), model))) === n - 1
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2 * n
+        @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) === n - 1
+        @test length(collect(GraphPPL.filter_factors(as_node(sum), model))) === n - 1
 
-        @test all(filter(as_node(Normal), model)) do gnode
+        @test all(GraphPPL.filter_factors(as_node(Normal), model)) do gnode
             @test has_extra(TestUtils.node_data(model, gnode), :factorization_constraint_indices)
             # The test tests that the factorization constraint around the node `x[i] ~ Normal(a * x[i - 1] + b, 1)`
             # is correctly resolved to mean-field, because `a * x[i - 1] + b` is deterministically linked to `x[i - 1]`, thus 
@@ -611,9 +611,9 @@ end
             with_plugins(simple_model_for_fform_constraints(), PluginsCollection(VariationalConstraintsPlugin(constraints_posterior)))
         )
 
-        zvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:z), model))
-        xvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:x), model))
-        yvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:y), model))
+        zvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:z), model))
+        xvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:x), model))
+        yvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:y), model))
 
         @test length(zvariables) === 1
         @test length(xvariables) === 1
@@ -637,9 +637,9 @@ end
             with_plugins(simple_model_for_fform_constraints(), PluginsCollection(VariationalConstraintsPlugin(constraints_messages)))
         )
 
-        zvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:z), model))
-        xvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:x), model))
-        yvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:y), model))
+        zvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:z), model))
+        xvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:x), model))
+        yvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:y), model))
 
         @test length(zvariables) === 1
         @test length(xvariables) === 1
@@ -664,9 +664,9 @@ end
             with_plugins(simple_model_for_fform_constraints(), PluginsCollection(VariationalConstraintsPlugin(constraints_both)))
         )
 
-        zvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:z), model))
-        xvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:x), model))
-        yvariables = map(label -> TestUtils.node_data(model, label), filter(as_variable(:y), model))
+        zvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:z), model))
+        xvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:x), model))
+        yvariables = map(label -> TestUtils.node_data(model, label), GraphPPL.filter_variables(as_variable(:y), model))
 
         @test length(zvariables) === 1
         @test length(xvariables) === 1
@@ -707,15 +707,15 @@ end
     model = create_model(with_plugins(TestUtils.simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraints))))
     ctx = GraphPPL.get_context(model)
 
-    for node in filter(GraphPPL.as_variable(:x), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:x), model)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey) == TestUtils.NormalMeanVariance()
         @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey)
     end
-    for node in filter(GraphPPL.as_variable(:y), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:y), model)
         @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey)
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == TestUtils.NormalMeanVariance()
     end
-    for node in filter(GraphPPL.as_variable(:z), model)
+    for node in GraphPPL.filter_variables(GraphPPL.as_variable(:z), model)
         @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMarginalFormConstraintKey)
         @test !has_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey)
     end
@@ -746,7 +746,7 @@ end
     @test has_extra(TestUtils.node_data(model, GraphPPL.get_variable(ctx, :w)[5]), VariationalConstraintsMessagesFormConstraintKey) === false
 
     @test get_extra(TestUtils.node_data(model, GraphPPL.get_variable(ctx, :y)), VariationalConstraintsMarginalFormConstraintKey) == TestUtils.NormalMeanVariance()
-    for node in filter(GraphPPL.as_node(TestUtils.NormalMeanVariance) & GraphPPL.as_context(TestUtils.inner_inner), model)
+    for node in GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.NormalMeanVariance) & GraphPPL.as_context(TestUtils.inner_inner), model)
         @test Tuple.(get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationIndicesKey)) == ((1,), (2, 3))
     end
 
@@ -780,7 +780,7 @@ end
     @test Tuple.(
         get_extra(TestUtils.node_data(model, GraphPPL.get_factor_node(GraphPPL.get_child(ctx, TestUtils.child_model, 1), TestUtils.NormalMeanVariance, 1)), VariationalConstraintsFactorizationIndicesKey)
     ) == ((1, 2), (3,))
-    for node in filter(GraphPPL.as_node(TestUtils.NormalMeanVariance) & GraphPPL.as_context(TestUtils.child_model), model)
+    for node in GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.NormalMeanVariance) & GraphPPL.as_context(TestUtils.child_model), model)
         @test Tuple.(get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationIndicesKey)) == ((1, 2), (3,))
     end
 
@@ -864,7 +864,7 @@ end
         )
 
         # Gamma and Beta are factorized as well because they use the constants
-        @test all(filter(as_node(Normal) | as_node(Gamma) | as_node(Beta), model)) do node
+        @test all(GraphPPL.filter_nodes(as_node(Normal) | as_node(Gamma) | as_node(Beta), model)) do node
             interfaces = TestUtils.edge_names(model, node)
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === (map(i -> (i,), 1:length(interfaces))...,)
@@ -884,14 +884,14 @@ end
         )
 
         # Gamma and Beta are factorized as well because they use the constants
-        @test all(filter(as_node(Gamma) | as_node(Beta), model)) do node
+        @test all(GraphPPL.filter_nodes(as_node(Gamma) | as_node(Beta), model)) do node
             interfaces = TestUtils.edge_names(model, node)
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === (map(i -> (i,), 1:length(interfaces))...,)
         end
 
         # Normal here should use full joint here as no constraints were passed in the constructor
-        @test all(filter(as_node(Normal), model)) do node
+        @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
             interfaces = TestUtils.edge_names(model, node)
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1, 2, 3),)
@@ -946,11 +946,11 @@ end
             return (; y = data_label(model, context, VariableNodeCreationOptions(kind = :data, factorized = false), :y, ydata))
         end
 
-        @test length(collect(filter(as_node(Normal), model))) == 21
-        @test length(collect(filter(as_node(Gamma), model))) == 2
+        @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 21
+        @test length(collect(GraphPPL.filter_factors(as_node(Gamma), model))) == 2
 
         # Normal here should use structured factorization here
-        @test all(filter(as_node(Normal), model)) do node
+        @test all(GraphPPL.filter_factors(as_node(Normal), model)) do node
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             # Even though `y` is a data variable, it is not factorized at the construction with `factorized = false`
             return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) === ((1, 2), (3,))
@@ -964,7 +964,7 @@ end
 
     for model_fform in TestUtils.ModelsInTheZooWithoutArguments
         model = create_model(with_plugins(model_fform(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(MeanField()))))
-        for node in filter(as_node(), model)
+        for node in GraphPPL.filter_factors(as_node(), model)
             node_data = TestUtils.node_data(model, node)
             @test GraphPPL.get_extra(node_data, :factorization_constraint_indices) ==
                 Tuple([[i] for i in 1:(length(GraphPPL.factor_neighbor_data(model, node)))])
@@ -982,7 +982,7 @@ end
         model = create_model(
             with_plugins(model_fform(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(BetheFactorization())))
         )
-        for node in filter(as_node(), model)
+        for node in GraphPPL.filter_factors(as_node(), model)
             node_data = TestUtils.node_data(model, node)
             neighbors_data = GraphPPL.factor_neighbor_data(model, node)
             factorized_neighbors = is_factorized.(neighbors_data)
@@ -1014,7 +1014,7 @@ end
     model = create_model(
         with_plugins(model_with_default_constraints(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin()))
     )
-    for node in filter(as_node(), model)
+    for node in GraphPPL.filter_factors(as_node(), model)
         node_data = TestUtils.node_data(model, node)
         @test GraphPPL.get_extra(node_data, :factorization_constraint_indices) ==
             Tuple([[i] for i in 1:(length(GraphPPL.factor_neighbor_data(model, node)))])
@@ -1051,8 +1051,8 @@ end
                 with_plugins(TestUtils.mixture(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints)))
             )
 
-            @test length(collect(filter(as_node(TestUtils.Mixture), model))) === 1
-            for node in filter(as_node(TestUtils.Mixture), model)
+            @test length(collect(GraphPPL.filter_factors(as_node(TestUtils.Mixture), model))) === 1
+            for node in GraphPPL.filter_factors(as_node(TestUtils.Mixture), model)
                 node_data = TestUtils.node_data(model, node)
                 @test Tuple.(GraphPPL.get_extra(node_data, :factorization_constraint_indices)) == ((1, 2, 3, 4, 5, 6, 7, 8, 9),)
             end
@@ -1072,14 +1072,14 @@ end
             model = create_model(
                 with_plugins(TestUtils.mixture(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints)))
             )
-            for node in filter(as_node(), model)
+            for node in GraphPPL.filter_factors(as_node(), model)
                 node_data = TestUtils.node_data(model, node)
                 @test GraphPPL.get_extra(node_data, :factorization_constraint_indices) ==
                     Tuple([[i] for i in 1:(length(GraphPPL.factor_neighbor_data(model, node)))])
             end
 
-            @test length(collect(filter(as_node(TestUtils.Mixture), model))) === 1
-            for node in filter(as_node(TestUtils.Mixture), model)
+            @test length(collect(GraphPPL.filter_factors(as_node(TestUtils.Mixture), model))) === 1
+            for node in GraphPPL.filter_factors(as_node(TestUtils.Mixture), model)
                 node_data = TestUtils.node_data(model, node)
                 @test Tuple.(GraphPPL.get_extra(node_data, :factorization_constraint_indices)) ==
                     ((1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,))
@@ -1111,7 +1111,7 @@ end
 
     model = create_model(with_plugins(main_model(), GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(constraints))))
 
-    @test length(collect(filter(as_node(Normal), model))) == 11
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 11
 end
 
 @testitem "inline constraints on submodel calls" setup = [TestUtils] begin

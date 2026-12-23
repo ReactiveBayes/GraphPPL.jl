@@ -34,6 +34,8 @@ The `x ~ X` expression can be read as $x$ _sampled from_ $X$. For example, if we
 @model function example()
     x ~ Normal(0, 1)
 end
+
+GraphPPL.model_view(example())
 ```
 
 We can also define multiple random variables in the same model:
@@ -43,6 +45,8 @@ We can also define multiple random variables in the same model:
     x ~ Normal(0, 1)
     y ~ Normal(0, 1)
 end
+
+GraphPPL.model_view(example())
 ```
 
 or use our newly defined random variables as parameters for other distributions:
@@ -52,6 +56,8 @@ or use our newly defined random variables as parameters for other distributions:
     x ~ Normal(0, 1)
     y ~ Normal(x, 1)
 end
+
+GraphPPL.model_view(example())
 ```
 
 We can also use the `:=` operator to define deterministic relations:
@@ -62,20 +68,24 @@ We can also use the `:=` operator to define deterministic relations:
     y ~ Normal(x, 1)
     z := x + y
 end
-``` 
 
-Note that a deterministic function, when called with known parameters, will not materialize in the factor graph, but will instead compile out and return the result. To illustrate this: 
+GraphPPL.model_view(example())
+```
+
+A deterministic function of known values does not need a node in the factor graph. Use the ordinary assignment `=` for it:
 
 ```@example getting-started
 @model function example()
-    μ := 1 + 2
+    μ = 1 + 2
     x ~ Normal(μ, 1)
     y ~ Normal(x, 1)
     z := x + y
 end
+
+GraphPPL.model_view(example())
 ```
 
-In the above example, the `μ := 1 + 2` line will not materialize in the factor graph, and instead will instantiate the variable `μ` with the value `3`. However, since `x` and `y` are random variables, the `+` operator will materialize in the factor graph.
+Here `μ` is the number `3`, and the picture shows it as a constant of the first `Normal` factor. The variables `x` and `y` are random, so `x + y` is a factor. The statement `μ := 1 + 2` throws an error, because `:=` makes a factor and this one has no random variable.
 
 ## Inputs and interfaces
 
@@ -87,6 +97,8 @@ In `GraphPPL`, we can feed data and interfaces into the model through the functi
         x[i] ~ Normal(0, 1)
     end
 end
+
+GraphPPL.model_view(example(); x = rand(10))
 ```
 
 Alternatively, we can use the broadcasting syntax from Julia, extended to work with the `~` operator:
@@ -95,6 +107,8 @@ Alternatively, we can use the broadcasting syntax from Julia, extended to work w
 @model function example(x)
     x .~ Normal(0, 1)
 end
+
+GraphPPL.model_view(example(); x = rand(10))
 ```
 
 Note that interfaces do not need to be random variables; this distinction will be made during model construction. Until a variable is used as an input to a stochastic node, it will be treated as a regular variable. This allows us to write models that take in both data and parameters:
@@ -107,6 +121,8 @@ Note that interfaces do not need to be random variables; this distinction will b
         x ~ recursive_model(depth = depth - 1)
     end
 end
+
+GraphPPL.model_view(recursive_model(depth = 2); x = 1.0)
 ```
 
 Here, `x` is treated as a random variable since it is connected to a `Normal` node. However, `depth` is only used as a hyperparameter to define model structure and is not connected to any stochastic nodes, so it is treated as a regular variable. In this recursive model we also get to see nested models in action: the `recursive_model` is used as a submodel of itself. More on this in the [Nested Models](#nested-models) section.
@@ -139,17 +155,17 @@ model = GraphPPL.create_model(coin_toss()) do model, context
         x = GraphPPL.data_label(model, context, GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData), :x, data_for_x)
     )
 end
-nothing #hide
 ```
 
 ## Visualizing the model
 
-`GraphPPL` has a package extension that adds a method of `GraphPlot.gplot` to visualize the factor graph of a model. This requires the `GraphPlot` and `Cairo` packages to be installed. To visualize the `coin_toss` model, we can run:
+A model shows itself as a picture, as above. To see the picture without the call to [`GraphPPL.create_model`](@ref), give the data to [`GraphPPL.model_view`](@ref):
 
 ```@example getting-started
-using GraphPlot, Cairo
-GraphPlot.gplot(model)
+GraphPPL.model_view(coin_toss(); x = data_for_x)
 ```
+
+The page [Visualization](@ref visualization) explains the picture and its options.
 
 ## Syntax Guide
 

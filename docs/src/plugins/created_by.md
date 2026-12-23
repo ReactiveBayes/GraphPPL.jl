@@ -27,7 +27,6 @@ model = GraphPPL.create_model(
         GraphPPL.PluginsCollection(GraphPPL.NodeCreatedByPlugin())
     )
 )
-nothing #hide
 ```
 
 We can now read the `:created_by` extra field for each individual node to see the expression that has created it.

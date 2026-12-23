@@ -147,11 +147,6 @@ function test_graph_storage_conformance(S)
             unknown_f = last(collect(get_factors(other)))
             @test_throws Exception add_edge!(s, unknown_v, f, E(:out))
             @test_throws Exception add_edge!(s, v, unknown_f, E(:out))
-            # A label of the other kind: the number of a factor in a `VariableNodeLabel`, and the reverse (S13: one counter)
-            wrong_v = VariableNodeLabel(node_number(f))
-            wrong_f = FactorNodeLabel(node_number(v))
-            @test_throws Exception add_edge!(s, wrong_v, f, E(:out))
-            @test_throws Exception add_edge!(s, v, wrong_f, E(:out))
             @test num_edges(s) == 0
             @test isempty(collect(factor_neighbors(s, v)))
             @test isempty(collect(variable_neighbors(s, f)))
@@ -254,18 +249,6 @@ function test_graph_storage_conformance(S)
             @test collect(variable_neighbors(s, fs[1])) == vs[1:2]
             @test collect(factor_neighbors(s, vs[1])) == fs
             @test num_variables(s) == 3 && num_factors(s) == 2 && num_edges(s) == 3
-        end
-
-        @testset "S13: one counter in the sequence of creation" begin
-            s = conformance_storage(S)
-            labels = Union{VariableNodeLabel, FactorNodeLabel}[]
-            for i in 1:6
-                push!(labels, isodd(i) ? add_variable!(s, V(i, "")) : add_factor!(s, F(i)))
-                i % 3 == 0 && push!(labels, add_factor!(s, F(10 + i)))
-            end
-            numbers = map(node_number, labels)
-            @test allunique(numbers)
-            @test issorted(numbers; lt = <)
         end
 
         @testset "S12: labels from 1" begin

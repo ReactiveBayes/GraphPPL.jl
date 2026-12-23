@@ -142,12 +142,12 @@ Contract: [`dsl.md`](dsl.md). Source: `src/dsl/model_macro.jl`, `src/dsl/macro_u
 
 ## Visualization and save
 
-Source: `ext/GraphPPLGraphVizExt.jl`, `ext/GraphPPLPlottingExt.jl`, `ext/GraphPPLJLD2Ext.jl`.
+Source: `src/visualization/`, `ext/GraphPPLJLD2Ext.jl`.
 
 | Name | Load | Description |
 |---|---|---|
-| `GraphViz.load(model; strategy = :simple or :bfs, ...)` | `using GraphViz` | A drawing of the model. The names of the factor nodes come from `get_pretty_name(model, fform)`. |
-| `GraphPlot.gplot(model)`, `GraphPlot.gplot(model, around; depth = 1)` | `using GraphPlot` (and its dependencies) | A drawing with GraphPlot.jl |
+| `show` of a `Model` or a `ModelView` | - | An interactive picture (HTML), an SVG picture, or text. The names of the factor nodes come from `get_pretty_name(model, fform)`. |
+| `model_view(model)`, `model_view(generator; data...)`, `mermaid(view)` | - | The data of the picture, and a Mermaid flowchart |
 | `savegraph(file, model)`, `loadgraph(file, Model)` | `using JLD2` | Save and load the complete model (decision 0008) |
 
 ## Internal names

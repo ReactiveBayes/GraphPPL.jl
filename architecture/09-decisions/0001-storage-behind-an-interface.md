@@ -1,6 +1,6 @@
 # 0001: Put the graph storage behind an interface
 
-- Status: accepted
+- Status: accepted. 0021 replaces the BipartiteFactorGraphs implementation with plain vectors.
 - Date: 2026-12-08
 
 ## Context

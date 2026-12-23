@@ -64,47 +64,27 @@ as_variable() = IsVariableNode()
 as_context(any; children = false) = SubmodelPredicate{any, typeof(static(children))}()
 
 """
-    CreationOrderNodes(variables, factors)
+    filter_variables(predicate, model)
 
-All nodes of a model, variables and factors mixed, in the sequence of creation (as `labels(model)` in 4.9).
-Each input is in the sequence of creation (storage invariant S3), and the node numbers come from one shared counter (S13),
-so the iterator merges the two sequences by `node_number`. It allocates nothing.
+An iterator of the labels of the variable nodes that match `predicate`, in the sequence of creation. Examples of a predicate:
+`as_variable(:x)`, `as_context(submodel)`, and combinations with `&` and `|`. See also [`filter_factors`](@ref) and [`filter_nodes`](@ref).
 """
-struct CreationOrderNodes{V, F}
-    variables::V
-    factors::F
-end
+filter_variables(predicate::AbstractModelFilterPredicate, model::Model) =
+    Iterators.filter(label -> apply(predicate, model, label), get_variables(model))
 
-Base.IteratorSize(::Type{<:CreationOrderNodes}) = Base.HasLength()
-Base.length(nodes::CreationOrderNodes) = length(nodes.variables) + length(nodes.factors)
-Base.eltype(::Type{<:CreationOrderNodes}) = Union{VariableNodeLabel, FactorNodeLabel}
+"""
+    filter_factors(predicate, model)
 
-function Base.iterate(nodes::CreationOrderNodes, state = (iterate(nodes.variables), iterate(nodes.factors)))
-    vnext, fnext = state
-    if vnext === nothing && fnext === nothing
-        return nothing
-    elseif fnext === nothing || (vnext !== nothing && node_number(vnext[1]) < node_number(fnext[1]))
-        return vnext[1], (iterate(nodes.variables, vnext[2]), fnext)
-    else
-        return fnext[1], (vnext, iterate(nodes.factors, fnext[2]))
-    end
-end
+An iterator of the labels of the factor nodes that match `predicate`, in the sequence of creation. Examples of a predicate:
+`as_node(Normal)`, `as_context(submodel)`, and combinations with `&` and `|`. See also [`filter_variables`](@ref) and [`filter_nodes`](@ref).
+"""
+filter_factors(predicate::AbstractModelFilterPredicate, model::Model) =
+    Iterators.filter(label -> apply(predicate, model, label), get_factors(model))
 
-# Reverse iteration (for example `last(filter(predicate, model))`, as in 4.9): merge from the end, the larger number first.
-function Base.iterate(
-    r::Iterators.Reverse{<:CreationOrderNodes},
-    state = (iterate(Iterators.reverse(r.itr.variables)), iterate(Iterators.reverse(r.itr.factors)))
-)
-    vnext, fnext = state
-    if vnext === nothing && fnext === nothing
-        return nothing
-    elseif fnext === nothing || (vnext !== nothing && node_number(vnext[1]) > node_number(fnext[1]))
-        return vnext[1], (iterate(Iterators.reverse(r.itr.variables), vnext[2]), fnext)
-    else
-        return fnext[1], (vnext, iterate(Iterators.reverse(r.itr.factors), fnext[2]))
-    end
-end
+"""
+    filter_nodes(predicate, model)
 
-function Base.filter(predicate::AbstractModelFilterPredicate, model::Model)
-    return Iterators.filter(something -> apply(predicate, model, something), CreationOrderNodes(get_variables(model), get_factors(model)))
-end
+An iterator of the labels of all nodes that match `predicate`: first the variables, then the factors, each in the sequence of creation.
+"""
+filter_nodes(predicate::AbstractModelFilterPredicate, model::Model) =
+    Iterators.filter(label -> apply(predicate, model, label), Iterators.flatten((get_variables(model), get_factors(model))))

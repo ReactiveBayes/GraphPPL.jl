@@ -1,0 +1,235 @@
+@testitem "StatementInfo: the macro records the statement, the line, and the loops" begin
+    using Distributions
+    import GraphPPL: @model, create_model, with_plugins, PluginsCollection, NodeStatementPlugin, NodeCreatedByPlugin, get_factors, get_factor_data, get_extra
+
+    @model function statement_model(n)
+        x[1] ~ Normal(0, 1)
+        for i in 2:n
+            for j in 1:1
+                x[i] ~ Normal(x[i - 1] + 1, 1) where {created = true}
+            end
+        end
+    end
+
+    model = create_model(with_plugins(statement_model(n = 3), PluginsCollection(NodeStatementPlugin(), NodeCreatedByPlugin())))
+    data = [get_factor_data(model, f) for f in get_factors(model)]
+    statements = [get_extra(d, :statement) for d in data]
+    @test statements[1].id == 1 && isempty(statements[1].loops)
+    # The node `+` of the nested call and the node `Normal` have the same statement, in each iteration
+    @test length(statements) == 5
+    @test allequal(statements[2:end])
+    @test statements[2].loops == ["i in 2:n", "j in 1:1"]
+    @test statements[2].line == statements[1].line + 3
+    @test statements[2].model === :statement_model
+    # The option is not part of the code that the user sees
+    @test repr(get_extra(data[1], :created_by)) == "x[1] ~ Normal(0, 1)"
+    @test !any(d -> occursin("statement", repr(get_extra(d, :created_by))), data)
+end
+
+@testitem "model_view puts repeated nodes together" begin
+    using Distributions
+    import GraphPPL: @model, create_model, with_plugins, PluginsCollection, NodeStatementPlugin, model_view, mermaid, title, caption, subtitle
+
+    @model function noisy(y, x)
+        s ~ Gamma(1.0, 1.0)
+        y ~ Normal(x, s)
+    end
+    @model function view_chain(n)
+        x[1] ~ Normal(0.0, 1.0)
+        for i in 2:n
+            x[i] ~ Normal(x[i - 1], 2.0)
+        end
+        for i in 1:n
+            y[i] ~ noisy(x = x[i])
+        end
+    end
+
+    view_of(n) = model_view(create_model(with_plugins(view_chain(n = n), PluginsCollection(NodeStatementPlugin()))))
+    view = view_of(10)
+    # The first step, the step of the loop, and the variable of the earlier step are different nodes
+    @test issetequal(filter(!=("Normal"), map(title, view.nodes)), ["x[1]", "x[i]", "x[i - 1]", "Gamma", "s", "y[i]"])
+    chain = only(filter(n -> occursin("x[i - 1]", n.code), view.nodes))
+    @test chain.count == 9
+    @test caption(chain) == "× 9  for i in 2:n"
+    @test subtitle(chain) == "σ = 2.0"
+    @test subtitle(only(filter(n -> n.label == "x[i]", view.nodes))) == "x[2:10]"
+    @test only(filter(n -> n.label == "s", view.nodes)).submodel == "noisy"
+    @test only(filter(n -> n.label == "Gamma", view.nodes)).loops == ["i in 1:n"]
+    # The size of the view does not depend on the size of the model
+    @test length(view_of(1000).nodes) == length(view.nodes)
+    @test length(view_of(1000).edges) == length(view.edges)
+
+    # Without the plugin the view still works, but it does not know the statements outside the submodels
+    plain = model_view(create_model(view_chain(n = 10)))
+    @test all(n -> isempty(n.code), plain.nodes)
+    @test length(plain.nodes) <= length(view.nodes)
+
+    text = mermaid(view)
+    @test startswith(text, "flowchart TD")
+    @test count("subgraph", text) == count(==("  end"), split(text, '\n')) == 2
+    @test count("-.->", text) == 2 # from the first step, and from one step to the next
+end
+
+@testitem "model_view: time goes from the left to the right" begin
+    using Distributions
+    import GraphPPL: @model, create_model, with_plugins, PluginsCollection, NodeStatementPlugin, model_view, title, layout, time_rows, svg_node_size
+
+    # The titles of the variables in the rows, and a check of the positions
+    function rows_of(generator)
+        view = model_view(create_model(with_plugins(generator, PluginsCollection(NodeStatementPlugin()))))
+        plan = layout(view, svg_node_size)
+        rows = time_rows(view)
+        for row in rows
+            @test allequal(plan.y[row])
+            @test issorted(plan.x[row])
+        end
+        @test all(isfinite, plan.x) && all(isfinite, plan.y)
+        for i in eachindex(view.nodes), j in 1:(i - 1) # no node is on another node
+            dx, dy = abs(plan.x[i] - plan.x[j]), abs(plan.y[i] - plan.y[j])
+            @test dx >= (plan.sizes[i][1] + plan.sizes[j][1]) / 2 || dy >= (plan.sizes[i][2] + plan.sizes[j][2]) / 2
+        end
+        return [[title(view.nodes[i]) for i in row if view.nodes[i].kind !== :factor] for row in rows]
+    end
+
+    @model function first_order(n)
+        x[1] ~ Normal(0.0, 1.0)
+        for t in 2:n
+            x[t] ~ Normal(x[t - 1], 1.0)
+        end
+    end
+    @test rows_of(first_order(n = 10)) == [["x[1]", "x[t - 1]", "x[t]"]]
+
+    @model function shifted(n)
+        x[1] ~ Normal(0.0, 1.0)
+        for t in 1:n
+            x[t + 1] ~ Normal(x[t], 1.0)
+        end
+    end
+    @test rows_of(shifted(n = 10)) == [["x[1]", "x[t]", "x[t + 1]"]]
+
+    @model function second_order(n)
+        x[1] ~ Normal(0.0, 1.0)
+        x[2] ~ Normal(x[1], 1.0)
+        for t in 3:n
+            x[t] ~ Normal(x[t - 1], x[t - 2])
+        end
+    end
+    row = only(rows_of(second_order(n = 10)))
+    @test issetequal(row, ["x[1]", "x[2]", "x[t - 2]", "x[t - 1]", "x[t]"])
+    @test last(row) == "x[t]"
+
+    # The two calls of `*` in one statement are different nodes
+    @model function autoregressive(n)
+        x[1] ~ Normal(0.0, 1.0)
+        x[2] ~ Normal(x[1], 1.0)
+        for t in 3:n
+            x[t] ~ Normal(0.5 * x[t - 1] + 0.3 * x[t - 2], 1.0)
+        end
+    end
+    row = only(rows_of(autoregressive(n = 10)))
+    @test issubset(["x[1]", "x[2]", "x[t - 2]", "x[t - 1]", "x[t]"], row)
+    @test last(row) == "x[t]"
+    view = model_view(create_model(with_plugins(autoregressive(n = 10), PluginsCollection(NodeStatementPlugin()))))
+    @test [n.count for n in view.nodes if n.label == "*"] == [8, 8]
+
+    # Two variables in one recursion: only `z[t - 1]` is of an earlier step
+    @model function coupled(n)
+        z[1] ~ Normal(0.0, 1.0)
+        for t in 2:n
+            x[t] ~ Normal(z[t - 1], 1.0)
+            z[t] ~ Normal(x[t], 1.0)
+        end
+    end
+    @test rows_of(coupled(n = 10)) == [["z[1]", "z[t - 1]", "x[t]", "z[t]"]]
+
+    # A loop without a recursion has no row
+    @model function independent(n)
+        m ~ Normal(0.0, 1.0)
+        for i in 1:n
+            y[i] ~ Normal(m, 1.0)
+        end
+    end
+    @test isempty(rows_of(independent(n = 10)))
+
+    @model function nested(n)
+        for i in 1:n
+            x[i, 1] ~ Normal(0.0, 1.0)
+            for t in 2:n
+                x[i, t] ~ Normal(x[i, t - 1], 1.0)
+            end
+        end
+    end
+    @test only(rows_of(nested(n = 5)))[(end - 1):end] == ["x[i, t - 1]", "x[i, t]"]
+end
+
+@testitem "A model shows as SVG and as text" begin
+    using Distributions
+    import GraphPPL: @model, create_model
+
+    @model function shown_model()
+        x ~ Normal(0.0, 1.0)
+        y ~ Normal(x, 1.0)
+    end
+    @model function empty_model() end
+
+    svg = MIME"image/svg+xml"()
+    model = create_model(shown_model())
+    @test showable(svg, model)
+    picture = repr(svg, model)
+    @test startswith(picture, "<svg") && endswith(picture, "</svg>")
+    @test !occursin("NaN", picture) && !occursin("Inf", picture)
+    @test occursin("random", repr(MIME"text/plain"(), model))
+    @test repr(model) == "Model(5 variables, 2 factors, 6 edges)"
+    @test startswith(repr(svg, create_model(empty_model())), "<svg")
+
+    # The interactive picture has the same SVG. Two pictures on one page have different ids.
+    html = MIME"text/html"()
+    @test showable(html, model)
+    window = repr(html, model)
+    @test occursin(picture, window)
+    @test !occursin("\"ID\"", window)
+    @test match(r"id=\"(gppl-view[^\"]*)", window)[1] != match(r"id=\"(gppl-view[^\"]*)", repr(html, model))[1]
+
+    withenv("GRAPHPPL_DISPLAY_MODEL" => "false") do
+        @test !showable(svg, model)
+        @test !showable(html, model)
+    end
+end
+
+@testitem "Pictures of the models of the test suite" setup = [TestUtils] begin
+    import GraphPPL: create_model
+
+    for modelfn in TestUtils.ModelsInTheZooWithoutArguments
+        model = create_model(modelfn())
+        picture = repr(MIME"image/svg+xml"(), GraphPPL.model_view(model))
+        @test endswith(picture, "</svg>") && !occursin("NaN", picture)
+        @test repr(MIME"text/plain"(), model) isa String
+    end
+end
+
+@testitem "model_view: a function of data has an edge from the data, and a generator needs no plugin" begin
+    import GraphPPL: @model, model_view, title, with_statements, with_plugins, PluginsCollection, NodeStatementPlugin
+
+    using Distributions
+
+    @model function scaled(y, z, w)
+        for i in eachindex(y)
+            y[i] ~ Normal(2 * z + w, 1.0)
+        end
+    end
+
+    view = model_view(scaled(); y = rand(5), z = 1.0, w = 2.0)
+    named(name) = findfirst(node -> title(node) == name, view.nodes)
+    @test named("2 * z") !== nothing
+    @test any(e -> e.from == named("z") && e.to == named("2 * z"), view.edges)
+    @test any(e -> e.from == named("2 * z") && e.to == named("… + w"), view.edges)
+    @test any(e -> e.from == named("w") && e.to == named("… + w"), view.edges)
+    @test view.nodes[named("Normal")].count == 5
+    @test only(view.nodes[named("Normal")].loops) == "i in eachindex(y)"
+    # Each node with data has a connection
+    @test all(i -> any(e -> e.from == i || e.to == i, view.edges), eachindex(view.nodes))
+
+    generator = with_plugins(scaled(), PluginsCollection(NodeStatementPlugin()))
+    @test with_statements(generator) === generator
+    @test length(model_view(generator; y = rand(5), z = 1.0, w = 2.0).nodes) == length(view.nodes)
+end

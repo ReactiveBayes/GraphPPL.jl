@@ -120,9 +120,9 @@ end
         FactorMetaDescriptor(TestUtils.NormalMeanVariance, (IndexedVariable(:x, nothing), IndexedVariable(:y, nothing))), SomeMeta()
     )
     apply_meta!(model, context, metadata)
-    node = last(filter(as_node(TestUtils.NormalMeanVariance), model))
+    node = last(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanVariance), model))
     @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
-    node = first(filter(as_node(TestUtils.NormalMeanVariance), model))
+    node = first(GraphPPL.filter_factors(as_node(TestUtils.NormalMeanVariance), model))
     @test !has_extra(TestUtils.node_data(model, node), :meta)
 
     # Test apply for a FactorMeta over a single factor where variables are not specified

@@ -67,7 +67,7 @@ get_default_parametrization(strategy::AbstractStrategy, nodetype, fform, rhs) = 
 
     get_pretty_name(fform)
 
-The name of a factor node in plots (the GraphViz extension). Optional: a strategy can add a method for its own
+The name of a factor node in pictures. Optional: a strategy can add a method for its own
 node names. The default calls the one-argument method, which gives `string(fform)`. The one-argument method can
 be extended for a type, independent of the strategy (as `prettyname(fform)` in 4.9).
 """

@@ -42,6 +42,9 @@ end
 end
 
 model = GraphPPL.create_model(GraphPPL.with_plugins(colored_model(), GraphPPL.PluginsCollection(ColorPlugin())))
+```
+
+```@example plugin-overview
 node = GraphPPL.get_factor_node(GraphPPL.get_context(model), Normal, 1)
 GraphPPL.get_extra(GraphPPL.get_factor_data(model, node), :color)
 ```

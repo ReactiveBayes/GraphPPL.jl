@@ -31,9 +31,8 @@ end
 """
     node_number(label::Union{VariableNodeLabel, FactorNodeLabel})
 
-The number of a node. The storage numbers the variable and the factor nodes from one shared counter, from 1, in the
-sequence of creation (storage invariants S12 and S13). Thus the number of a node is unique in the model, and sorting
-nodes by their numbers gives the sequence of creation.
+The number of a node. It starts at 1 (storage invariant S12) and is unique for the nodes of one kind: a variable and a factor
+can have the same number (decision 0021).
 """
 node_number(label::VariableNodeLabel) = label.label
 node_number(label::FactorNodeLabel) = label.label

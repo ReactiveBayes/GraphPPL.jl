@@ -1,0 +1,16 @@
+# The text renderer of a `ModelView`, for the terminal.
+
+function Base.show(io::IO, ::MIME"text/plain", view::ModelView)
+    for node in view.nodes
+        node.kind in (:random, :data) || continue
+        println(io, "  ", rpad(has_loop_label(node) ? subtitle(node) : title(node), 18), node.kind === :data ? "observed" : "random", isempty(node.submodel) ? "" : string("   in ", node.submodel))
+    end
+    shown = Set{Tuple{String, String, Vector{String}}}()
+    for node in view.nodes
+        node.kind === :factor || continue
+        # A statement with nested calls has more than one factor. Show it once.
+        (isempty(node.code) || !((node.submodel, node.code, node.loops) in shown)) || continue
+        push!(shown, (node.submodel, node.code, node.loops))
+        println(io, "  ", isempty(node.code) ? title(node) : node.code, "", isempty(caption(node)) ? "" : string("   ", caption(node)), isempty(node.submodel) ? "" : string("   in ", node.submodel))
+    end
+end

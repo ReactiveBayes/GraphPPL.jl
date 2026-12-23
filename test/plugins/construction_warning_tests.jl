@@ -71,7 +71,7 @@
         )
             apply_constraints!(model, context, form_constraint(target, :first))
             @test_logs min_level = Base.CoreLogging.Warn apply_constraints!(model, context, form_constraint(target, :second))
-            node = first(filter(GraphPPL.as_variable(:x), model))
+            node = first(GraphPPL.filter_variables(GraphPPL.as_variable(:x), model))
             @test get_extra(get_variable_data(model, node), key) === :first
 
             # The warning gives the name of the variable, not its label

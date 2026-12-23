@@ -1,0 +1,52 @@
+# The interactive renderer of a `ModelView`: the SVG picture in a window to zoom and to move. It is one piece of HTML with a small
+# script and no download. If the page does not run scripts, it shows the plain picture.
+
+const HTML_VIEW_COUNTER = Threads.Atomic{Int}(0)
+
+const HTML_VIEW_STYLE = """
+.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+"""
+
+# `ID` is the id of the window. The view box of the SVG is the only state.
+const HTML_VIEW_SCRIPT = raw"""
+(function(){
+const root=document.getElementById("ID");if(!root||root.classList.contains("gppl-live"))return;
+const svg=root.querySelector("svg");const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+root.style.height=Math.min(home.h,560)+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(home.w/20,v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()}};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+let last=null;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;last={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{if(!last)return;const s=svg.getScreenCTM().a;v.x-=(e.clientX-last.x)/s;v.y-=(e.clientY-last.y)/s;last={x:e.clientX,y:e.clientY};draw()});
+const stop=()=>{last=null;root.classList.remove("gppl-drag")};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(last)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+"""
+
+function Base.show(io::IO, ::MIME"text/html", view::ModelView)
+    id = string("gppl-view-", Threads.atomic_add!(HTML_VIEW_COUNTER, 1), "-", string(hash(view.nodes), base = 16))
+    print(io, "<div class=\"gppl-view\" id=\"", id, "\"><style>", HTML_VIEW_STYLE, "</style>")
+    show(io, MIME"image/svg+xml"(), view)
+    print(io, "<div class=\"gppl-tools\"><button data-act=\"in\" title=\"Zoom in (Ctrl or ⌘ and scroll)\" aria-label=\"Zoom in\">+</button>")
+    print(io, "<button data-act=\"out\" title=\"Zoom out\" aria-label=\"Zoom out\">−</button><button data-act=\"fit\" title=\"Show the complete model\">Fit</button></div>")
+    print(io, "<script>", replace(HTML_VIEW_SCRIPT, "ID" => id), "</script></div>")
+end

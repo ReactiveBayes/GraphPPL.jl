@@ -87,7 +87,7 @@ A label has no name. The name of a variable is in its node data.
 
 The model has no `getindex` methods. Of the `Graphs` functions, it has only `savegraph` and `loadgraph`.
 `savegraph` and `loadgraph` are now in a package extension: load JLD2 first (`using JLD2`). In 4.x, GraphPPL loaded JLD2 itself.
-`filter(predicate, model)` gives the nodes in the sequence of creation, variables and factors mixed, as in 4.x.
+`filter(predicate, model)` is now three functions: `filter_variables`, `filter_factors`, and `filter_nodes`. `filter_nodes` gives the variables, then the factors, each in the sequence of creation. In 4.x, the two kinds were mixed.
 
 Use named functions:
 
@@ -146,6 +146,7 @@ See the [plugin overview](plugins/overview.md) for an example.
 
 ## Removed functions
 
+- `GraphViz.load(model)` and `GraphPlot.gplot(model)`: removed with their extensions. A model shows itself as a picture, see [Visualization](@ref visualization).
 - `prune!`: removed.
 - `add_composite_factor_node!`, `copy_markov_blanket_to_child_context`, `generate_nodelabel`: internal functions, removed.
 - `getcounter`, `setcounter!`, `to_symbol`: removed. The storage gives the labels.

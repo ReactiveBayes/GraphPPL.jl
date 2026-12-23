@@ -162,3 +162,30 @@ function create_model(callback, generator::ModelGenerator)
 
     return model
 end
+
+"""
+    with_statements(generator::ModelGenerator)
+
+Returns a generator with the [`NodeStatementPlugin`](@ref). Returns the same generator if it already has this plugin.
+"""
+function with_statements(generator::ModelGenerator)
+    any(plugin -> plugin isa NodeStatementPlugin, get_plugins(generator).collection) && return generator
+    return with_plugins(generator, PluginsCollection(NodeStatementPlugin()))
+end
+
+"""
+    model_view(generator::ModelGenerator; data...)
+
+Makes the model of `generator` and gives its [`ModelView`](@ref), without inference. The keyword arguments are the data of the model:
+
+```julia
+GraphPPL.model_view(coin(); y = [1, 0, 1])
+```
+"""
+function model_view(generator::ModelGenerator; data...)
+    model = create_model(with_statements(generator)) do model, context
+        options = VariableNodeCreationOptions(kind = VariableKindData)
+        return NamedTuple(name => data_label(model, context, options, name, value) for (name, value) in data)
+    end
+    return model_view(model)
+end

@@ -36,7 +36,7 @@ end
     model = create_model(with_plugins(TestUtils.outer(), PluginsCollection(MetaPlugin(metaobj))))
     ctx = GraphPPL.get_context(model)
 
-    for node in filter(GraphPPL.as_node(Gamma) & GraphPPL.as_context(TestUtils.outer), model)
+    for node in GraphPPL.filter_factors(GraphPPL.as_node(Gamma) & GraphPPL.as_context(TestUtils.outer), model)
         @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
     end
 
@@ -74,7 +74,7 @@ end
     model = create_model(with_plugins(TestUtils.parent_model(), PluginsCollection(MetaPlugin(metaobj))))
     ctx = GraphPPL.get_context(model)
 
-    for node in filter(GraphPPL.as_node(TestUtils.NormalMeanVariance) & GraphPPL.as_context(TestUtils.child_model), model)
+    for node in GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.NormalMeanVariance) & GraphPPL.as_context(TestUtils.child_model), model)
         @test get_extra(TestUtils.node_data(model, node), :meta) == SomeMeta()
     end
 end

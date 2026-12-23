@@ -26,7 +26,7 @@
     ctx = get_context(model)
 
     @testset begin
-        nodes = collect(filter(as_node(), model))
+        nodes = collect(GraphPPL.filter_factors(as_node(), model))
         nodedata = map(node -> GraphPPL.get_factor_data(model, node), nodes)
         for node in nodedata
             @test has_extra(node, :id)

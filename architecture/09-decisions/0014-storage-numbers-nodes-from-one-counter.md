@@ -1,6 +1,6 @@
 # 0014: The storage numbers all nodes from one counter, and its reads are read-only
 
-- Status: accepted
+- Status: accepted. Points 3 and 5 are superseded by 0021.
 - Date: 2026-12-11
 
 ## Context

@@ -33,7 +33,6 @@ model = GraphPPL.create_model(
         GraphPPL.PluginsCollection(GraphPPL.NodeTagPlugin())
     )
 )
-nothing #hide
 ```
 
 After, we can fetch all the nodes with a specific tag using the [`GraphPPL.by_node_tag`](@ref) function.
@@ -43,7 +42,7 @@ GraphPPL.by_node_tag
 ```
 
 ```@example plugin-node-tag
-labels = collect(filter(GraphPPL.by_node_tag("from submodel"), model))
+labels = collect(GraphPPL.filter_nodes(GraphPPL.by_node_tag("from submodel"), model))
 @test all(label -> GraphPPL.get_functional_form(GraphPPL.get_factor_data(model, label)) == Normal, labels) #hide
 @test length(labels) === 1 #hide
 foreach(labels) do label

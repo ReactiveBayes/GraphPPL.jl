@@ -9,7 +9,9 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | Pull request #336 (Wouter, `interface_disentanglement`) | Open. The points of the review are addressed. It conflicts with `main` (4.10). |
 | Branch `experiment/graphppl-5-usability` | Local. Pull request #336 with 4.10 merged in, `warnings_enabled` ported. We work here, so that we do not disturb the branch of the pull request. |
 | Integration workflow | Shows a warning when the RxInfer tests did not run, and fails if that occurs on `graphppl-5`. Not yet run on GitHub. |
-| RxInfer port | Not started. No pull request, branch, or fork on GitHub on 2026-12-23. The guide is `migration-rxinfer.md`. |
+| RxInfer port | Branch `graphppl-5` of RxInfer.jl, local, on top of 6.3.0 (`82e5b71f`). Wouter has no port of his own. |
+| Counters and storage | Done (0021). |
+| Visualization | First version done (0019). |
 
 ## Agreed direction
 
@@ -25,16 +27,22 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 
 ## Plan
 
-| Step | Work | Decision |
-|---|---|---|
-| 1 | Port RxInfer to 5.0 on a branch `graphppl-5`. Compare results and `infer` timings. | 0005 |
-| 2 | Locations in `@model`, typed errors, the short error of `infer`, the banner by kind of error | 0017 |
-| 3 | `check(model)`, with the table of conjugate pairs in RxInfer | 0017 |
-| 4 | The model view and a first renderer. Remove the old extensions. | 0019 |
-| 5 | Lean storage with separate counters | 0021 |
-| 6 | `@patch` | 0016 |
+| Step | Work | Decision | State |
+|---|---|---|---|
+| 1 | Port RxInfer to 5.0. Compare results and `infer` timings with 6.3.0. | 0005 | Ported. The comparison of the timings is open. |
+| 2 | Lean storage with separate counters, and `filter_variables`, `filter_factors`, `filter_nodes` | 0021 | Done |
+| 3 | The model view with SVG, interactive HTML, Mermaid, and text | 0019 | First version done |
+| 4 | Typed errors with the location from `StatementInfo`, the short error of `infer`, the banner by kind of error | 0017 | Non-conjugate priors and the banner are done in RxInfer. The structure errors of GraphPPL are next. |
+| 5 | `check(model)`, with `RxInfer.nonconjugate_pairs`. The issues are marks in the picture. | 0017 | Open |
+| 6 | Remove the GraphViz and GraphPlot extensions | 0019 | Done |
+| 7 | Show the autoupdates of RxInfer in the picture of the model: which posterior updates which data or prior. GraphPPL gives a public function to add edges and notes to a `ModelView`, and one call such as `visualize(model, autoupdates)`. RxInfer makes the edges, because the autoupdates are there. Explain it in the documentation of both packages, and use it in the streaming examples. | 0019 | Open |
+| 8 | All examples in the documentation of GraphPPL and RxInfer show their model. Then check RxInferExamples.jl. | 0019 | GraphPPL done |
 
-Steps 4, 5, and 6 do not depend on each other. Steps 5 and 6 can come after the release of 5.0, but the removal of S13 is easier before it.
+Not in this work, each in its own pull request:
+
+- `@patch` (0016). The scope of a name in a submodel is not solved.
+- Tracing (0018).
+- The unary minus node in StandardMessagePassingRules.
 
 ## Findings
 
@@ -45,13 +53,16 @@ From RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experiments/`](exper
 - A wrong data name gives `Missing interface y`.
 - **Unary minus.** `-x` on a random variable fails: "`-` has `2` input interfaces `(:in1, :in2)`, but `1` arguments provided". A constant or data argument works, because GraphPPL computes the value.
   The node `-` in StandardMessagePassingRules has exactly two inputs. The pass `compose_simple_operators_with_brackets` in RxInfer changes only `+` and `*`, so `-x` reaches the node with one input.
-  The fix is in RxInfer or in StandardMessagePassingRules, not in GraphPPL. It must also work for a vector `x`.
+  The fix is a separate pull request for StandardMessagePassingRules, not a part of this work. It must also work for a vector `x`.
 - **Fallbacks on composed expressions.** `t := 1/(1+exp(0-p))` fails with `NaturalGradientPropagation` and with `LocalLaplace`. The same formula in one function, `t := f(p)`, works with both.
 - **An unsuitable prior.** A `Dirichlet` prior for a variance (an example of the course) fails with both fallbacks, with an unclear `TypeError` or `MethodError`. This is a wrong support, not only a non-conjugate prior, and it needs its own message.
 
+- **Swapped priors** (2026-12-23). `Gamma` on a variance fails with `DomainError with 0.0: InverseGamma: the condition α > zero(α)`, and `Wishart` on a covariance matrix with a `ProductOf` error or an `ArgumentError`.
+  The type of the error does not identify the mistake, so RxInfer searches the graph for it after an error (`src/conjugacy.jl`). `LocalLaplace` and `NaturalGradientPropagation` also fail for these two.
+- **Streaming without autoupdates.** `infer(model, datastream)` without `autoupdates` fails with `MethodError: no method matching keys(::Nothing)`, also in 6.3.0. It needs a message.
+- **Wrong examples in the documentation of 4.10.** `μ := 1 + 2`, `x := p + p`, and `NormalMeanVariance` without an import did not work. The documentation now runs its models.
+
 ## Open questions
 
-- Has Wouter started a port of RxInfer that is not on GitHub?
-- Which renderer comes first (0019)?
-- Is the changed sequence of a mixed `filter` acceptable (0021)?
-- The syntax of `@patch` (0016).
+- Is an option of `@model` necessary to disable the picture, or is the environment variable sufficient?
+- When does the version of GraphPPL change to 5.0.0? RxInfer `graphppl-5` needs it for its `[compat]` entry.

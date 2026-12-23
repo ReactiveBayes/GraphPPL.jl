@@ -39,6 +39,7 @@ Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
 | 25 | `__evaluate_fform` | `__evaluate_functional_form` | done | 0012 |
 | 26 | `warnings_enabled(backend)` (4.10) | `warnings_enabled(strategy)`, same name. See the section "26: warnings". | done | 0009 |
 | 27 | The extra `from_priors` (RxInfer 6.3) | Must be declared by the plugin that writes it. See the section "27: the `from_priors` extra". | done | 0004 |
+| 28 | `filter(predicate, model)` | `filter_variables`, `filter_factors`, `filter_nodes`. RxInfer uses it only in tests. | done | 0021 |
 
 The names of the backend type in RxInfer (`ReactiveMPGraphPPLBackend`) are RxInfer names. RxInfer can keep them or rename them to "strategy". But the type must be a subtype of `GraphPPL.AbstractStrategy` (row 21).
 
@@ -271,7 +272,7 @@ At the reference commit, there are about 60 uses: `src/model/graphppl.jl` (lines
   ```
 
 - A strategy must implement `get_aliases`, `get_factor_alias`, `get_interfaces`, `get_interface_aliases`, `get_default_parametrization`, `get_node_type`, `get_node_behaviour`, and `instantiate`. A missing method throws `GraphPPLInterfaceNotImplemented`.
-- `get_pretty_name(strategy, fform)` is optional. The default calls `get_pretty_name(fform)`, which gives `string(fform)`. RxInfer does not have to implement it. The GraphViz extension works without it.
+- `get_pretty_name(strategy, fform)` is optional. The default calls `get_pretty_name(fform)`, which gives `string(fform)`. RxInfer does not have to implement it. The model view works without it.
 
 ## 23: edge data
 
@@ -330,3 +331,11 @@ GraphPPL.variable_fields(::Type{<:InitializationPlugin}) = @NamedTuple{from_prio
 `InitializationPlugin` (`src/model/plugins/initialization_plugin.jl`) has that `postprocess_plugin` method.
 The same file calls `GraphPPL.Graphs.neighbors(model, label)` on a variable (now `factor_neighbors(model, label)`) and `GraphPPL.neighbors(getproperties(model[factor]))` (sections 12 to 14).
 `src/report/approximations.jl` dispatches on `VariableNodeProperties` and reads `getname`, `index`, and `value` (sections 12 to 15).
+
+## Notes from the port (2026-12-23)
+
+- `node_algorithm` and `node_interface_key` in `reactivemp_inference.jl` need the model and the label of the factor, because the factor data does not know its neighbors.
+- A label has no name. `getname(ref::GraphVariableRef)` reads it from the variable data, and the errors for half-edges and unused variables use `variable_display(data)`.
+- A test that calls `apply_init!` on a model without `InitializationPlugin` fails, because no plugin declares `init_msg` and `init_mar`. Add a plugin that declares them.
+- `infer` adds `GraphPPL.NodeStatementPlugin()`, so that the model of a result can be drawn with its loops.
+- `getmodel` is now a function of RxInfer only. It was an extension of `GraphPPL.getmodel`.

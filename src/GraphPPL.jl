@@ -4,8 +4,7 @@ using MacroTools
 using Static
 using NamedTupleTools
 using Dictionaries
-using BipartiteFactorGraphs
-using BipartiteFactorGraphs.Graphs
+using Graphs: Graphs, savegraph, loadgraph
 using BitSetTuples
 
 import Base: haskey, getindex, setindex!, vec, iterate, showerror
@@ -19,6 +18,7 @@ export as_node, as_variable, as_context, savegraph, loadgraph
 # Core types without dependencies
 include("core/errors.jl")
 include("core/labels.jl")
+include("core/statement.jl")
 
 # Graph storage (graph-storage.md)
 include("storage/graph_storage_interface.jl")
@@ -60,10 +60,20 @@ include("operations/variable_node_creation.jl")
 include("operations/factor_node_materialization.jl")
 include("operations/model_filtering.jl")
 
+# Visualization (decision 0019)
+include("visualization/model_view.jl")
+include("visualization/text.jl")
+include("visualization/mermaid.jl")
+include("visualization/layout.jl")
+include("visualization/svg.jl")
+include("visualization/html.jl")
+include("visualization/display.jl")
+
 include("dsl/macro_utils.jl")
 
 # Plugins
 include("plugins/node_created_by.jl")
+include("plugins/node_statement.jl")
 include("plugins/node_id.jl")
 include("plugins/node_tag.jl")
 include("plugins/variational_constraints/variational_constraints.jl")

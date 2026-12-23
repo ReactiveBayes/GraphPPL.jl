@@ -1,8 +1,8 @@
 # 0021: A storage can number variables and factors separately
 
-- Status: proposed
+- Status: accepted, done
 - Date: 2026-12-23
-- Supersedes, when accepted: 0014, points 3 and 5 (invariant S13)
+- Supersedes: 0014, points 3 and 5 (invariant S13)
 
 ## Context
 
@@ -29,15 +29,15 @@ All three build the same factors, neighbors, and edges. Median of the second rou
 
 The lean storage gives the largest part of the gain. Separate counters save 8 to 21 % of memory, and at most 3 % of time in this round.
 
-## Proposal
+## Decision
 
 1. Remove invariant S13 from the contract. A storage can use one counter or two.
-2. `filter` gives the variables, then the factors, each in the sequence of creation.
-3. Replace `BipartiteStorage` as the default with a lean storage with separate counters. This is a separate step with its own conformance test run.
+2. `filter(predicate, model)` becomes `filter_variables`, `filter_factors`, and `filter_nodes`. `filter_nodes` gives the variables, then the factors, each in the sequence of creation.
+3. `BipartiteStorage` keeps its name, and now uses plain vectors with separate counters. It passes the conformance test.
 
 ## Consequences
 
-- The sequence of a mixed `filter` result changes from 4.9. The migration guide needs a line.
+- The sequence of a mixed result changes from 4.9. The migration guide says so.
 - `node_number` is unique only for one kind of node.
 - The compact storage of the branch `codex/compiled-backend` can conform.
-- If the lean storage becomes the default, GraphPPL possibly does not need BipartiteFactorGraphs.jl. Decision 0001 must then change.
+- GraphPPL does not depend on BipartiteFactorGraphs.jl anymore. This changes point 4 of decision 0001 and point 3 of decision 0011.

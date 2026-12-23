@@ -79,6 +79,8 @@ using GraphPPL, Distributions
     σ := exp(log_σ)
     y ~ Normal(x, σ)
 end
+
+GraphPPL.model_view(gcv(); κ = 1.0, ω = 1.0, z = 1.0, x = 1.0, y = 1.0)
 ```
 Let's also define a mean-field constraint around the `Normal` node:
 ``` @example dev-guide
@@ -102,7 +104,7 @@ model = GraphPPL.create_model(GraphPPL.with_plugins(gcv(), GraphPPL.PluginsColle
         x = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :x, nothing),
         y = GraphPPL.get_or_create!(model, context, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :y, nothing)
     )
-end;
+end
 ```
 
 Now we have a fully materialized model that can be passed to an inference engine. Factorization constraints are saved in two ways: as a tuple of lists of indices of interfaces that represent the individual clusters (e.g. `([1], [2, 3])`) and as a [BoundedBitSetTuple](http://github.com/wouterwln/BitSetTuples.jl). The `BoundedBitSetTuple` is a more efficient way to store the factorization constraints, which stores a `BitMatrix` under the hood representing the factorization clusters. Both can be accessed by the `GraphPPL.get_extra` function:
@@ -213,7 +215,7 @@ GraphPPL.conditional_walk
 
 ## Graph storage
 
-A model stores its graph in a graph storage. The default storage is `GraphPPL.BipartiteStorage`, which uses the `BipartiteFactorGraphs` package.
+A model stores its graph in a graph storage. The default storage is `GraphPPL.BipartiteStorage`, which keeps the nodes and the edges in plain vectors.
 Choose another storage with [`GraphPPL.with_storage`](@ref):
 
 ```julia
@@ -233,7 +235,7 @@ A new storage must implement these functions. If a function is missing, the call
 | `add_edge!(s, variable, factor, data)` | `false` if the edge exists, otherwise `true` |
 | `has_edge(s, variable, factor)` | `Bool` |
 | `get_variable_data(s, variable)`, `get_factor_data(s, factor)`, `get_edge_data(s, variable, factor)` | The data |
-| `get_variables(s)`, `get_factors(s)` | All labels, in the order of creation |
+| `get_variables(s)`, `get_factors(s)` | All labels, in the order of creation. Variables and factors have separate numbers |
 | `variable_neighbors(s, factor)`, `factor_neighbors(s, variable)` | The neighbors, in the order of the edges |
 | `num_variables(s)`, `num_factors(s)`, `num_edges(s)` | `Int` |
 
@@ -260,7 +262,9 @@ GraphPPL.add_variable!
 GraphPPL.add_factor!
 GraphPPL.add_edge!
 GraphPPL.connect_interface!
-GraphPPL.CreationOrderNodes
+GraphPPL.filter_variables
+GraphPPL.filter_factors
+GraphPPL.filter_nodes
 ```
 
 ## Extra data in the nodes

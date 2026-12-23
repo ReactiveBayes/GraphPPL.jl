@@ -69,22 +69,22 @@ Save the expression found in the tilde syntax in the `created_by` field of the e
 function save_expression_in_tilde(e::Expr)
     if @capture(e, (local lhs_ ~ rhs_ where {options__}) | (local lhs_ ~ rhs_))
         options = options === nothing ? [] : options
-        return :(local $lhs ~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(e)))})
+        return :(local $lhs ~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(without_statement_info(e))))})
     elseif @capture(e, (local lhs_ .~ rhs_ where {options__}) | (local lhs_ .~ rhs_))
         options = options === nothing ? [] : options
-        return :(local $lhs .~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(e)))})
+        return :(local $lhs .~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(without_statement_info(e))))})
     elseif @capture(e, (local lhs_ := rhs_ where {options__}) | (local lhs_ := rhs_))
         options = options === nothing ? [] : options
-        return :(local $lhs := $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(e)))})
+        return :(local $lhs := $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(without_statement_info(e))))})
     elseif @capture(e, (lhs_ ~ rhs_ where {options__}) | (lhs_ ~ rhs_))
         options = options === nothing ? [] : options
-        return :($lhs ~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(e)))})
+        return :($lhs ~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(without_statement_info(e))))})
     elseif @capture(e, (lhs_ .~ rhs_ where {options__}) | (lhs_ .~ rhs_))
         options = options === nothing ? [] : options
-        return :($lhs .~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(e)))})
+        return :($lhs .~ $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(without_statement_info(e))))})
     elseif @capture(e, (lhs_ := rhs_ where {options__}) | (lhs_ := rhs_))
         options = options === nothing ? [] : options
-        return :($lhs := $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(e)))})
+        return :($lhs := $rhs where {$(options...), created_by = () -> $(Expr(:quote, prettify(without_statement_info(e))))})
     else
         return e
     end
@@ -110,6 +110,13 @@ function get_created_by(options::AbstractArray)
         end
     end
     error("Contains no `created_by` option.")
+end
+
+# The options of an anonymous variable: the `created_by` and the `statement` (if there is one) of the statement around it.
+function anonymous_options(created_by, statement)
+    options = Any[:(anonymous = true), :(created_by = $created_by)]
+    isnothing(statement) || push!(options, statement)
+    return options
 end
 
 """
@@ -285,35 +292,35 @@ what_walk(::typeof(convert_to_kwargs_expression)) = not_created_by
 
 Convert an expression to an anonymous variable. This function is used to convert function calls in the arguments of node creations to anonymous variables in the graph.
 """
-function convert_to_anonymous(e::Expr, created_by)
+function convert_to_anonymous(e::Expr, created_by, statement = nothing)
     if @capture(e, f_(args__))
         if first(string(f)) == '.'
             sym = gensym(:anon)
             f = Symbol(string(f)[2:end])
             return quote
                 let $sym = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                    $sym .~ $(reconstruct_call(f, args)) where {anonymous = true, created_by = $created_by}
+                    $sym .~ $(reconstruct_call(f, args)) where {$(anonymous_options(created_by, statement)...)}
                 end
             end
         end
         sym = gensym(:anon)
         return quote
             let $sym = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                $sym ~ $(reconstruct_call(f, args)) where {anonymous = true, created_by = $created_by}
+                $sym ~ $(reconstruct_call(f, args)) where {$(anonymous_options(created_by, statement)...)}
             end
         end
     elseif @capture(e, f_.(args__))
         sym = gensym(:anon)
         return quote
             let $sym = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                $sym .~ $(reconstruct_call(f, args)) where {anonymous = true, created_by = $created_by}
+                $sym .~ $(reconstruct_call(f, args)) where {$(anonymous_options(created_by, statement)...)}
             end
         end
     end
     return e
 end
 
-convert_to_anonymous(e, created_by) = e
+convert_to_anonymous(e, created_by, statement = nothing) = e
 
 """
     convert_anonymous_variables(e::Expr)
@@ -330,9 +337,11 @@ Convert a function argument in the right-hand side of an expression to an anonym
 function convert_anonymous_variables(e::Expr)
     if @capture(e, (lhs_ ~ fform_(nargs__) where {options__}) | (lhs_ .~ fform_(nargs__) where {options__}))
         created_by = get_created_by(options)
+        at = findfirst(is_statement_option, options)
+        statement = isnothing(at) ? nothing : options[at]
         for (i, narg) in enumerate(nargs)
             nargs[i] = GraphPPL.not_enter_indexed_walk(narg) do argument
-                convert_to_anonymous(argument, created_by)
+                convert_to_anonymous(argument, created_by, statement)
             end
         end
         if @capture(e, (lhs_ ~ fform_(args__) where {options__}))
@@ -939,6 +948,7 @@ function model_macro_interior(strategy_type, model_specification)
 
     boilerplate_functions = GraphPPL.get_boilerplate_functions(strategy_type, ms_name, ms_args, num_interfaces)
     pipeline_collection = GraphPPL.model_macro_interior_pipelines(instantiate(strategy_type))
+    ms_body = annotate_statements(ms_body, ms_name)
     ms_body = apply_pipeline_collection(ms_body, pipeline_collection)
 
     make_node_function = get_make_node_function(model_specification, ms_body, ms_args, ms_name)

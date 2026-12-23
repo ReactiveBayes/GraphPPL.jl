@@ -12,7 +12,8 @@ import GraphPPL: @model #hide
 @model function model_definition_example()
     y ~ Beta(1.0, 1.0)
 end
-model_definition_example() #hide
+
+GraphPPL.model_view(model_definition_example())
 ```
 
 The model function can accept arguments
@@ -21,7 +22,8 @@ The model function can accept arguments
 @model function model_definition_example(a, b)
     y ~ Beta(a, b)
 end
-model_definition_example(a = 1, b = 2) #hide
+
+GraphPPL.model_view(model_definition_example(a = 1, b = 2))
 ```
 
 Note that all argument are converted to keyword arguments and positional arguments are not supported.
@@ -45,6 +47,8 @@ import GraphPPL: @model #hide
     p ~ Beta(10, 1)
     x ~ Bernoulli(p)
 end
+
+GraphPPL.model_view(tilde_operator_example(); x = 1.0)
 ```
 
 ## The `:=` operator
@@ -56,8 +60,10 @@ import GraphPPL: @model #hide
 
 @model function colon_equal_operator_example(x)
     p ~ Normal(0, 1)
-    x := p + p
+    x := p + 1
 end
+
+GraphPPL.model_view(colon_equal_operator_example(); x = 1.0)
 ```
 ## Broadcasting with the `~` operator
 The `~` operator supports broadcasting. This means that we can define multiple random variables at once. For example, we can write `x .~ Normal(μ, σ)` with `μ` and `σ` being vectors of random variables to define multiple random variables at once and store them in the vector `x`. The following example demonstrates the use of broadcasting with the `~` operator:
@@ -73,6 +79,8 @@ import GraphPPL: @model #hide
     end
     y .~ Bernoulli(p)
 end
+
+GraphPPL.model_view(broadcasting_example())
 ```
 In this example, we define 10 random variables `p` with a `Beta(1, 1)` prior and then define a vector of random variables `y` with a `Bernoulli` distribution with the entries of `p` as parameters.
 
@@ -91,6 +99,8 @@ import GraphPPL: @model #hide
         y ~ recursive_model(depth = depth - 1)
     end
 end
+
+GraphPPL.model_view(recursive_model(depth = 2); y = 1.0)
 ```
 
 Here, we use `depth` as a parameter: It defines the control flow of the model construction, and defines the amount of `recursive_model` submodels we create. `y` is a random variable: It is present in the factor graph and is not known during model construction. Therefore, we can never use statements like `if y > 0` in the model definition, since `y` is not known during model construction. Conversely, we cannot infer a distribution over `depth`, since it is a parameter and not a random variable.
@@ -109,6 +119,8 @@ import GraphPPL: @model #hide
     end
     y .~ Bernoulli(p)
 end
+
+GraphPPL.model_view(local_keyword_example())
 ```
 
 ## The `new` function
@@ -129,6 +141,8 @@ end
         y[i] ~ time_slice_ssm(x_prev = x[i], x_new = new(x[i + 1]))
     end
 end
+
+GraphPPL.model_view(ssm(); y = rand(10))
 ```
 
 !!! note
@@ -155,6 +169,10 @@ model = GraphPPL.create_model(
     )
 )
 
+model
+```
+
+```@example where_syntax
 ctx   = GraphPPL.get_context(model)
 node  = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
 
@@ -185,6 +203,10 @@ model = GraphPPL.create_model(
         GraphPPL.PluginsCollection(GraphPPL.NodeCreatedByPlugin())
     )
 )
+model
+```
+
+```@example created_by_syntax
 ctx    = GraphPPL.get_context(model)
 node_1 = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
 node_2 = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 2))
@@ -220,6 +242,9 @@ import GraphPPL: @model #hide
 end
 
 model = GraphPPL.create_model(some_model(a = 1, b = 2))
+```
+
+```@example return_syntax
 ctx   = GraphPPL.get_context(model)
 @test GraphPPL.get_return_value(ctx) == "Hello, world!" #hide
 GraphPPL.get_return_value(ctx)
@@ -243,6 +268,8 @@ import GraphPPL: @model #hide
         x[i] ~ Normal(0, 1)
     end
 end
+
+GraphPPL.model_view(scope_example())
 ```
 Instead of creating 20 random variables, this model will create 10 random variables and then reuse them in the second loop. This is because of the way `GraphPPL` handles variable creation. If you want to create 20 distinct random variables, you should use different names for the variables in the two loops.
 
@@ -253,6 +280,10 @@ As you can see in the previous examples, arrays in `GraphPPL` behave slightly di
 using GraphPPL, Distributions, Test #hide
 import GraphPPL: @model #hide
 
+@model function some_submodel(out, in)
+    out ~ Normal(in[1], in[2])
+end
+
 @model function array_example()
     x1 ~ Normal(0, 1)
     x2 ~ Normal(0, 1)
@@ -260,4 +291,6 @@ import GraphPPL: @model #hide
     x = GraphPPL.ResizableArray([x1, x2, x3])
     y ~ some_submodel(in = x)
 end
+
+GraphPPL.model_view(array_example())
 ```

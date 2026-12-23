@@ -113,17 +113,17 @@ end
     using Distributions
 
     model = create_model(TestUtils.simple_model())
-    result = collect(filter(as_node(Normal) | as_variable(:x), model))
+    result = collect(GraphPPL.filter_nodes(as_node(Normal) | as_variable(:x), model))
     @test length(result) == 3
 
     model = create_model(TestUtils.outer())
-    result = collect(filter(as_node(Gamma) & as_context(TestUtils.inner_inner), model))
+    result = collect(GraphPPL.filter_factors(as_node(Gamma) & as_context(TestUtils.inner_inner), model))
     @test length(result) == 0
 
-    result = collect(filter(as_node(Gamma) | as_context(TestUtils.inner_inner), model))
+    result = collect(GraphPPL.filter_nodes(as_node(Gamma) | as_context(TestUtils.inner_inner), model))
     @test length(result) == 6
 
-    result = collect(filter(as_node(Normal) & as_context(TestUtils.inner_inner; children = true), model))
+    result = collect(GraphPPL.filter_factors(as_node(Normal) & as_context(TestUtils.inner_inner; children = true), model))
     @test length(result) == 1
 end
 
@@ -133,10 +133,10 @@ end
 
     model = create_model(TestUtils.simple_model())
     context = get_context(model)
-    result = filter(as_node(Normal), model)
+    result = GraphPPL.filter_factors(as_node(Normal), model)
     node(f, i) = GraphPPL.get_factor_node(context, f, i)
     @test collect(result) == [node(TestUtils.NormalMeanVariance, 1), node(TestUtils.NormalMeanVariance, 2)]
-    result = filter(as_node(), model)
+    result = GraphPPL.filter_factors(as_node(), model)
     @test collect(result) == [node(TestUtils.NormalMeanVariance, 1), node(TestUtils.GammaShapeScale, 1), node(TestUtils.NormalMeanVariance, 2)]
 end
 
@@ -145,9 +145,9 @@ end
 
     model = create_model(TestUtils.simple_model())
     context = get_context(model)
-    result = filter(as_variable(:x), model)
+    result = GraphPPL.filter_variables(as_variable(:x), model)
     @test collect(result) == [get_variable(context, :x)]
-    result = filter(as_variable(), model)
+    result = GraphPPL.filter_variables(as_variable(), model)
     @test collect(result) == collect(get_variables(model))
 end
 
@@ -156,15 +156,15 @@ end
 
     model = create_model(TestUtils.outer())
 
-    result = filter(as_context(TestUtils.inner), model)
+    result = GraphPPL.filter_nodes(as_context(TestUtils.inner), model)
     @test length(collect(result)) == 0
 
-    result = filter(as_context(TestUtils.inner; children = true), model)
+    result = GraphPPL.filter_nodes(as_context(TestUtils.inner; children = true), model)
     @test length(collect(result)) == 1
 
-    result = filter(as_context(TestUtils.inner_inner), model)
+    result = GraphPPL.filter_nodes(as_context(TestUtils.inner_inner), model)
     @test length(collect(result)) == 1
 
-    result = filter(as_context(TestUtils.outer; children = true), model)
+    result = GraphPPL.filter_nodes(as_context(TestUtils.outer; children = true), model)
     @test length(collect(result)) == 22
 end

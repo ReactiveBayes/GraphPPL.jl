@@ -6,9 +6,8 @@
 |---|---|
 | Julia 1.10 or later | The `julia` compat entry in `Project.toml`. 1.10 is the current LTS release. |
 | The tests must pass on Julia 1.10, 1.11, 1.12, and 1.13 | The CI matrix of `main` (`.github/workflows/ci.yml`). |
-| `BipartiteFactorGraphs.jl` is the storage of the default implementation | Decision 0001. |
 | No hard dependency on JLD2 | Save and load are in a package extension (decision 0008). |
-| GraphViz, plotting, and Distributions support stay package extensions | As in 4.9. |
+| Distributions and JLD2 support are package extensions. Pictures need no other package. | Decision 0019 |
 
 ## Organizational constraints
 
