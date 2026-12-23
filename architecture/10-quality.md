@@ -29,7 +29,7 @@ This section tells how to check the quality goals of section 1.
 
 ### Baseline (2026-12-11)
 
-These numbers are from before decision 0021. The storage of 0021 is faster and uses less memory in its own benchmark. A new comparison with 4.10 is open (roadmap).
+These numbers are from before decision 0021. The next section has the comparison with 4.10.
 `benchmark/compare_with_4_9.jl`, `main` (4.9.0) against the branch of PR #336, Julia 1.13.3, Apple M-series, the better median of two
 alternated runs. All 23 cases build graphs of the same size on both versions. 5.0 takes 0.56 to 0.93 times the time of 4.9
 (geometric mean 0.74), and it uses less memory and fewer allocations in each case. Run-to-run noise: median 4 to 6 %.
@@ -45,6 +45,38 @@ alternated runs. All 23 cases build graphs of the same size on both versions. 5.
 | Package load | 0.85 s | 0.49 s | 0.58 | |
 | First model, no constraints (P2) | 0.85 s | 0.90 s | 1.05 | |
 | First model, mean field (P2) | 2.66 s | 2.55 s | 0.96 | |
+
+### Comparison with the released versions (2026-12-23)
+
+Released is GraphPPL 4.10 with RxInfer 6.3.0. Julia 1.13, Apple M-series. The minimum of 24 runs in 3 alternated processes. All 17 cases of the benchmark are faster: 2.8 to 5.4 times for GraphPPL alone, 1.2 to 1.4 times for model creation in RxInfer, and 1.15 to 1.2 times for `infer` (2.2 times for streaming).
+
+| Case | Released | This work | Allocations |
+|---|---|---|---|
+| GraphPPL: independent observations, 10 000 | 13.3 ms | 3.8 ms | 598k → 281k |
+| GraphPPL: state space, 10 000 steps | 7.4 ms | 2.2 ms | 396k → 127k |
+| GraphPPL: state space, 10 000 steps, mean field | 26.5 ms | 8.1 ms | 867k → 327k |
+| GraphPPL: 1000 submodels, mean field | 17.4 ms | 6.1 ms | 452k → 239k |
+| GraphPPL: 50 × 50 variables, with constraints | 30.7 ms | 5.7 ms | 780k → 226k |
+| RxInfer: create a state space model, 10 000 steps | 272.5 ms | 199.3 ms | 6965k → 6278k |
+| RxInfer: create a mixture, 2000 observations | 81.6 ms | 62.5 ms | 2086k → 1661k |
+| RxInfer: `infer`, state space, 1000 steps | 35.4 ms | 29.7 ms | 975k → 906k |
+| RxInfer: `infer`, mixture, 500 observations, 3 iterations | 26.4 ms | 21.9 ms | 736k → 631k |
+| RxInfer: streaming, 1000 observations, 2 iterations | 11.9 ms | 5.4 ms | 167k → 115k |
+
+| First use in a fresh process | Released | This work |
+|---|---|---|
+| `using RxInfer` | 2.16 s | 2.07 s |
+| RxInfer: first `@model` | 1.37 s | 0.18 s |
+| RxInfer: first `infer`, regression with constraints | 7.56 s | 0.14 s |
+| RxInfer: first streaming `infer` | 2.08 s | 0.26 s |
+| GraphPPL: first `@model` | 1.89 s | 0.07 s |
+| GraphPPL: first `create_model` | 1.12 s | 0.56 s |
+
+The median of 3 fresh processes. The precompile workload of RxInfer has models of these kinds. Models of other kinds gain less, measured before the last merge: a Gaussian mixture 7.1 → 4.8 s, a hidden Markov model 8.5 → 6.6 s, a nonlinear node 2.7 → 2.3 s.
+
+The cost: 17 s more to precompile both packages, 50 MB more cache, and 11 µs more for each call of `infer`.
+
+What remains, from a sampled profile: 73 to 83 % of the allocations of RxInfer are in ReactiveMP and Rocket. The activation of the nodes in ReactiveMP is 40 to 50 % of the time of model creation (estimate).
 
 ## Maintainability (principles 3 and 4)
 

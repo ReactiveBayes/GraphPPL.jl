@@ -8,7 +8,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 |---|---|
 | GraphPPL: pull request #336, branch `interface_disentanglement` | Draft. It has the refactor of Wouter, 4.10, and all the work of this page. |
 | RxInfer: pull request ReactiveBayes/RxInfer.jl#717, branch `graphppl-5` | Draft, on top of 6.3.0. `[sources]` points to the branch of #336. |
-| RxInferExamples.jl: branch `model-structure` | Local, not pushed. It needs a release of RxInfer with `visualize`. |
+| RxInferExamples.jl: pull request ReactiveBayes/RxInferExamples.jl#120, branch `model-structure` | Draft. It needs a release of RxInfer with `visualize`. |
 | Integration workflow of GraphPPL | Tests the branch `graphppl-5` of RxInfer. It fails if the tests of RxInfer do not run. |
 
 ## Agreed direction
@@ -32,15 +32,17 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, `check`, `check_loops` | 0017 |
 | The port of RxInfer to 5.0 | 0005 |
 | The examples in the documentation of GraphPPL and RxInfer show their models | 0019 |
+| The pictures work in a live Pluto notebook and in JupyterLab, also in a notebook that is not trusted | 0019 |
+| A review of the code, and a comparison of the time with 4.10 and 6.3.0 (section 10) | - |
+| Precompile workloads in GraphPPL and RxInfer. `infer` and `create_model` are compiled once for all models. | - |
+| `Unrolled`, `StaticArrays`, `TupleTools`, `NamedTupleTools`, and `DataStructures` are removed | - |
 
 ## Before the release
 
-1. Compare the time of model creation with 4.10, and the time of `infer` with RxInfer 6.3.0 (requirements P1 and P2).
-2. Try the pictures in a live Pluto notebook and in a live Jupyter notebook.
-3. Make `resolve_dependencies` public in ReactiveMP.
-4. Change the version to 5.0.0. Then RxInfer changes its `[compat]` entry and removes `[sources]`.
-5. Decide about this folder. The migration guide in `docs/src/` links to it.
-6. Merge and release GraphPPL, then RxInfer, then RxInferExamples.jl.
+1. Make `resolve_dependencies` public in ReactiveMP.
+2. Change the version to 5.0.0. Then RxInfer changes its `[compat]` entry to `"5"` and removes `[sources]`. RxInfer does not precompile with 4.10 any more.
+3. Decide about this folder. The migration guide in `docs/src/` links to it.
+4. Merge and release GraphPPL, then RxInfer, then RxInferExamples.jl.
 
 ## Later, each in its own pull request
 
@@ -48,6 +50,9 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 - Tracing (0018).
 - The unary minus node in StandardMessagePassingRules, see "Findings".
 - The open points of the decisions 0017 and 0019.
+- ReactiveMP: concrete types in the creation plan of a node. This is the largest gain that remains for model creation.
+- ExponentialFamily without BlockArrays: `using RxInfer` was about 0.45 s faster with a local copy.
+- Precompile workloads for mixtures and hidden Markov models, in the packages with their rules.
 
 ## RxInferExamples.jl
 
@@ -93,5 +98,6 @@ The behavior of RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experimen
 
 ## Open questions
 
+- `==(::VariableRef, ::Any)` explains a mistake such as `x == 1`, but it invalidates code of Base: the first tab completion after `using GraphPPL` takes about 0.45 s, against 0.02 s. With a limit to numbers, text, and arrays the delay is gone, but `x == nothing` gives `false` without an error.
 - Can `@model` show a sketch of the structure immediately, from its statements and without data? The number of nodes and the branches of an `if` depend on the data, so it is only a sketch.
 - Is an option of `@model` necessary to disable the picture, or is the environment variable sufficient?
