@@ -1,6 +1,5 @@
 
 import MacroTools: postwalk, prewalk, @capture, walk
-using NamedTupleTools
 using Static
 
 """

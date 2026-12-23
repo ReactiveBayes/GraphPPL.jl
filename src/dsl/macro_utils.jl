@@ -1,5 +1,4 @@
 import MacroTools: postwalk, prewalk, @capture, walk
-using NamedTupleTools
 using Static
 
 __guard_f(f, e::Expr) = f(e)

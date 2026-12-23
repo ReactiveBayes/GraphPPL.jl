@@ -2,7 +2,6 @@ module GraphPPL
 
 using MacroTools
 using Static
-using NamedTupleTools
 using Dictionaries
 using Graphs: Graphs, savegraph, loadgraph
 using BitSetTuples

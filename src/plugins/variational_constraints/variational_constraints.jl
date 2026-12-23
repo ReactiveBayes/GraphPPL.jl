@@ -1,10 +1,7 @@
 export MeanField, BetheFactorization
 
-using TupleTools
-using StaticArrays
 using Unrolled
 using BitSetTuples
-using DataStructures
 
 """
     MeanField

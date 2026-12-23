@@ -1,6 +1,6 @@
 # The Mermaid renderer of a `ModelView`, for Markdown pages. Mermaid makes its own layout.
 
-mermaid_escape(s) = replace(s, "\"" => "#quot;", "<" => "#lt;", ">" => "#gt;")
+mermaid_escape(s) = replace(s, "#" => "#35;", "&" => "#amp;", "\"" => "#quot;", "<" => "#lt;", ">" => "#gt;")
 
 """
     mermaid(model::Model)
