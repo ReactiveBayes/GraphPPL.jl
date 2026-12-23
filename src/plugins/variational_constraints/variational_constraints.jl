@@ -76,6 +76,10 @@ function attach_factorization_bitsets!(model::Model)
     end
 end
 
+# The type of the model holds the types of its plugins. With `VariationalConstraintsPlugin{Any}(constraints)`, models with
+# different constraints have the same type and share compiled code, and only this hook depends on the type of the constraints.
+on_model!(plugin::VariationalConstraintsPlugin{Any}, model::Model) = on_model!(VariationalConstraintsPlugin(plugin.constraints), model)
+
 ## Applies the constraints in `constraints` to `model`. This function materializes the constraints in `constraints` and applies them to `model`.
 function on_model!(plugin::VariationalConstraintsPlugin{NoConstraints}, model::Model)
     return apply_and_materialize_constraints!(model, default_constraints(get_functional_form(get_context(model))))
