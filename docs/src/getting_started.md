@@ -35,7 +35,7 @@ The `x ~ X` expression can be read as $x$ _sampled from_ $X$. For example, if we
     x ~ Normal(0, 1)
 end
 
-GraphPPL.model_view(example())
+GraphPPL.visualize(example())
 ```
 
 We can also define multiple random variables in the same model:
@@ -46,7 +46,7 @@ We can also define multiple random variables in the same model:
     y ~ Normal(0, 1)
 end
 
-GraphPPL.model_view(example())
+GraphPPL.visualize(example())
 ```
 
 or use our newly defined random variables as parameters for other distributions:
@@ -57,7 +57,7 @@ or use our newly defined random variables as parameters for other distributions:
     y ~ Normal(x, 1)
 end
 
-GraphPPL.model_view(example())
+GraphPPL.visualize(example())
 ```
 
 We can also use the `:=` operator to define deterministic relations:
@@ -69,7 +69,7 @@ We can also use the `:=` operator to define deterministic relations:
     z := x + y
 end
 
-GraphPPL.model_view(example())
+GraphPPL.visualize(example())
 ```
 
 A deterministic function of known values does not need a node in the factor graph. Use the ordinary assignment `=` for it:
@@ -82,7 +82,7 @@ A deterministic function of known values does not need a node in the factor grap
     z := x + y
 end
 
-GraphPPL.model_view(example())
+GraphPPL.visualize(example())
 ```
 
 Here `μ` is the number `3`, and the picture shows it as a constant of the first `Normal` factor. The variables `x` and `y` are random, so `x + y` is a factor. The statement `μ := 1 + 2` throws an error, because `:=` makes a factor and this one has no random variable.
@@ -98,7 +98,7 @@ In `GraphPPL`, we can feed data and interfaces into the model through the functi
     end
 end
 
-GraphPPL.model_view(example(); x = rand(10))
+GraphPPL.visualize(example(); x = rand(10))
 ```
 
 Alternatively, we can use the broadcasting syntax from Julia, extended to work with the `~` operator:
@@ -108,7 +108,7 @@ Alternatively, we can use the broadcasting syntax from Julia, extended to work w
     x .~ Normal(0, 1)
 end
 
-GraphPPL.model_view(example(); x = rand(10))
+GraphPPL.visualize(example(); x = rand(10))
 ```
 
 Note that interfaces do not need to be random variables; this distinction will be made during model construction. Until a variable is used as an input to a stochastic node, it will be treated as a regular variable. This allows us to write models that take in both data and parameters:
@@ -122,7 +122,7 @@ Note that interfaces do not need to be random variables; this distinction will b
     end
 end
 
-GraphPPL.model_view(recursive_model(depth = 2); x = 1.0)
+GraphPPL.visualize(recursive_model(depth = 2); x = 1.0)
 ```
 
 Here, `x` is treated as a random variable since it is connected to a `Normal` node. However, `depth` is only used as a hyperparameter to define model structure and is not connected to any stochastic nodes, so it is treated as a regular variable. In this recursive model we also get to see nested models in action: the `recursive_model` is used as a submodel of itself. More on this in the [Nested Models](#nested-models) section.
@@ -159,10 +159,10 @@ end
 
 ## Visualizing the model
 
-A model shows itself as a picture, as above. To see the picture without the call to [`GraphPPL.create_model`](@ref), give the data to [`GraphPPL.model_view`](@ref):
+A model shows itself as a picture, as above. To see the picture without the call to [`GraphPPL.create_model`](@ref), give the data to [`GraphPPL.visualize`](@ref):
 
 ```@example getting-started
-GraphPPL.model_view(coin_toss(); x = data_for_x)
+GraphPPL.visualize(coin_toss(); x = data_for_x)
 ```
 
 The page [Visualization](@ref visualization) explains the picture and its options.

@@ -24,7 +24,7 @@ import GraphPPL: @model
     x ~ Normal(y, z)
 end
 
-GraphPPL.model_view(toy_model(); x = 1.0, y = 1.0, z = 1.0)
+GraphPPL.visualize(toy_model(); x = 1.0, y = 1.0, z = 1.0)
 ```
 Suppose we want to apply the following constraints over the variational posterior `q`:
 ```math
@@ -49,7 +49,7 @@ end
     a ~ toy_model(y = b, z = c)
 end
 
-GraphPPL.model_view(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
+GraphPPL.visualize(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
 ```
 We can specify constraints over the `toy_model` submodel using the following code:
 ```@example constraints
@@ -72,7 +72,7 @@ end
     a ~ toy_model(y = b, z = c)
 end
 
-GraphPPL.model_view(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
+GraphPPL.visualize(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
 ```
 We can specify constraints over the first `toy_model` submodel using the following code:
 ```@example constraints
@@ -98,7 +98,7 @@ Constraints can also be specified **inline** at the call site of a submodel usin
     }
 end
 
-GraphPPL.model_view(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
+GraphPPL.visualize(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
 ```
 
 The `where { constraints = ... }` syntax accepts any constraint set produced by the `@constraints` macro. Constraint sets defined with the `@constraints function` form can also be passed by reference:
@@ -113,7 +113,7 @@ end
     a ~ toy_model(y = b, z = c) where { constraints = my_constraints() }
 end
 
-GraphPPL.model_view(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
+GraphPPL.visualize(outer_toy_model(); a = 1.0, b = 1.0, c = 1.0)
 ```
 
 Inline constraints apply only to the specific submodel invocation they are attached to and propagate to any submodels nested within it. Their priority relative to other constraint sources, from highest to lowest, is:
@@ -139,7 +139,7 @@ When a model contains vector (or array) latent variables, we can specify factori
     end
 end
 
-GraphPPL.model_view(random_walk_model(n = 10); y = rand(10))
+GraphPPL.visualize(random_walk_model(n = 10); y = rand(10))
 ```
 Since the latent states `x` are coupled through the random walk prior, they are not conditionally independent. To enforce a mean-field factorization over the elements of `x`, we can write:
 ```@example constraints
@@ -185,7 +185,7 @@ While we can specify constraints over all instances of a submodel at a specific 
     end
 end
 
-GraphPPL.model_view(recursive_model(n = 2); x = 1.0, y = 1.0)
+GraphPPL.visualize(recursive_model(n = 2); x = 1.0, y = 1.0)
 ```
 We can specify default constraints over the `recursive_model` submodel using the following code:
 ```@example constraints

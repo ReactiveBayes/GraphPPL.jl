@@ -37,7 +37,7 @@ Each edge connects a variable node to an interface of a factor node.
 2. Make model creation and each read from a model type stable.
 3. Keep all functionality of GraphPPL 4.9.
 4. Make the code easy to change: each part has one documented contract and one test for that contract.
-5. Help the user to correct a model: clear errors, `check(model)`, and a useful picture of the model (decisions 0017 and 0019, proposed).
+5. Help the user to correct a model: clear errors, `check(model)`, and a useful picture of the model (decisions 0017 and 0019). `check(model)` is in RxInfer.
 
 ## Quality goals (design principles)
 
@@ -48,7 +48,7 @@ Section 10 (`10-quality.md`) tells how to check them.
 1. **Type stability.** Model creation and each read from a created model must be type stable.
    Each type that GraphPPL can know at compile time must be a type parameter, not a value of type `Any`.
    This includes the strategy, the plugins, the storage, and the schema of the node data (decision 0004).
-2. **All functionality of 4.9 stays.** The 5.0 release can change names. It must not remove behavior, except where a decision record removes it (decisions 0005, 0007).
+2. **All functionality of 4.9 stays.** The 5.0 release can change names. It must not remove behavior, except where a decision record removes it (decisions 0005, 0007, 0019, 0021).
 3. **Dependency inversion at the real points of variation.**
    An abstraction is necessary only where more than one implementation exists or is planned: the graph storage, the strategy, and the plugins.
    Other parts are concrete (decision 0002).

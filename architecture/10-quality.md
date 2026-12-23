@@ -29,6 +29,7 @@ This section tells how to check the quality goals of section 1.
 
 ### Baseline (2026-12-11)
 
+These numbers are from before decision 0021. The storage of 0021 is faster and uses less memory in its own benchmark. A new comparison with 4.10 is open (roadmap).
 `benchmark/compare_with_4_9.jl`, `main` (4.9.0) against the branch of PR #336, Julia 1.13.3, Apple M-series, the better median of two
 alternated runs. All 23 cases build graphs of the same size on both versions. 5.0 takes 0.56 to 0.93 times the time of 4.9
 (geometric mean 0.74), and it uses less memory and fewer allocations in each case. Run-to-run noise: median 4 to 6 %.

@@ -13,15 +13,15 @@ Who needs the shared counter:
 
 | User | Need |
 |---|---|
-| `filter(predicate, model)` | Only the sequence of a mixed result, for example `as_context(...)` |
-| GraphViz and GraphPlot extensions | The sequence of the drawing and unique names. Decision 0019 replaces them. |
+| `filter(predicate, model)` (4.x) | Only the sequence of a mixed result, for example `as_context(...)` |
+| GraphViz and GraphPlot extensions | The sequence of the drawing and unique names. Decision 0019 removes them. |
 | `unique_variable_key` (`src/core/anonymous_variable.jl`) | Unique numbers of variables only. Separate counters are sufficient. |
 | RxInfer, ReactiveMP, RxInferExamples | A search of the source found no use. |
 
-`experiments/storage_counters.jl` compares the default storage with two prototypes that differ only in the counter.
+`experiments/storage_counters.jl` compares the storage of that time with two prototypes that differ only in the counter.
 All three build the same factors, neighbors, and edges. Median of the second round, Julia 1.13, Apple M-series:
 
-| Model | `BipartiteStorage` | Lean, shared counter | Lean, separate counters |
+| Model | Old `BipartiteStorage` | Lean, shared counter | Lean, separate counters |
 |---|---|---|---|
 | State space, 10 000 | 5.51 ms, 16.9 MiB | 4.31 ms, 11.5 MiB | 4.30 ms, 9.1 MiB |
 | State space, 10 000, mean field | 23.67 ms, 51.9 MiB | 20.94 ms, 44.2 MiB | 20.43 ms, 40.8 MiB |

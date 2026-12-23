@@ -4,7 +4,7 @@
 - Default implementation: `BipartiteStorage`, in `src/storage/bipartite_storage.jl` (decision 0011)
 - Conformance test: `test_graph_storage_conformance` in `test/storage/graph_storage_conformance.jl`. `test/storage/bipartite_storage_tests.jl` runs it on `BipartiteStorage`.
 - If a storage does not implement a function, the call throws `GraphPPLInterfaceNotImplemented`.
-- Decisions: 0001, 0004, 0007, 0008, 0011
+- Decisions: 0001, 0004, 0007, 0008, 0011, 0014, 0021
 
 ## Responsibility
 
@@ -84,7 +84,7 @@ RxInfer uses the sequence when it builds its own factor nodes.
 In 4.9, `FactorNodeProperties.neighbors` keeps this sequence.
 
 A storage that sorts the neighbors by vertex ID breaks this invariant.
-`SimpleGraph` from Graphs.jl sorts its neighbors. Thus, `BipartiteStorage` keeps a separate ordered list of neighbors for each node.
+`SimpleGraph` from Graphs.jl does this. `BipartiteStorage` does not use it: it keeps one list of neighbors for each node, in the sequence of the edges.
 
 ## Expected complexity
 

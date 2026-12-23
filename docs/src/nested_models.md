@@ -14,7 +14,7 @@ import GraphPPL: @model
     y ~ Normal(x, σ)
 end
 
-GraphPPL.model_view(gcv(κ = 1.0, ω = 0.0); z = 1.0, x = 1.0, y = 1.0)
+GraphPPL.visualize(gcv(κ = 1.0, ω = 0.0); z = 1.0, x = 1.0, y = 1.0)
 ```
 Here, we see that the `κ, ω, z, x` and `y` variables define the boundary of the `gcv` submodel, with `σ` and `log_σ` as internal variables. 
 ## Invoking submodels
@@ -31,7 +31,7 @@ If we want to chain these `gcv` submodels together into a Hierarchical Gaussian 
     end
 end
 
-GraphPPL.model_view(hgf(κ = 1.0, ω = 0.0, depth = 5); z = 1.0, prior_x = 0.0)
+GraphPPL.visualize(hgf(κ = 1.0, ω = 0.0, depth = 5); z = 1.0, prior_x = 0.0)
 ```
 
 Note that in our invocations of `gcv`, we haven't specified the `y` argument of the Markov Blanket. This is what is being recognized as the missing interface and `GraphPPL` will assign `means[i]` to `y`.
@@ -52,7 +52,7 @@ end
     (a, b) ~ linear_gaussian(z = c)   # a → interface x, b → interface y (by position)
 end
 
-GraphPPL.model_view(outer_positional(); c = 1.0)
+GraphPPL.visualize(outer_positional(); c = 1.0)
 ```
 
 **Named (kwarg-style):** explicitly map each outer variable to its interface name using `name = var` pairs. This is order-independent and recommended when submodel argument order may change.
@@ -63,7 +63,7 @@ GraphPPL.model_view(outer_positional(); c = 1.0)
     obs ~ Normal(my_x, my_y)
 end
 
-GraphPPL.model_view(outer_named(); my_z = 1.0)
+GraphPPL.visualize(outer_named(); my_z = 1.0)
 ```
 
 Both syntaxes work with indexed variables in loops:
@@ -75,7 +75,7 @@ Both syntaxes work with indexed variables in loops:
     end
 end
 
-GraphPPL.model_view(chain(n = 5); z = 1.0)
+GraphPPL.visualize(chain(n = 5); z = 1.0)
 ```
 
 !!! note

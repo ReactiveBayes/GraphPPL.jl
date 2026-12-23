@@ -1,7 +1,7 @@
 # Public API
 
 - Decision: 0005, point 3. Names: decisions 0009, 0012, 0013.
-- Exports: the 4.9 exports only (decision 0005, and the comment in `src/GraphPPL.jl`): `as_node`, `as_variable`, `as_context`, `savegraph`, `loadgraph`, `@constraints`, `@meta`, `MeanField`, `BetheFactorization`. All other names are used with the `GraphPPL.` prefix, as RxInfer does.
+- Exports: the 4.9 exports only (rule A3, decision 0005, and the comment in `src/GraphPPL.jl`): `as_node`, `as_variable`, `as_context`, `savegraph`, `loadgraph`, `@constraints`, `@meta`, `MeanField`, `BetheFactorization`. All other names are used with the `GraphPPL.` prefix, as RxInfer does.
 - Downstream use: `migration-rxinfer.md` lists the names that RxInfer uses.
 - Tests: each name has the test of its contract document. Aqua (`test/runtests.jl`) checks the package as a whole.
 
@@ -37,8 +37,8 @@ Contract: [`model.md`](model.md). Source: `src/model/model.jl`, `src/operations/
 | `variable_neighbors(model, f)`, `factor_neighbors(model, v)` | Neighbors, in the sequence of the edges |
 | `num_variables(model)`, `num_factors(model)`, `num_edges(model)` | Counts |
 | `variable_data_type(model)`, `factor_data_type(model)`, `edge_data_type(model)` | The node data types |
-| `VariableNodeLabel`, `FactorNodeLabel`, `node_number(label)` | Labels, and the creation number of a label (decision 0014). Do not read the field `label.label`. |
-| `filter(predicate, model)` | The labels that match a predicate, in the sequence of creation |
+| `VariableNodeLabel`, `FactorNodeLabel`, `node_number(label)` | Labels, and the number of a label. Variables and factors have separate numbers (decision 0021). Do not read the field `label.label`. |
+| `filter_variables(predicate, model)`, `filter_factors(predicate, model)`, `filter_nodes(predicate, model)` | The labels that match a predicate, in the sequence of creation. `filter_nodes` gives the variables, then the factors. |
 | `as_node()`, `as_node(fform)`, `as_variable()`, `as_variable(name)`, `as_context(fform; children = false)`, `by_node_tag(tag)`, `&` and `|` of predicates | Filter predicates |
 | `get_node_type(model, fform)`, `get_node_behaviour(model, fform)`, `get_interfaces(model, fform, n)`, `get_aliases(model, fform)`, `get_factor_alias(model, fform, interfaces)`, `get_interface_aliases(model, fform)`, `get_default_parametrization(model, nodetype, fform, rhs)`, `get_pretty_name(model, fform)` | The strategy functions with the strategy of the model |
 
@@ -81,7 +81,7 @@ Contract: [`plugins.md`](plugins.md). Source: `src/interfaces/plugins_interface.
 | `variable_fields`, `factor_fields`, `edge_fields` | Field declarations. Add methods for the plugin type. |
 | `PluginsCollection`, `add_plugin`, `+` | The collection |
 | `VariableNodeCreationOptions`, `FactorNodeCreationOptions`, `with_options`, `without_options` | Node creation options. `haskey`, `getindex`, `get`, and `keys` work on them. |
-| `NodeCreatedByPlugin`, `NodeIdPlugin`, `NodeTagPlugin`, `MetaPlugin`, `VariationalConstraintsPlugin` | Built-in plugins |
+| `NodeCreatedByPlugin`, `NodeIdPlugin`, `NodeTagPlugin`, `NodeStatementPlugin`, `MetaPlugin`, `VariationalConstraintsPlugin` | Built-in plugins |
 | `@constraints`, `@meta`, `MeanField`, `BetheFactorization`, `default_constraints` | Specifications for the constraints and meta plugins |
 
 ## Strategy
@@ -92,7 +92,7 @@ Contract: [`strategy.md`](strategy.md). Source: `src/interfaces/nodestrategy_int
 |---|---|
 | `AbstractStrategy`, `DefaultStrategy` | The strategy types. A strategy must subtype `AbstractStrategy`. |
 | `get_node_type`, `get_node_behaviour`, `get_interfaces`, `get_default_parametrization`, `get_aliases`, `get_factor_alias`, `get_interface_aliases`, `instantiate`, `model_macro_interior_pipelines` | Required functions. Add methods for the strategy type. |
-| `get_pretty_name(strategy, fform)`, `get_pretty_name(fform)` | Optional |
+| `get_pretty_name(strategy, fform)`, `get_pretty_name(fform)`, `warnings_enabled(strategy)` | Optional |
 | `NodeType`, `Atomic`, `Composite`, `NodeBehaviour`, `Stochastic`, `Deterministic` | The trait values |
 | `StaticInterfaces`, `StaticInterfaceAliases` | The return types of `get_interfaces` and `get_interface_aliases` |
 | `default_strategy(model function)` | The strategy that the `@model` macro gives a model function |
@@ -114,7 +114,7 @@ Contract: [`model.md`](model.md). Source: `src/generators/model_generator.jl`, `
 | Name | Description |
 |---|---|
 | `ModelGenerator`, `get_model`, `get_kwargs`, `get_plugins`, `get_strategy`, `get_source` | The generator and its parts |
-| `with_plugins`, `with_strategy`, `with_storage`, `with_source` | Configuration |
+| `with_plugins`, `with_strategy`, `with_storage`, `with_source`, `with_statements` | Configuration. `with_statements` adds the `NodeStatementPlugin`. |
 | `create_model(generator)`, `create_model(callback, generator)` | Model creation |
 | `data_label(model, context, options, name, collection)`, `MissingCollection` | Data for the callback of `create_model` |
 | `Model(S, strategy, plugins, source, fform)`, `add_toplevel_model!(model, fform, interfaces)` | An empty model and its top-level call, for tests and for packages that do not use `create_model` |
@@ -140,14 +140,27 @@ Contract: [`dsl.md`](dsl.md). Source: `src/dsl/model_macro.jl`, `src/dsl/macro_u
 | `model_macro_interior(StrategyType, specification)` | For the `@model` macro of a downstream package |
 | The passes of `DefaultStrategy` (`check_reserved_variable_names_model`, ..., `convert_tilde_expression`), `apply_pipeline`, `what_walk`, `walk_until_occurrence`, `guarded_walk`, `not_created_by`, `not_enter_indexed_walk` | For a strategy that changes the sequence of passes |
 
+## Errors
+
+Decision: 0017. Source: `src/core/model_errors.jl`. Test: `test/model_errors_tests.jl`.
+
+| Name | Description |
+|---|---|
+| `ModelError` | The error of `create_model` for a known mistake in a model. The field `kind` is `:random_variable`, `:index`, `:name`, `:arguments`, or `:statement`. The field `cause` has the original error. |
+
 ## Visualization and save
+
+Decision: 0019. Test: `test/visualization/`.
 
 Source: `src/visualization/`, `ext/GraphPPLJLD2Ext.jl`.
 
 | Name | Load | Description |
 |---|---|---|
 | `show` of a `Model` or a `ModelView` | - | An interactive picture (HTML), an SVG picture, or text. The names of the factor nodes come from `get_pretty_name(model, fform)`. |
-| `model_view(model)`, `model_view(generator; data...)`, `mermaid(view)` | - | The data of the picture, and a Mermaid flowchart |
+| `visualize(model)`, `visualize(generator; data...)` | - | The picture of a model. A downstream package adds methods, for example with automatic updates. |
+| `add_link!`, `add_mark!`, `view_node` | - | Add an arrow or a mark to a picture |
+| `ModelView`, `model_view`, `mermaid(view)` | - | The data of the picture, and a Mermaid flowchart. `visualize` calls `model_view`. |
+| `StatementInfo` | - | The code, the line, and the loops of a statement |
 | `savegraph(file, model)`, `loadgraph(file, Model)` | `using JLD2` | Save and load the complete model (decision 0008) |
 
 ## Internal names
@@ -163,6 +176,6 @@ These names are internal. A downstream package or a plugin must not call them.
 | `new_variable_node!`, `add_unique_variable_node!`, `add_anonymous_variable_node!`, `materialize_anonymous_variable!`, `linked_variable_data`, `new_variable_data`, `new_factor_data`, `new_edge_data` | `src/operations/variable_node_creation.jl`, `src/core/anonymous_variable.jl`, `src/model/model.jl` | — |
 | `run_on_variable!`, `run_on_factor!`, `run_on_edge!`, `run_on_model!`, `plugin_types` | `src/plugins/plugins_collection.jl` | The model runs the hooks |
 | `node_data_types`, `merge_extra_fields`, `ExtraSlot`, `EmptyExtra`, the record constructors with an extras store | `src/nodedata/` | `create_model` makes the records |
-| `CreationOrderNodes`, `apply` of a predicate | `src/operations/model_filtering.jl` | `filter(predicate, model)` |
+| `apply` of a predicate | `src/operations/model_filtering.jl` | `filter_variables`, `filter_factors`, `filter_nodes` |
 | `factor_neighbor_data` | `src/plugins/variational_constraints/variational_constraints_engine.jl` | `variable_neighbors` and `get_edge_data` (decision 0013) |
 | The fields of a storage, a label (`label.label`), a context, and a node data record | — | The accessors |

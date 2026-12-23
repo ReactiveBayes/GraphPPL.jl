@@ -6,10 +6,10 @@ The source code is one implementation of this specification.
 
 ## Status
 
-The 5.0 refactor is in pull request #336 (branch `interface_disentanglement`).
-The branch `experiment/graphppl-5-usability` continues that work with GraphPPL 4.10 merged in.
+The 5.0 work is in the draft pull request #336 (branch `interface_disentanglement`): the refactor, GraphPPL 4.10, the new errors, and the new pictures.
+The matching RxInfer work is in the draft pull request ReactiveBayes/RxInfer.jl#717 (branch `graphppl-5`).
 These documents give the target design. They are for the time of the development, and they will possibly be removed before the release.
-Where the code is different, the decision records and [`11-risks.md`](11-risks.md) tell the current state.
+[`13-roadmap.md`](13-roadmap.md) tells what is done and what is open.
 
 ## Structure
 
@@ -61,5 +61,5 @@ Read sections 1, 12, and 5 first. Then read the other sections when you need the
 | What does a model specification produce, in detail? | The end-to-end tests (for example `test/graph_construction_tests.jl`) |
 | What do the functions do, one by one? | The docstrings |
 
-The behavior of GraphPPL 4.9 on `main` is the reference for the behavior of 5.0.
+The behavior of GraphPPL 4.9 is the reference for the behavior of 5.0. The one addition of 4.10, `warnings_enabled`, is also in 5.0.
 The 5.0 release can change names and the API. It must keep all functionality.

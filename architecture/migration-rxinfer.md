@@ -4,7 +4,7 @@ This guide is for a person or an agent that ports RxInfer to GraphPPL 5.0.
 Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
 
 - Reference commit of RxInfer: `123c0d81` for the line numbers. The names were checked again against RxInfer 6.3.0 (`82e5b71f`); sections 26 and 27 are new since the reference commit. Find the uses again with the `grep` command in each section.
-- Status column: **done** means that GraphPPL 5.0 has the code. At this time, all rows are done.
+- Status column: **done** means that GraphPPL 5.0 has the code. At this time, all rows are done. The port of RxInfer is in the draft pull request ReactiveBayes/RxInfer.jl#717.
 - The general guide for users is `docs/src/migration_4_to_5.md` (decision 0005). This file is only for RxInfer.
 - Add one entry to this file for each change that RxInfer must follow.
 

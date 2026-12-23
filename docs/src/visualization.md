@@ -4,13 +4,13 @@ A model shows itself as an interactive picture in Pluto, in Jupyter, and on a do
 No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. The button "↓ SVG" downloads the complete picture as an SVG file. The picture follows the light or dark mode of the page, and the file has the colors of the light mode.
 
 !!! note
-    Documenter shows an output of an `@example` block that is larger than 8 KiB as a static image. Set `example_size_threshold` in `Documenter.HTML` to a larger value, for example `200 * 1024`, to keep the pictures of large models interactive.
+    Documenter shows an output of an `@example` block that is larger than 8 KiB as a static image. Set `example_size_threshold` in `Documenter.HTML` to a larger value, for example `200 * 1024`, to keep the pictures of large models interactive. A page with many pictures can also need a larger `size_threshold`.
 
 Point at a node to see only its connections:
 
 ```@example visualization
 using GraphPPL, Distributions
-import GraphPPL: @model, model_view
+import GraphPPL: @model, visualize
 
 @model function state_space(y)
     τ ~ Gamma(1.0, 1.0)
@@ -22,12 +22,12 @@ import GraphPPL: @model, model_view
     end
 end
 
-model_view(state_space(); y = rand(100))
+visualize(state_space(); y = rand(100))
 ```
 
-`model_view(generator; data...)` makes the model with this data and does not run inference. RxInfer shows the same picture for its models.
+`visualize(generator; data...)` makes the model with this data and does not run inference. RxInfer shows the same picture for its models.
 
-- A blue box is a factor. Its constants are in the box.
+- A blue box is a factor. Its constants are in the box. A large array shows only its size, for example `1000×1000 matrix`.
 - A white node is a random variable, and a gray node is data. A small circle is the result of a nested call.
 - A purple box is a loop. It shows one step of the loop, so the picture has the same size for 100 and for 100 000 steps.
 - A dashed node is a variable of an earlier step. The dashed arrows show where it comes from: the first step, or the step before.
@@ -50,7 +50,7 @@ end
     end
 end
 
-model_view(sensors(); y = rand(10))
+visualize(sensors(); y = rand(10))
 ```
 
 ## A model from `create_model`
@@ -68,7 +68,7 @@ GraphPPL.create_model(GraphPPL.with_statements(coin(a = 1, b = 2)))
 
 ## Options
 
-- The picture is shown only for a model with at most 1 000 000 edges and 80 groups of nodes. `GraphPPL.model_view(model)` has no limit.
+- The picture is shown only for a model with at most 1 000 000 edges and 80 groups of nodes. `GraphPPL.visualize(model)` has no limit.
 - Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
 
 ## [Add information to a picture](@id visualization-extend)
@@ -77,7 +77,7 @@ An inference package can add its own information to a view. [`GraphPPL.add_link!
 and [`GraphPPL.add_mark!`](@ref) marks a node and gives it a text. All formats show both:
 
 ```@example visualization
-import GraphPPL: visualize, add_link!, add_mark!
+import GraphPPL: add_link!, add_mark!
 
 @model function streaming_coin(y, a, b)
     θ ~ Beta(a, b)
@@ -106,10 +106,10 @@ RxInfer uses this for the automatic updates of a streaming model.
 
 ## Export
 
-`GraphPPL.model_view(model)` gives the data of the picture. Each format is a renderer of this data:
+`visualize` returns a [`GraphPPL.ModelView`](@ref), the data of the picture. Each format is a renderer of this data:
 
 ```@example visualization
-view = model_view(state_space(); y = rand(100))
+view = visualize(state_space(); y = rand(100))
 show(stdout, MIME"text/plain"(), view)
 ```
 

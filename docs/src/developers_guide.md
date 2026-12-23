@@ -80,7 +80,7 @@ using GraphPPL, Distributions
     y ~ Normal(x, σ)
 end
 
-GraphPPL.model_view(gcv(); κ = 1.0, ω = 1.0, z = 1.0, x = 1.0, y = 1.0)
+GraphPPL.visualize(gcv(); κ = 1.0, ω = 1.0, z = 1.0, x = 1.0, y = 1.0)
 ```
 Let's also define a mean-field constraint around the `Normal` node:
 ``` @example dev-guide

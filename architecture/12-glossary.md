@@ -173,7 +173,7 @@ The code names are in `code` font. They are the 5.0 names (see decisions 0009 an
 **Strategy** (in 4.x: "backend")
 : An object that tells GraphPPL how to interpret each functional form:
   the node type (atomic or composite), the node behavior (stochastic or deterministic), the interfaces, the aliases, and the default parametrization.
-  The abstract type is `AbstractStrategy`. RxInfer gives its own strategy. `DefaultStrategy` is for tests and for plots.
+  The abstract type is `AbstractStrategy`. RxInfer gives its own strategy. `DefaultStrategy` is for tests and for pictures of models.
 
 **Alias**
 : A different functional form or interface name that means the same thing.
@@ -187,8 +187,32 @@ The code names are in `code` font. They are the 5.0 names (see decisions 0009 an
   A plugin can process each new variable node, factor node, and edge.
   A plugin can also process the complete model at the end.
   A plugin can subtype `AbstractPlugin`, but it does not have to (decision 0015). Each plugin declares the extra fields that it adds (see "Schema").
-  Examples: variational constraints, meta, node ID, node tag, created-by.
+  Examples: variational constraints, meta, node ID, node tag, created-by, statement.
 
 **ModelGenerator**
 : A lazy model call. It keeps the model function and its arguments, the plugins, the strategy, the storage type, and the source code.
   `create_model` turns a generator into a model.
+
+## Errors and pictures
+
+**Statement info**
+: The code of a statement, its file and line, and the loops around it.
+  The type is `StatementInfo`. The `@model` macro makes one for each statement. `NodeStatementPlugin` keeps it on the factor nodes.
+
+**Model error**
+: The error of `create_model` for a known mistake in a model. The type is `ModelError`.
+  It names the statement and tells what to try. It keeps the original error.
+
+**View**
+: The data of the picture of a model, without a format. The type is `ModelView`.
+  The nodes of one statement are one group in the view, and a loop is one step.
+
+**Renderer**
+: Code that draws a view in one format: interactive HTML, SVG, Mermaid, or text.
+
+**Link** (in a view)
+: An arrow that is not an edge of the factor graph, for example an automatic update of RxInfer. `add_link!` makes it.
+  Do not confuse it with `get_link` of a variable node.
+
+**Mark**
+: A sign on a node of a view, with a severity and a text. `add_mark!` makes it. `check` in RxInfer uses marks to show problems.

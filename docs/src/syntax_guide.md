@@ -13,7 +13,7 @@ import GraphPPL: @model #hide
     y ~ Beta(1.0, 1.0)
 end
 
-GraphPPL.model_view(model_definition_example())
+GraphPPL.visualize(model_definition_example())
 ```
 
 The model function can accept arguments
@@ -23,7 +23,7 @@ The model function can accept arguments
     y ~ Beta(a, b)
 end
 
-GraphPPL.model_view(model_definition_example(a = 1, b = 2))
+GraphPPL.visualize(model_definition_example(a = 1, b = 2))
 ```
 
 Note that all argument are converted to keyword arguments and positional arguments are not supported.
@@ -48,7 +48,7 @@ import GraphPPL: @model #hide
     x ~ Bernoulli(p)
 end
 
-GraphPPL.model_view(tilde_operator_example(); x = 1.0)
+GraphPPL.visualize(tilde_operator_example(); x = 1.0)
 ```
 
 ## The `:=` operator
@@ -63,7 +63,7 @@ import GraphPPL: @model #hide
     x := p + 1
 end
 
-GraphPPL.model_view(colon_equal_operator_example(); x = 1.0)
+GraphPPL.visualize(colon_equal_operator_example(); x = 1.0)
 ```
 ## Broadcasting with the `~` operator
 The `~` operator supports broadcasting. This means that we can define multiple random variables at once. For example, we can write `x .~ Normal(μ, σ)` with `μ` and `σ` being vectors of random variables to define multiple random variables at once and store them in the vector `x`. The following example demonstrates the use of broadcasting with the `~` operator:
@@ -80,7 +80,7 @@ import GraphPPL: @model #hide
     y .~ Bernoulli(p)
 end
 
-GraphPPL.model_view(broadcasting_example())
+GraphPPL.visualize(broadcasting_example())
 ```
 In this example, we define 10 random variables `p` with a `Beta(1, 1)` prior and then define a vector of random variables `y` with a `Bernoulli` distribution with the entries of `p` as parameters.
 
@@ -100,7 +100,7 @@ import GraphPPL: @model #hide
     end
 end
 
-GraphPPL.model_view(recursive_model(depth = 2); y = 1.0)
+GraphPPL.visualize(recursive_model(depth = 2); y = 1.0)
 ```
 
 Here, we use `depth` as a parameter: It defines the control flow of the model construction, and defines the amount of `recursive_model` submodels we create. `y` is a random variable: It is present in the factor graph and is not known during model construction. Therefore, we can never use statements like `if y > 0` in the model definition, since `y` is not known during model construction. Conversely, we cannot infer a distribution over `depth`, since it is a parameter and not a random variable.
@@ -120,7 +120,7 @@ import GraphPPL: @model #hide
     y .~ Bernoulli(p)
 end
 
-GraphPPL.model_view(local_keyword_example())
+GraphPPL.visualize(local_keyword_example())
 ```
 
 ## The `new` function
@@ -142,7 +142,7 @@ end
     end
 end
 
-GraphPPL.model_view(ssm(); y = rand(10))
+GraphPPL.visualize(ssm(); y = rand(10))
 ```
 
 !!! note
@@ -269,7 +269,7 @@ import GraphPPL: @model #hide
     end
 end
 
-GraphPPL.model_view(scope_example())
+GraphPPL.visualize(scope_example())
 ```
 Instead of creating 20 random variables, this model will create 10 random variables and then reuse them in the second loop. This is because of the way `GraphPPL` handles variable creation. If you want to create 20 distinct random variables, you should use different names for the variables in the two loops.
 
@@ -292,5 +292,5 @@ end
     y ~ some_submodel(in = x)
 end
 
-GraphPPL.model_view(array_example())
+GraphPPL.visualize(array_example())
 ```

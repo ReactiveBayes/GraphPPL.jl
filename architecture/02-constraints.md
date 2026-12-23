@@ -13,7 +13,7 @@
 
 | Constraint | Reason |
 |---|---|
-| The behavior of 4.9 on `main` is the reference | Decision 0005 and decision 0006. |
+| The behavior of 4.9 is the reference | Decision 0005 and decision 0006. |
 | A matching RxInfer pull request is necessary before the release of 5.0 | RxInfer is the main user of GraphPPL (decision 0005). |
 
 ## Conventions

@@ -41,7 +41,7 @@ With `:=` the sum becomes a part of the model:
     x ~ Normal(z, 1.0)
 end
 
-GraphPPL.model_view(shifted())
+GraphPPL.visualize(shifted())
 ```
 
 A condition such as `if μ > 0` has the same cause. Use only data and constants in a condition:
@@ -79,7 +79,7 @@ The first element needs its own statement:
     end
 end
 
-GraphPPL.model_view(walk())
+GraphPPL.visualize(walk())
 ```
 
 ## A variable from a loop
@@ -108,7 +108,7 @@ With `local` the variable belongs to the complete model:
     x ~ Normal(m[1] + m[2], 1.0)
 end
 
-GraphPPL.model_view(average())
+GraphPPL.visualize(average())
 ```
 
 ## A misspelled name

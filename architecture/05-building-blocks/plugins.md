@@ -86,6 +86,7 @@ A plugin declares its extra fields on its type:
 
 | Plugin | Declares | Hooks |
 |---|---|---|
+| `NodeStatementPlugin` | factor: `statement::StatementInfo` | `on_factor!`: writes the code, the line, and the loops of the statement. Pictures use it (decision 0019). |
 | `NodeCreatedByPlugin` | factor: `created_by::CreatedBy` | `on_factor!`: writes the `created_by` option, or an empty expression |
 | `NodeIdPlugin` | variable and factor: `id::Int` | `on_variable!`, `on_factor!`: write `num_variables(model) + num_factors(model)` |
 | `NodeTagPlugin` | variable and factor: `tag::Any` | `on_variable!`, `on_factor!`: write the `tag` option if it is present |

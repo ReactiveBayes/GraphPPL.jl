@@ -1,6 +1,6 @@
 # 0005: The refactor is a breaking release, GraphPPL 5.0
 
-- Status: accepted
+- Status: accepted. 0007, 0019, and 0021 remove or change some behavior.
 - Date: 2026-12-08
 
 ## Context

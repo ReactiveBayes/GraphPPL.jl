@@ -16,7 +16,7 @@ flowchart TB
     plugin{{"Plugin hooks<br/><i>AbstractPlugin is optional</i>"}}
     bip["BipartiteStorage<br/><i>other storages later</i>"]
     defs["DefaultStrategy<br/>RxInfer strategy"]
-    plugs["constraints, meta, node ID,<br/>node tag, created-by, RxInfer plugins"]
+    plugs["constraints, meta, node ID,<br/>node tag, created-by, statement, RxInfer plugins"]
     data["Node data<br/>variable, factor, edge data,<br/>labels, typed extras"]
 
     dsl --> gen --> mc
@@ -74,3 +74,10 @@ They are not a layer.
 | Strategy | `src/interfaces/nodestrategy_interface.jl`, `src/strategies/` |
 | Plugins | `src/interfaces/plugins_interface.jl`, `src/plugins/` |
 | Node data | `src/nodedata/` |
+
+Two parts are not layers, because no layer needs them to create a model:
+
+| Part | Folder | Uses |
+|---|---|---|
+| Pictures (decision 0019) | `src/visualization/` | The public reads of the model |
+| Error explanations (decision 0017) | `src/core/model_errors.jl`, `src/core/statement.jl` | The generator, and the backtrace of the error. `create_model` calls it only after an error. |

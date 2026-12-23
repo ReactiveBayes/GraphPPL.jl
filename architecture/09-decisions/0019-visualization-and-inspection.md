@@ -1,41 +1,27 @@
 # 0019: A new visualization, built from the ground up
 
-- Status: accepted, first version done. The marks, the selection of a part, and the removal of the old extensions are open.
+- Status: accepted, done. The section "Open" lists the rest.
 - Date: 2026-12-11, revised 2026-12-23
 
 ## Context
 
-GraphPPL has two old extensions, for GraphViz and for GraphPlot. They draw each node of the graph.
-Of the 49 notebooks in RxInferExamples.jl, one uses GraphViz. The course lists it only as a dependency. The extensions do not have to stay.
+GraphPPL 4.x has two extensions, for GraphViz and for GraphPlot. They draw each node of the graph.
+Of the 63 notebooks in RxInferExamples.jl, one uses GraphViz. The course lists it only as a dependency.
 
 A drawing of each node is not useful for a model with 1000 observations. The main problem is what to draw, not which package draws it.
 
-## Result of the prototype
+## Decision
 
-- `@model` makes one `StatementInfo` for each statement at macro expansion: the code, the file and line, and the headers of the loops around it. `NodeStatementPlugin` keeps it on the factor nodes. Decision 0017 can use the same data for the location of an error.
+- `@model` makes one `StatementInfo` for each statement at macro expansion: the code, the file and line, and the headers of the loops around it. `NodeStatementPlugin` keeps it on the factor nodes. The checks of decision 0017 use the same data to name a statement.
 - `model_view(model)` puts the nodes of one statement together. The size of the view depends on the number of statements, not on the size of the model. A state space model with 100 000 steps is drawn in 0.44 s.
 - A loop is drawn as one step. A first version had one node `x[1:100]`, and the recursion of a state space model was not visible. Now `x[1]`, `x[t - 1]`, and `x[t]` are different nodes. An input is of an earlier step if it closes a cycle of the groups, and an earlier pass of the loop made the variable. This also works for `x[t + 1] ~ f(x[t])`, for a second-order recursion, for two variables in one recursion, and through submodels.
 - Time goes from the left to the right, and the generative model goes from the top to the bottom.
 - `visualize(model)` gives the view, and other packages extend it. `add_link!` adds an arrow that is not an edge of the graph, and `add_mark!` marks a node and gives it a text.
   All renderers show both, and they do not change the layout of the model. RxInfer uses them for the automatic updates and for the results of `check` and `check_loops`.
 - The code has one shared structure and one file for each step: `model_view.jl` (the view), `layout.jl` (positions, without a format), and the renderers `svg.jl`, `mermaid.jl`, and `text.jl`. `display.jl` connects them to `show`.
-- SVG is the main renderer. It needs no JavaScript and no network connection. `html.jl` puts the same SVG in a window with zoom, move, and highlight of the connections of a node, for Pluto, Jupyter, and Documenter. Its script is about 30 lines and has no dependency. Without scripts, the page shows the plain picture. Mermaid is an export for Markdown pages.
-- The picture is the default in notebooks. `GRAPHPPL_DISPLAY_MODEL=false` disables it. An option of `@model` is open.
-
-## Design
-
-### Two layers
-
-1. A **view**, in GraphPPL, without a plotting dependency. It is plain data: groups, nodes, edges, and marks. It is made from the public reads.
-2. **Renderers** that draw a view. A renderer knows nothing about `Model`.
-
-### The view
-
-- Repeated nodes collapse: `y[1:100]` is one node with a count (a plate).
-- Observed variables, random variables, constants, and deterministic nodes look different.
-- A submodel is one box that can be opened.
-- A filter predicate, or the neighborhood of a node, selects a part of the model.
-- Marks show the issues of `check(model)` (decision 0017) and the clusters of the constraints.
+- SVG is the main renderer. It needs no JavaScript and no network connection. `html.jl` puts the same SVG in a window with zoom, move, and highlight of the connections of a node, for Pluto, Jupyter, and Documenter. The window can download the complete picture as an SVG file, and it follows the light or dark mode of the page. Its script has no dependency. Without scripts, the page shows the plain picture. Mermaid is an export for Markdown pages.
+- A constant of a factor is a short text. A large array shows its size, for example `1000×1000 matrix`, and never its numbers.
+- The picture is the default in notebooks. `GRAPHPPL_DISPLAY_MODEL=false` disables it. `infer` of RxInfer does not show a picture: `visualize` and `result.model.structure` do.
 
 ### Renderers
 
@@ -47,20 +33,20 @@ A drawing of each node is not useful for a model with 1000 observations. The mai
 | GraphViz | Good layered layouts. | The present state, which we want to leave. |
 
 The choice is our own SVG, with Mermaid as an export.
-Add a GraphMakie extension for experts later. The view does not change when a renderer changes.
+A renderer knows nothing about `Model`. Thus another renderer, for example a GraphMakie extension for experts, does not change the view.
 
-### Inspection as text
+## Open
 
-- `summary(model)` prints the tree of the submodels with counts.
-- `extras(data)` iterates over the declared extras of a node. It replaces the 4.9 `getextra(nodedata)`.
-
-## Open questions
-
-- A model without data, for example `coin()`, has no graph. Can it show a picture of its statements only?
-- Dark themes: the picture has a white background now.
-- Submodels are in the tooltip and the text, but have no box.
+- A model without data, for example `coin()`, has no graph. Can it show a sketch of its statements only?
+- A submodel is in the tooltip and the text. It has no box that opens and closes.
+- A filter predicate, or the neighborhood of a node, could select a part of the model.
+- The clusters of the constraints are not in the picture.
+- Text for the inspection of a model: `summary(model)` with the tree of the submodels, and a function that gives all extras of a node (4.x has `getextra(nodedata)`).
+- An option of `@model` to disable the picture.
+- The picture was tested in Chrome and in Documenter pages, but not in a live Pluto or Jupyter notebook.
 
 ## Consequences
 
-- The GraphViz and GraphPlot extensions and their tests are removed (2026-12-23).
+- The GraphViz and GraphPlot extensions and their tests are removed.
+- Documenter shows an output above `example_size_threshold` (8 KiB by default) as a static image. The documentation of GraphPPL and RxInfer sets a larger value.
 - Tests check the view as data. A renderer needs only a small test.

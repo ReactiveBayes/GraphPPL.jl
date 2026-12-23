@@ -1,7 +1,7 @@
 # [Migration Guide from version 4.x to 5.x](@id migration-4-to-5)
 
 This guide explains how to update code that uses the internal API of `GraphPPL` 4.x. The model specification language does not change:
-a model that works with `GraphPPL` 4.x builds the same graph with `GraphPPL` 5.x. Most changes concern inference packages and plugins,
+a correct model builds the same graph with `GraphPPL` 4.x and `GraphPPL` 5.x. Most changes concern inference packages and plugins,
 which read the model graph and write data into the nodes.
 
 Developers of inference packages: the [RxInfer migration guide](https://github.com/ReactiveBayes/GraphPPL.jl/blob/main/architecture/migration-rxinfer.md)
@@ -10,11 +10,13 @@ lists each change with the file and line in RxInfer. The contracts of the 5.x AP
 
 ## Changed behaviour
 
-- `savegraph` and `loadgraph` are in a package extension: load JLD2 first (`using JLD2`).
+- `savegraph` and `loadgraph` are in a package extension: load JLD2 first (`using JLD2`). In 4.x, GraphPPL loaded JLD2 itself.
+- A mistake in a model gives a `GraphPPL.ModelError`, see [Errors in a model](@ref migration-4-to-5-errors).
+- The packages GraphViz and GraphPlot are not used anymore. A model shows itself as a picture, see [Visualization](@ref visualization).
 - The constructor of the variable node data accepts only the kinds `:random`, `:data`, `:constant`, and `:unknown`.
 - `get_variables`, `get_factors`, `variable_neighbors`, and `factor_neighbors` return read-only views. Use `collect` for a vector that you can change.
 - A strategy (the 4.x backend) does not have to define the pretty name of a node: the default is `string(fform)`.
-  Define `GraphPPL.get_pretty_name(::Type{MyNode}) = "..."` for a name in plots.
+  Define `GraphPPL.get_pretty_name(::Type{MyNode}) = "..."` for the name in pictures.
 
 ## Exports
 
@@ -86,7 +88,6 @@ A label has no name. The name of a variable is in its node data.
 ## Reading the model
 
 The model has no `getindex` methods. Of the `Graphs` functions, it has only `savegraph` and `loadgraph`.
-`savegraph` and `loadgraph` are now in a package extension: load JLD2 first (`using JLD2`). In 4.x, GraphPPL loaded JLD2 itself.
 `filter(predicate, model)` is now three functions: `filter_variables`, `filter_factors`, and `filter_nodes`. `filter_nodes` gives the variables, then the factors, each in the sequence of creation. In 4.x, the two kinds were mixed.
 
 Use named functions:
@@ -152,6 +153,6 @@ See the [plugin overview](plugins/overview.md) for an example.
 - `getcounter`, `setcounter!`, `to_symbol`: removed. The storage gives the labels.
 - `UnknownPluginType`, `UnionPluginType`, `AbstractPluginTraitType`: removed with the plugin traits.
 
-## Errors in a model
+## [Errors in a model](@id migration-4-to-5-errors)
 
-`create_model` throws a [`GraphPPL.ModelError`](@ref) for the known mistakes in a model. Before, the same mistakes gave a `MethodError`, a `BoundsError`, an `UndefVarError`, or an `ErrorException` such as `Missing interface y`. Code that catches one of these types must use `error.cause`. See [Errors in a model](@ref model-errors).
+`create_model` throws a [`GraphPPL.ModelError`](@ref) for the known mistakes in a model. In 4.x, the same mistakes gave a `MethodError`, a `BoundsError`, an `UndefVarError`, or an `ErrorException` such as `Missing interface y`. Code that catches one of these types must use `error.cause`. See [Errors in a model](@ref model-errors).
