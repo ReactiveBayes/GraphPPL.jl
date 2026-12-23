@@ -211,7 +211,19 @@ end
     end
     @test error isa ModelError && error.kind === :random_variable
     @test occursin("`z := dot(x, θ)`", sprint(showerror, error))
-    @test error.cause isa ArgumentError
+    @test error.cause isa Union{ArgumentError, StackOverflowError} # the second on Julia 1.10
+end
+
+@testitem "ModelError: a function of the user that calls itself without end is not a mistake of the model" begin
+    using Distributions
+    import GraphPPL: @model, create_model, ModelError
+
+    endless(x) = 1 + endless(x)
+    @model function recursive(y)
+        θ ~ Normal(0.0, 1.0)
+        y ~ Normal(endless(1.0), 1.0)
+    end
+    @test_throws StackOverflowError create_model(recursive(y = 1.0))
 end
 
 @testitem "ModelError: the location is in the model, or absent" setup = [TestUtils] begin

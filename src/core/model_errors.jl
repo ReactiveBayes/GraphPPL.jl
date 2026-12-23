@@ -75,11 +75,13 @@ end
 
 is_package_file(file) = startswith(String(file), dirname(@__DIR__))
 is_body_frame(frame) = !is_package_file(frame.file) && frame.func in (:add_terminated_submodel!, Symbol("macro expansion"))
-is_julia_frame(frame) = !isabspath(String(frame.file)) || frame.func === :error
+# The files of Base have a relative path, the files of the standard libraries an absolute path
+is_julia_frame(frame) = !isabspath(String(frame.file)) || startswith(String(frame.file), Sys.STDLIB) || occursin(r"[/\\]stdlib[/\\]v\d", String(frame.file)) || frame.func === :error
 
 # A plain error or an unknown name in a function that the model calls is a problem of that function, not of the model
 is_explainable(_, backtrace) = true
 is_explainable(::ErrorException, backtrace) = (frame = thrower(backtrace); !isnothing(frame) && is_package_file(frame.file))
+is_explainable(::StackOverflowError, backtrace) = any(is_dot_with_variable, first(stacktrace(backtrace), 10))
 is_explainable(::UndefVarError, backtrace) = (frame = thrower(backtrace); !isnothing(frame) && is_body_frame(frame))
 
 # The function that threw the error, without the functions of Julia
@@ -95,7 +97,9 @@ function helper_calls(backtrace)
     for frame in stacktrace(backtrace)
         is_body_frame(frame) && break
         (is_julia_frame(frame) || is_package_file(frame.file)) && continue
-        pushfirst!(calls, (string(frame.func), String(frame.file), Int(frame.line)))
+        call = (string(frame.func), String(frame.file), Int(frame.line))
+        # A function that calls itself is in the list one time
+        call in calls || pushfirst!(calls, call)
     end
     return calls
 end
@@ -132,9 +136,14 @@ end
 
 ## Ordinary Julia code with a random variable
 
-# `dot(x, θ)` with a random `θ` has a generic method in LinearAlgebra, so it is not a `MethodError`
-function explain_cause(error::ArgumentError, model)
-    startswith(error.msg, "cannot evaluate dot recursively") || return nothing
+# `dot(x, θ)` with a random `θ` has a generic method in LinearAlgebra, so it is not a `MethodError`.
+# Julia 1.10 calls this method without end. The trace of the error is then too short to have the statement.
+is_dot_with_variable(frame) = frame.func === :dot && occursin("VariableNodeLabel", string(frame))
+
+explain_cause(error::ArgumentError, model) = startswith(error.msg, "cannot evaluate dot recursively") ? explain_dot() : nothing
+explain_cause(::StackOverflowError, model) = explain_dot()
+
+function explain_dot()
     return :random_variable,
     "`dot` is ordinary Julia code here, but one of its arguments is a variable of the model and has no value yet.",
     ["make the result a part of the model with `:=`, for example `z := dot(x, θ)`", "use the expression directly in a statement with `~`"]
