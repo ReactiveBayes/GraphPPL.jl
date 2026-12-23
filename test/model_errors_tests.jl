@@ -186,3 +186,10 @@ end
         generator
     )
 end
+
+@testitem "The name of a file in a message has no cell id of Pluto" begin
+    import GraphPPL: source_name
+    @test source_name("/home/student/notebook.jl#==#00000011-0000-4000-8000-000000000000") == "notebook.jl"
+    @test source_name("/home/student/model.jl") == "model.jl"
+    @test source_name(Symbol("REPL[3]")) == "REPL[3]"
+end

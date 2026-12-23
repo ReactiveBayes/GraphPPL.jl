@@ -32,7 +32,7 @@ function Base.showerror(io::IO, error::ModelError)
     print(io, "ModelError: ", error.message)
     if !isnothing(error.location)
         file, line = error.location
-        print(io, "\n\n  in `", error.model, "`, ", basename(file), ":", line)
+        print(io, "\n\n  in `", error.model, "`, ", source_name(file), ":", line)
         code = source_line(file, line)
         isnothing(code) || print(io, "\n    ", code)
     end

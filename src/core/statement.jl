@@ -14,7 +14,10 @@ struct StatementInfo
     loops::Vector{String}
 end
 
-Base.show(io::IO, s::StatementInfo) = print(io, "`", s.code, "` (", s.model, ", ", basename(string(s.file)), ":", s.line, ")")
+# The name of a source file for a message. Pluto adds `#==#` and the id of the cell to the name, which says nothing to a reader.
+source_name(file) = first(split(basename(string(file)), "#==#"))
+
+Base.show(io::IO, s::StatementInfo) = print(io, "`", s.code, "` (", s.model, ", ", source_name(s.file), ":", s.line, ")")
 
 is_statement(e) = false
 is_statement(e::Expr) = (e.head === :call && length(e.args) == 3 && e.args[1] in (:~, :.~)) || e.head === :(:=)
