@@ -122,6 +122,8 @@ macro model(model_specification)
     return esc(GraphPPL.model_macro_interior(DefaultStrategy, model_specification))
 end
 
+include("precompile.jl")
+
 function __init__()
     if isdefined(Base.Experimental, :register_error_hint)
         Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, kwargs
