@@ -8,7 +8,6 @@
 | Some fields keep an abstract type (functional form, constant value, ReactiveMP nodes). | Hot loops in RxInfer have dynamic dispatch. | RxInfer declares narrower types where possible and uses function barriers. A later decision can keep different node types in separate collections (decision 0004). |
 | The model type has many type parameters. | The compile time can increase. | Measure it (requirement P2 in section 10). |
 | Tests change at the same time as the code. | A change of behavior is not found. | Decision 0006: the oracle tests change only for allowed renames. |
-
 | `check_loops` in RxInfer calls `ReactiveMP.resolve_dependencies`, which is internal. | A minor release of ReactiveMP can break it. | Make the function public in ReactiveMP before the release. |
 | The migration guide of the documentation links to this folder. | The links break if the folder is removed. | Remove the links, or move the content, together with the folder. |
 

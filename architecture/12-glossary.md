@@ -148,8 +148,8 @@ The code names are in `code` font. They are the 5.0 names (see decisions 0009 an
 **VariableRef**
 : A lazy reference to a variable name in a context.
   The generated code creates a `VariableRef` when it sees a new name.
-  GraphPPL creates the variable nodes only when the reference is used.
-  Thus, the shape of a variable (single, vector, or tensor) comes from its first use.
+  For an atomic node, GraphPPL creates the variable node at once. For a submodel without an index, it creates the variable nodes only when the reference is used.
+  Then the shape of a variable (single, vector, or tensor) comes from its first use.
   A `VariableRef` can also hold an external collection, for example the data for `y`.
   Then the collection limits the indices that the model can use.
 

@@ -30,7 +30,10 @@ end
 1. Match a full function definition `function name(args...) ... end`. Otherwise throw "Model specification language requires full function definition".
 2. If the signature has keyword arguments, throw an error. The interfaces are the positional arguments. The caller gives them by name.
 3. Make the methods for the strategy (`get_boilerplate_functions`): `get_interfaces`, `get_node_type` (`Composite()`), `get_node_behaviour` (`Stochastic()`), `get_aliases`, and `default_strategy(::typeof(name)) = instantiate(strategy_type)`. A type annotation on an argument gives a warning.
-4. Get the passes: `model_macro_interior_pipelines(instantiate(strategy_type))`. Apply them to the body, in sequence (`apply_pipeline_collection`).
+4. Convert the body:
+   - add the option `statement = StatementInfo(...)` to each statement (`annotate_statements`, `src/core/statement.jl`);
+   - get the passes, `model_macro_interior_pipelines(instantiate(strategy_type))`, and apply them in sequence (`apply_pipeline_collection`);
+   - keep only the line numbers of the user's files (`keep_lines_of`).
 5. Make the methods of the model function (`get_make_node_function`):
    - three `make_node!(::Composite, model, parent_context, options, ::typeof(name), lhs, rhs::NamedTuple, ::StaticInt{N})` methods, for a single left side, a `Tuple` left side, and a `NamedTuple` left side;
    - `add_terminated_submodel!(model, context, options, ::typeof(name), interfaces, ::StaticInt{N})`, which reads each interface from `__interfaces__` and runs the converted body;
@@ -80,9 +83,7 @@ A strategy can return other passes, in another sequence. The passes of `DefaultS
 The body must not use these names (`check_reserved_variable_names_model`, `src/dsl/model_macro.jl`).
 The generated code uses them for its own variables:
 
-`__parent_options__`, `__debug__`, `__model__`, `__context__`, `__parent_context__`, `__lhs_interface__`, `__rhs_interfaces__`, `__interfaces__`, `__n_interfaces__`.
-
-The generated `make_node!` and `add_terminated_submodel!` methods also use `__options__`, `__returnval__`, and `__fform__`. The check does not include these names.
+`__parent_options__`, `__debug__`, `__model__`, `__context__`, `__parent_context__`, `__lhs_interface__`, `__rhs_interfaces__`, `__interfaces__`, `__n_interfaces__`, `__options__`, `__returnval__`, `__fform__`.
 
 ## `created_by`
 
@@ -111,6 +112,7 @@ A change to one of these functions is a change of this contract.
 | `FunctionalIndex{:begin}(firstindex)`, `FunctionalIndex{:end}(lastindex)` | pass 8 | `model-construction.md` |
 | `__combine_axes(args...)`, `__check_vectorized_input(results)` | pass 9 (`.~`) | `model-construction.md` |
 | `prepare_interfaces(model, fform, lhs, rhs)`, `create_child_context(parent, fform, options, interfaces)`, `add_terminated_submodel!(...)`, `set_return_value!(context, value)` | the `make_node!` methods of step 5 | `model-construction.md`, `context.md` |
+| `throw_arguments_error(name, expected, given)` | `add_terminated_submodel!` of step 5, if an interface is missing or the number of interfaces is wrong | Throws the error of invariant D7. |
 | `ModelGenerator(fform, kwargs)`, `with_source(generator, source)` | the model function of step 5 | `model.md` |
 | Methods of `get_interfaces`, `get_node_type`, `get_node_behaviour`, `get_aliases`, `default_strategy`; the types `StaticInterfaces`, `StaticInt`, `Composite`, `Stochastic`, `Model`, `Context`, `VariableNodeLabel`, `ProxyLabel`, `VariableRef` | step 3 and step 5 (method definitions and type annotations) | `strategy.md` |
 

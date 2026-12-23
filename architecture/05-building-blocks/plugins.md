@@ -6,7 +6,7 @@
 - Optional supertype: `AbstractPlugin` (decision 0015)
 - Decisions: 0004, 0010, 0015
 - Uses: [`model.md`](model.md) (the write path that runs the hooks), [`node-data.md`](node-data.md) (the extras)
-- Built-in plugins: `NodeCreatedByPlugin`, `NodeIdPlugin`, `NodeTagPlugin` (`src/plugins/`), `VariationalConstraintsPlugin` (`src/plugins/variational_constraints/`), `MetaPlugin` (`src/plugins/meta/`)
+- Built-in plugins: `NodeCreatedByPlugin`, `NodeIdPlugin`, `NodeTagPlugin`, `NodeStatementPlugin` (`src/plugins/`), `VariationalConstraintsPlugin` (`src/plugins/variational_constraints/`), `MetaPlugin` (`src/plugins/meta/`)
 - Tests: `test/plugins_collection_tests.jl`, `test/plugins/plugin_lifecycle_tests.jl`. The table of invariants names the test for each ID.
 
 ## Responsibility
