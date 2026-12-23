@@ -620,7 +620,7 @@ end
 
     ydata = ones(10)
 
-    @test_throws BoundsError create_model(state_space_model()) do model, ctx
+    @test_throws GraphPPL.ModelError create_model(state_space_model()) do model, ctx
         y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
         return (y = y,)
     end
@@ -1074,7 +1074,7 @@ end
         π ~ Beta(1, 1)
         z .~ Bernoulli(Normal.(0, 1))
     end
-    @test_throws ErrorException local model = create_model(weird_broadcast())
+    @test_throws "Cannot broadcast scalar inputs" local model = create_model(weird_broadcast())
 end
 
 @testitem "Broadcasting with datalabels" setup = [TestUtils] begin
@@ -2247,10 +2247,10 @@ end
     catch e
         e
     end
-    @test err isa ErrorException
-    @test occursin("variable `x[2]`", err.msg)
+    @test err isa GraphPPL.ModelError && err.cause isa ErrorException
+    @test occursin("variable `x[2]`", err.message)
     # The test strategy maps `Normal` to `NormalMeanVariance`
-    @test occursin(r"factor node `[^`]*NormalMeanVariance`", err.msg)
-    @test !occursin("VariableNodeLabel", err.msg)
-    @test !occursin("FactorNodeLabel", err.msg)
+    @test occursin(r"factor node `[^`]*NormalMeanVariance`", err.message)
+    @test !occursin("VariableNodeLabel", err.message)
+    @test !occursin("FactorNodeLabel", err.message)
 end

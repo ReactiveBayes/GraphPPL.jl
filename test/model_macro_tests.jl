@@ -2148,7 +2148,7 @@ end
         a ~ Normal(b, c)
     end
 
-    @test_throws "Model somemodel is not defined for 2 interfaces" GraphPPL.create_model(somemodel(a = 1, b = 2))
+    @test_throws "the arguments do not agree with the model `somemodel`: `c` has no value" GraphPPL.create_model(somemodel(a = 1, b = 2))
 
     @model function somemodel(a, b)
         c ~ Normal(b, a)
@@ -2167,9 +2167,7 @@ end
         y ~ Normal(0, t)
     end
 
-    @test_throws "One of the arguments to `exp` is of type `GraphPPL.VariableRef`. Did you mean to create a new random variable with `:=` operator instead?" GraphPPL.create_model(
-        somemodel()
-    )
+    @test_throws r"`exp\(.*\)` is ordinary Julia code.*with `:=`"s GraphPPL.create_model(somemodel())
 end
 
 @testitem "`@model` should reject keyword arguments in the model signature" setup = [TestUtils] begin

@@ -50,6 +50,7 @@ include("model/model.jl")
 # Core types that use the model
 include("core/anonymous_variable.jl")
 include("core/variable_ref.jl")
+include("core/model_errors.jl")
 
 # The public names of 4.9 stay the only exports (decision 0005): `as_node`, `as_variable`, `as_context`, `savegraph`,
 # `loadgraph` (above), and `@constraints`, `@meta`, `MeanField`, `BetheFactorization` (plugins).

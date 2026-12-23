@@ -788,10 +788,9 @@ end
 function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
     ms_arg_names = map((arg) -> preprocess_interface_expression(arg; warn = false), ms_args)
     init_input_arguments = map(zip(ms_args, ms_arg_names)) do (arg, arg_name)
-        error_msg = "Missing interface $(arg_name)"
         return quote
             if !haskey(__interfaces__, $(QuoteNode(arg_name)))
-                error($error_msg)
+                GraphPPL.throw_arguments_error($(QuoteNode(ms_name)), $(Tuple(ms_arg_names)), keys(__interfaces__))
             end
             $arg = __interfaces__[$(QuoteNode(arg_name))]
         end
@@ -803,6 +802,24 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
     # ModelGenerator saves the source code of the function
     ms_string = string(MacroTools.prewalk(MacroTools.rmlines, model_specification))
     ms_string_symbol = gensym(string(ms_name, :source_code))
+
+    # This function has the lines of the user, so that an error in the model points to the model
+    body_function = with_lines_of(
+        first_line(ms_body),
+        :(
+            function GraphPPL.add_terminated_submodel!(
+                __model__::GraphPPL.Model,
+                __context__::GraphPPL.Context,
+                __options__::GraphPPL.FactorNodeCreationOptions,
+                ::typeof($ms_name),
+                __interfaces__::NamedTuple,
+                ::GraphPPL.StaticInt{$(length(ms_args))}
+            )
+                $(init_input_arguments...)
+                $ms_body
+            end
+        )
+    )
 
     make_node_function = quote
         function GraphPPL.make_node!(
@@ -864,17 +881,7 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             return __context__, __lhs_interface__
         end
 
-        function GraphPPL.add_terminated_submodel!(
-            __model__::GraphPPL.Model,
-            __context__::GraphPPL.Context,
-            __options__::GraphPPL.FactorNodeCreationOptions,
-            ::typeof($ms_name),
-            __interfaces__::NamedTuple,
-            ::GraphPPL.StaticInt{$(length(ms_args))}
-        )
-            $(init_input_arguments...)
-            $ms_body
-        end
+        $body_function
 
         function GraphPPL.add_terminated_submodel!(
             __model__::GraphPPL.Model,
@@ -884,7 +891,7 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             __interfaces__::NamedTuple,
             any::GraphPPL.StaticInt{N}
         ) where {N}
-            error("Model $(__fform__) is not defined for $(N) interfaces ($(keys(__interfaces__))).")
+            GraphPPL.throw_arguments_error($(QuoteNode(ms_name)), $(Tuple(ms_arg_names)), keys(__interfaces__))
         end
 
         $(ms_string_symbol)::String = $(ms_string)
@@ -921,6 +928,34 @@ function model_macro_interior_pipelines end
 model_macro_interior_pipelines(strategy::AbstractStrategy) =
     throw(GraphPPLInterfaceNotImplemented(model_macro_interior_pipelines, typeof(strategy), AbstractStrategy))
 
+first_line(e) = nothing
+first_line(line::LineNumberNode) = line
+function first_line(e::Expr)
+    for arg in e.args
+        line = first_line(arg)
+        isnothing(line) || return line
+    end
+    return nothing
+end
+
+# Replaces the line numbers of this file
+with_lines_of(line, e) = e
+with_lines_of(line::LineNumberNode, e::LineNumberNode) = e.file === Symbol(@__FILE__) ? line : e
+with_lines_of(line::LineNumberNode, e::Expr) = Expr(e.head, Any[with_lines_of(line, arg) for arg in e.args]...)
+
+# The generated code has line numbers of the files that generate it. Without them, an error in a statement has the line of the
+# statement in the file of the user, also inside a loop.
+source_files(e) = Set{Any}()
+source_files(line::LineNumberNode) = Set{Any}((line.file,))
+source_files(e::Expr) = mapreduce(source_files, union!, e.args; init = Set{Any}())
+
+keep_lines_of(e, files) = e
+function keep_lines_of(e::Expr, files)
+    e.head in (:quote, :inert) && return e
+    args = e.head === :block ? filter(arg -> !(arg isa LineNumberNode) || arg.file in files, e.args) : e.args
+    return Expr(e.head, Any[keep_lines_of(arg, files) for arg in args]...)
+end
+
 """
     model_macro_interior(strategy_type, model_specification)
 
@@ -948,8 +983,10 @@ function model_macro_interior(strategy_type, model_specification)
 
     boilerplate_functions = GraphPPL.get_boilerplate_functions(strategy_type, ms_name, ms_args, num_interfaces)
     pipeline_collection = GraphPPL.model_macro_interior_pipelines(instantiate(strategy_type))
+    files = source_files(ms_body)
     ms_body = annotate_statements(ms_body, ms_name)
     ms_body = apply_pipeline_collection(ms_body, pipeline_collection)
+    ms_body = keep_lines_of(ms_body, files)
 
     make_node_function = get_make_node_function(model_specification, ms_body, ms_args, ms_name)
     result = quote

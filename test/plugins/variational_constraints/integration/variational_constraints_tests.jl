@@ -788,7 +788,7 @@ end
     constraints = @constraints begin
         q(x, y) = q(x)q(y)
     end
-    @test_throws ErrorException create_model(
+    @test_throws GraphPPL.ModelError create_model(
         with_plugins(TestUtils.simple_model(), PluginsCollection(VariationalConstraintsPlugin(constraints)))
     )
 end

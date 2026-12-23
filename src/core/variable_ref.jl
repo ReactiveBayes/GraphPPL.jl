@@ -31,7 +31,8 @@ Base.:(==)(left::VariableRef, right::VariableRef) =
 
 function Base.:(==)(left::VariableRef, right)
     error(
-        "Comparing Factor Graph variable `$left` with a value. This is not possible as the value of `$left` is not known at model construction time."
+        "Comparing Factor Graph variable `$left` with a value. This is not possible as the value of `$left` is not known at model construction time. " *
+        "A condition such as `if $left > 0` cannot be a part of a model: use only data and constants in it, or use a mixture or a switch variable."
     )
 end
 Base.:(==)(left, right::VariableRef) = right == left

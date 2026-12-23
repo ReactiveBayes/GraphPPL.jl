@@ -783,7 +783,7 @@ end
 function resolve(model::Model, context::Context, constraint::FactorizationConstraint)
     vfiltered = filter(variable -> has_variable(context, get_name(variable)), get_variables(constraint))
     if length(vfiltered) != length(get_variables(constraint)) && warnings_enabled(model)
-        @warn "Some variables in factorization constraint $constraint are not present in the context."
+        @warn "Some variables in factorization constraint $constraint are not present in the context: $(absent_names_text(context, get_variables(constraint)))"
     end
     lhs = map(variable -> resolve(model, context, variable), vfiltered)
     rhs = map(
@@ -805,7 +805,7 @@ end
 function resolve(model::Model, context::Context, constraint::FactorizationConstraint{V, <:MeanField} where {V})
     vfiltered = filter(variable -> has_variable(context, get_name(variable)), get_variables(constraint))
     if length(vfiltered) != length(get_variables(constraint)) && warnings_enabled(model)
-        @warn "Some variables in factorization constraint $constraint are not present in the context."
+        @warn "Some variables in factorization constraint $constraint are not present in the context: $(absent_names_text(context, get_variables(constraint)))"
     end
     lhs = map(variable -> resolve(model, context, variable), vfiltered)
     rhs = map(

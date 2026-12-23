@@ -158,7 +158,16 @@ function create_model(callback, generator::ModelGenerator)
     interfaces = (; fixedkwargs..., extrakwargs...)
 
     # Also step 6 of `create_model` (model.md): the model hooks, one time (invariant M5).
-    add_toplevel_model!(model, context, get_model(generator), interfaces)
+    # The explanation is thrown outside of the `catch` block, so that Julia shows one error, not two.
+    problem = try
+        add_toplevel_model!(model, context, get_model(generator), interfaces)
+        nothing
+    catch error
+        explained = explain_model_error(error, catch_backtrace(), model)
+        explained === error && rethrow()
+        explained
+    end
+    isnothing(problem) || throw(problem)
 
     return model
 end

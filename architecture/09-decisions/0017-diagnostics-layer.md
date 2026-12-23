@@ -38,6 +38,14 @@ Try:       p ~ Beta(1, 1)
 Advanced:  keep this prior and use an approximation (link to the documentation)
 ```
 
+#### The errors of GraphPPL (done)
+
+`create_model` catches an error one time, and `explain_model_error` changes it to a `ModelError` if it knows the mistake. A correct model has no cost, because the explanation starts after the error.
+
+- One type with a field `kind` (`:random_variable`, `:index`, `:name`, `:arguments`, `:statement`) replaces point 2, because no caller needs separate types.
+- The location comes from the backtrace. For this, the generated code keeps only the line numbers of the user.
+- An unknown error, or an error in the explanation itself, gives the original error.
+
 ### Non-conjugate priors (RxInfer)
 
 1. A non-conjugate prior is valid. It is not a mistake for an expert, because `fallback = NaturalGradientPropagation()` or `LocalLaplace()` can handle it.

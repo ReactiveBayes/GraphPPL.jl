@@ -32,8 +32,8 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | 1 | Port RxInfer to 5.0. Compare results and `infer` timings with 6.3.0. | 0005 | Ported. The comparison of the timings is open. |
 | 2 | Lean storage with separate counters, and `filter_variables`, `filter_factors`, `filter_nodes` | 0021 | Done |
 | 3 | The model view with SVG, interactive HTML, Mermaid, and text | 0019 | First version done |
-| 4 | Typed errors with the location from `StatementInfo`, the short error of `infer`, the banner by kind of error | 0017 | In RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, and the banner are written. The structure errors of GraphPPL are next. |
-| 5 | `check(model)` and `check_loops(model)` in RxInfer, with a page in the documentation | 0017 | Written (`src/check/`), the complete test suite of RxInfer is not yet run with it |
+| 4 | Typed errors with the location from `StatementInfo`, the short error of `infer`, the banner by kind of error | 0017 | In RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, and the banner are written. In GraphPPL: `ModelError` (`src/core/model_errors.jl`), with the line of the user. |
+| 5 | `check(model)` and `check_loops(model)` in RxInfer, with a page in the documentation | 0017 | Written (`src/check/`), the complete test suite of RxInfer passes, except one wrong test that is now corrected |
 | 5a | `visualize`, `add_link!`, and `add_mark!` in GraphPPL, for the information of other packages in a picture | 0019 | Written |
 | 6 | Remove the GraphViz and GraphPlot extensions | 0019 | Done |
 | 7 | The autoupdates of RxInfer in the picture: `visualize(model, autoupdates)` | 0019 | Written, on `add_link!` |

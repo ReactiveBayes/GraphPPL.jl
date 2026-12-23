@@ -151,3 +151,7 @@ See the [plugin overview](plugins/overview.md) for an example.
 - `add_composite_factor_node!`, `copy_markov_blanket_to_child_context`, `generate_nodelabel`: internal functions, removed.
 - `getcounter`, `setcounter!`, `to_symbol`: removed. The storage gives the labels.
 - `UnknownPluginType`, `UnionPluginType`, `AbstractPluginTraitType`: removed with the plugin traits.
+
+## Errors in a model
+
+`create_model` throws a [`GraphPPL.ModelError`](@ref) for the known mistakes in a model. Before, the same mistakes gave a `MethodError`, a `BoundsError`, an `UndefVarError`, or an `ErrorException` such as `Missing interface y`. Code that catches one of these types must use `error.cause`. See [Errors in a model](@ref model-errors).

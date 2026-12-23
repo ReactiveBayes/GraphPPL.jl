@@ -43,7 +43,12 @@ function annotate_statements(e::Expr, model, id, location, loops)
         header = e.head === :for ? replace(header, " = " => " in ") : header
         return Expr(e.head, e.args[1], annotate_statements(e.args[2], model, id, location, [loops; header]))
     end
-    return Expr(e.head, map(arg -> annotate_statements(arg, model, id, location, loops), e.args)...)
+    args = Any[annotate_statements(arg, model, id, location, loops) for arg in e.args]
+    # The pipeline replaces a block that has only one statement, and then the line of the statement is lost. The `nothing` prevents this.
+    if e.head === :block && count(arg -> !(arg isa LineNumberNode), args) == 1 && any(arg -> arg isa Expr && is_statement(arg), args)
+        pushfirst!(args, nothing)
+    end
+    return Expr(e.head, args...)
 end
 
 is_statement_option(option) = option isa Expr && option.head in (:(=), :kw) && option.args[1] === :statement
