@@ -150,6 +150,7 @@ See the [plugin overview](plugins/overview.md) for an example.
 - `GraphViz.load(model)` and `GraphPlot.gplot(model)`: removed with their extensions. A model shows itself as a picture, see [Visualization](@ref visualization).
 - `prune!`: removed.
 - `add_composite_factor_node!`, `copy_markov_blanket_to_child_context`, `generate_nodelabel`: internal functions, removed.
+- `generate_factor_nodelabel`, `add_vertex!`, `neighbor_data`, `add_constant_node!`: internal functions, removed. To read the data of the neighbors, use `get_variable_data` with each label of `variable_neighbors(model, factor)`.
 - `getcounter`, `setcounter!`, `to_symbol`: removed. The storage gives the labels.
 - `UnknownPluginType`, `UnionPluginType`, `AbstractPluginTraitType`: removed with the plugin traits.
 

@@ -46,7 +46,7 @@ As you can see, variable creation still requires the `~` operator. However, ther
 - The data `y` is an explicit parameter of the model function.
 - The `n` parameter is no longer needed. The size of the variable `x` is inferred from the size of the variable `y`.
 - We are no longer required to extract the mean and covariance of our prior distribution using the `MvNormal(μ = mean(x0), Σ = cov(x0))` pattern. Instead, we can pass a prior and call `x_prev ~ prior_x` to assign it to an edge in the factor graph.
-- The data `y` is passed as an argument to the model. This is because of the support of nested models in version `4`. In the [Nested models](#nested-models) we elaborate more on this design choice.
+- The data `y` is passed as an argument to the model. This is because of the support of nested models in version `4`. In the [Nested models](@ref nested-models) we elaborate more on this design choice.
 
 ### Vectors and arrays
 

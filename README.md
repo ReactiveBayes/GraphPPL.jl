@@ -34,7 +34,7 @@ GraphPPL.jl provides a high-level DSL for model specification. The DSL is based 
 - **Any GraphPPL model is a valid submodel**. GraphPPL.jl allows users to specify models as a composition of submodels. This allows users to reuse models and specify complex models in a modular way.
 - **Model specification should be extensible**. GraphPPL.jl allows users to extend the DSL with custom model specification procedures. This allows developers of inference backend to inject desired behavior to the model specification process.
 
-To achieve tihs, GraphPPL.jl specifies a protocol for the `@model` macro:
+To achieve this, GraphPPL.jl specifies a protocol for the `@model` macro:
 ```julia
 @model function beta_bernoulli(x)
     θ ~ Beta(1, 1)

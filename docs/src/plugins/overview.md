@@ -54,7 +54,8 @@ GraphPPL.get_extra(GraphPPL.get_factor_data(model, node), :color)
 The following plugins are available by default in `GraphPPL`:
 - [`GraphPPL.VariationalConstraintsPlugin`](@ref): adds [constraints](@ref constraints-specification) to the model that are used in variational inference.
 - [`GraphPPL.MetaPlugin`](@ref): adds arbitrary metadata to nodes in the model.
-- [`GraphPPL.NodeCreatedByPlugin`](@ref): adds information about the line of code that created the node.
+- [`GraphPPL.NodeCreatedByPlugin`](@ref): adds the statement that created the node to each factor node.
+- [`GraphPPL.NodeStatementPlugin`](@ref): adds the statement, its line, and its loops to each factor node. The [pictures](@ref visualization) use it.
 - [`GraphPPL.NodeTagPlugin`](@ref): allows attaching a `tag` to factor nodes and variable nodes for later inspection.
 - [`GraphPPL.NodeIdPlugin`](@ref): allows attaching a unique `id` to factor nodes and variable nodes for later inspection.
 

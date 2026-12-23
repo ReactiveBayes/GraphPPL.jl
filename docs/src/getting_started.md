@@ -125,7 +125,7 @@ end
 GraphPPL.visualize(recursive_model(depth = 2); x = 1.0)
 ```
 
-Here, `x` is treated as a random variable since it is connected to a `Normal` node. However, `depth` is only used as a hyperparameter to define model structure and is not connected to any stochastic nodes, so it is treated as a regular variable. In this recursive model we also get to see nested models in action: the `recursive_model` is used as a submodel of itself. More on this in the [Nested Models](#nested-models) section.
+Here, `x` is treated as a random variable since it is connected to a `Normal` node. However, `depth` is only used as a hyperparameter to define model structure and is not connected to any stochastic nodes, so it is treated as a regular variable. In this recursive model we also get to see nested models in action: the `recursive_model` is used as a submodel of itself. More on this in the [Nested Models](@ref nested-models) section.
 
 !!! note
     Models defined with the `@model` macro have no positional arguments. All the arguments are converted to the keyword arguments.

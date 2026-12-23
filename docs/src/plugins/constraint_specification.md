@@ -13,7 +13,7 @@ There are two types of constraints:
 
 ## The constraints macro
 
-The constraints macro accepts a high-level constraint specification and converts this to a structure that can be interpreted by `GraphPPL` models. For example, suppose we have the following toy model, that defines a Gaussian distribution over `x` with mean `y` and variance `z`:
+The constraints macro accepts a high-level constraint specification and converts this to a structure that can be interpreted by `GraphPPL` models. For example, suppose we have the following toy model, that defines a Gaussian distribution over `x` with mean `y` and standard deviation `z`:
 
 ```@example constraints
 using GraphPPL
@@ -167,7 +167,7 @@ In the constraints macro, we can specify multiple functional form constraints ov
     q(x) :: Normal :: Beta
 end
 ```
-In this constraint the posterior over `x` will first be constrained to be a normal distribution, and then the result with be constrained to be a beta distribution.
+In this constraint the posterior over `x` will first be constrained to be a normal distribution, and then the result will be constrained to be a beta distribution.
 This might be useful to create a chain of constraints that are applied in order. The resulting constraint is a tuple of constraints.
 
 !!! note 

@@ -18,7 +18,7 @@ GraphPPL.visualize(gcv(κ = 1.0, ω = 0.0); z = 1.0, x = 1.0, y = 1.0)
 ```
 Here, we see that the `κ, ω, z, x` and `y` variables define the boundary of the `gcv` submodel, with `σ` and `log_σ` as internal variables. 
 ## Invoking submodels
-If we want to chain these `gcv` submodels together into a Hierarchical Gaussian Filter, we still use the `~` operator. Here, in the arguments to `gcv`, we specify all-but-one interface. `GraphPPL` will interpolate which interface is missing and assign it to the left-hand-side:
+If we want to chain these `gcv` submodels together into a Hierarchical Gaussian Filter, we still use the `~` operator. Here, in the arguments to `gcv`, we specify all-but-one interface. `GraphPPL` finds which interface is missing and assign it to the left-hand-side:
 
 ``` @example nested-models
 @model function hgf(κ, ω, z, prior_x, depth)
@@ -38,7 +38,7 @@ Note that in our invocations of `gcv`, we haven't specified the `y` argument of 
 
 ## Multi-output submodels
 
-When a submodel produces multiple outputs — multiple interfaces left unspecified on the RHS — you can bind them all on the LHS using a tuple. There are two syntaxes:
+When a submodel has multiple outputs (interfaces that are not specified on the right side), you can bind them all on the LHS using a tuple. There are two syntaxes:
 
 **Positional:** list outer variables in the same order as the unspecified interfaces appear in the submodel definition.
 
