@@ -364,22 +364,23 @@ function Base.show(io::IO, c::Constraints)
     end
 end
 
-function Base.push!(c::Constraints, constraint::FactorizationConstraint{V, F} where {V, F})
-    if any(issetequal.(Set(get_variables.(c.factorization_constraints)), Ref(get_variables(constraint))))
+# These methods do not specialize on the constraint: each number of variables makes a new type
+Base.@nospecializeinfer function Base.push!(c::Constraints, @nospecialize(constraint::FactorizationConstraint))
+    if any(other -> issetequal(get_variables(other), get_variables(constraint)), c.factorization_constraints)
         error("Cannot add $(constraint) to constraint set as this combination of variable names is already in use.")
     end
     push!(c.factorization_constraints, constraint)
 end
 
-function Base.push!(c::Constraints, constraint::MarginalFormConstraint)
-    if any(issetequal.(Set(get_variables.(c.marginal_form_constraints)), Ref(get_variables(constraint))))
+Base.@nospecializeinfer function Base.push!(c::Constraints, @nospecialize(constraint::MarginalFormConstraint))
+    if any(other -> issetequal(get_variables(other), get_variables(constraint)), c.marginal_form_constraints)
         error("Cannot add $(constraint) to constraint set as these variables already have a functional form constraint applied.")
     end
     push!(c.marginal_form_constraints, constraint)
 end
 
-function Base.push!(c::Constraints, constraint::MessageFormConstraint)
-    if any(get_variables.(c.message_form_constraints) .== Ref(get_variables(constraint)))
+Base.@nospecializeinfer function Base.push!(c::Constraints, @nospecialize(constraint::MessageFormConstraint))
+    if any(other -> get_variables(other) == get_variables(constraint), c.message_form_constraints)
         error("Cannot add $(constraint) to constraint set as message on edge $(get_variables(constraint)) is already defined.")
     end
     push!(c.message_form_constraints, constraint)
