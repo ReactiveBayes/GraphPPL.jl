@@ -17,6 +17,9 @@ lists each change with the file and line in RxInfer. The contracts of the 5.x AP
 - `get_variables`, `get_factors`, `variable_neighbors`, and `factor_neighbors` return read-only views. Use `collect` for a vector that you can change.
 - A strategy (the 4.x backend) does not have to define the pretty name of a node: the default is `string(fform)`.
   Define `GraphPPL.get_pretty_name(::Type{MyNode}) = "..."` for the name in pictures.
+- An index on a single variable in `@constraints` or `@meta`, such as `q(x[3])` for `x ~ ...`, is an error. In 4.x, the index had no effect.
+- A nested call of data with keyword arguments, such as `gap(to = b, from = a)`, gets its arguments by their names. In 4.x, the names were lost and the arguments kept their order.
+- A variable of a `local x ~ ...` statement has a key such as `x#12` in the context. The name of the variable is still `x`.
 
 ## Exports
 
@@ -157,3 +160,5 @@ See the [plugin overview](plugins/overview.md) for an example.
 ## [Errors in a model](@id migration-4-to-5-errors)
 
 `create_model` throws a [`GraphPPL.ModelError`](@ref) for the known mistakes in a model. In 4.x, the same mistakes gave a `MethodError`, a `BoundsError`, an `UndefVarError`, or an `ErrorException` such as `Missing interface y`. Code that catches one of these types must use `error.cause`. See [Errors in a model](@ref model-errors).
+
+An error in a function that the model calls, for example `error("...")` in your own function, stays as it is.
