@@ -967,6 +967,19 @@ function keep_lines_of(e::Expr, files)
     return Expr(e.head, Any[keep_lines_of(arg, files) for arg in args]...)
 end
 
+# The pipelines use `created_by = () -> :(...)`. A function for each statement has its own type, so Julia compiles the functions that
+# create a node again for each statement, and the time to lower a model is quadratic. The expression itself has one type.
+store_created_by(e) = e
+function store_created_by(e::Expr)
+    if e.head in (:(=), :kw) && e.args[1] === :created_by && e.args[2] isa Expr && e.args[2].head === :->
+        body = e.args[2].args[2]
+        quoted = body isa Expr && body.head === :block ? last(body.args) : body
+        quoted isa Expr && quoted.head === :quote && return Expr(e.head, :created_by, QuoteNode(only(quoted.args)))
+    end
+    e.head in (:quote, :inert) && return e
+    return Expr(e.head, Any[store_created_by(arg) for arg in e.args]...)
+end
+
 """
     model_macro_interior(strategy_type, model_specification)
 
@@ -997,7 +1010,7 @@ function model_macro_interior(strategy_type, model_specification)
     files = source_files(ms_body)
     ms_body = annotate_statements(ms_body, ms_name)
     ms_body = apply_pipeline_collection(ms_body, pipeline_collection)
-    ms_body = keep_lines_of(ms_body, files)
+    ms_body = store_created_by(keep_lines_of(ms_body, files))
 
     make_node_function = get_make_node_function(model_specification, ms_body, ms_args, ms_name)
     result = quote
