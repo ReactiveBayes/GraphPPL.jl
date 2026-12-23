@@ -133,7 +133,9 @@ model isa GraphPPL.Model
 true
 ```
 """
-function create_model(callback, generator::ModelGenerator)
+function create_model(@nospecialize(callback), @nospecialize(generator::ModelGenerator))
+    # Each model function, and each set of its arguments, makes a new type of `ModelGenerator`. This function does not specialize on
+    # it, so that it is compiled one time and not for each new model. The body of the model is still specialized (`add_toplevel_model!`).
     model = Model(get_storage_type(generator), get_strategy(generator), get_plugins(generator), get_source(generator), get_model(generator))
     context = get_context(model)
 
