@@ -31,6 +31,11 @@ function Model(
     return Model(storage, Context(fform), strategy, plugins, source)
 end
 
+"""
+    get_storage(model::Model)
+
+The graph storage of the model, a subtype of [`AbstractGraphStorage`](@ref).
+"""
 get_storage(model::Model) = model.storage
 
 """
@@ -51,11 +56,38 @@ get_principal_submodel(model::Model) = get_context(model)
 
 # `Graphs.savegraph(file, model)` and `Graphs.loadgraph(file, Model)` save and load a complete model.
 # They are in the JLD2 extension (`ext/GraphPPLJLD2Ext.jl`, decision 0008): load JLD2 (`using JLD2`) to use them.
+
+"""
+    get_strategy(model::Model)
+    get_strategy(generator::ModelGenerator)
+
+The strategy, a subtype of [`AbstractStrategy`](@ref).
+"""
 get_strategy(model::Model) = model.strategy
+
+"""
+    get_plugins(model::Model)
+    get_plugins(generator::ModelGenerator)
+
+The [`PluginsCollection`](@ref) of the model or the generator.
+"""
 get_plugins(model::Model) = model.plugins
+
+"""
+    get_source(model::Model)
+    get_source(generator::ModelGenerator)
+
+The source code of the model as a `String`, or `nothing` if it is not known.
+"""
 get_source(model::Model) = model.source
 
 # The read functions of the storage contract.
+
+"""
+    has_edge(model::Model, variable::VariableNodeLabel, factor::FactorNodeLabel)
+
+`true` if the model has an edge between `variable` and `factor`.
+"""
 has_edge(model::Model, variable::VariableNodeLabel, factor::FactorNodeLabel) = has_edge(model.storage, variable, factor)
 
 """
@@ -71,6 +103,12 @@ get_variable_data(model::Model, label::VariableNodeLabel) = get_variable_data(mo
 The [`FactorNodeData`](@ref) of the factor node `label`.
 """
 get_factor_data(model::Model, label::FactorNodeLabel) = get_factor_data(model.storage, label)
+
+"""
+    get_edge_data(model::Model, variable::VariableNodeLabel, factor::FactorNodeLabel)
+
+The [`EdgeData`](@ref) of the edge between `variable` and `factor`.
+"""
 get_edge_data(model::Model, variable::VariableNodeLabel, factor::FactorNodeLabel) = get_edge_data(model.storage, variable, factor)
 
 """
@@ -100,8 +138,26 @@ variable_neighbors(model::Model, label::FactorNodeLabel) = variable_neighbors(mo
 The labels of the factor nodes that use the variable `label`, in the order of the edge creation.
 """
 factor_neighbors(model::Model, label::VariableNodeLabel) = factor_neighbors(model.storage, label)
+
+"""
+    num_variables(model::Model)
+
+The number of variable nodes, including constants and data.
+"""
 num_variables(model::Model) = num_variables(model.storage)
+
+"""
+    num_factors(model::Model)
+
+The number of factor nodes.
+"""
 num_factors(model::Model) = num_factors(model.storage)
+
+"""
+    num_edges(model::Model)
+
+The number of edges.
+"""
 num_edges(model::Model) = num_edges(model.storage)
 
 variable_data_type(model::Model) = variable_data_type(model.storage)

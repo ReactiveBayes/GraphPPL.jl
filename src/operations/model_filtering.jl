@@ -57,10 +57,31 @@ end
 Base.:(|)(left::AbstractModelFilterPredicate, right::AbstractModelFilterPredicate) = OrNodePredicate(left, right)
 Base.:(&)(left::AbstractModelFilterPredicate, right::AbstractModelFilterPredicate) = AndNodePredicate(left, right)
 
+"""
+    as_node()
+    as_node(fform)
+
+A predicate that matches each factor node, or each factor node with the functional form `fform`, for example `as_node(Normal)`.
+Combine predicates with `&` and `|`, and use them in [`filter_factors`](@ref) and [`filter_nodes`](@ref).
+"""
 as_node(any) = FactorNodePredicate{any}()
 as_node() = IsFactorNode()
+
+"""
+    as_variable()
+    as_variable(name::Symbol)
+
+A predicate that matches each variable node, or each variable node with the name `name`, for example `as_variable(:x)`.
+Combine predicates with `&` and `|`, and use them in [`filter_variables`](@ref) and [`filter_nodes`](@ref).
+"""
 as_variable(any) = VariableNodePredicate{any}()
 as_variable() = IsVariableNode()
+
+"""
+    as_context(submodel; children = false)
+
+A predicate that matches the nodes that were created in the submodel `submodel`. With `children = true`, it also matches the nodes of the submodels inside it.
+"""
 as_context(any; children = false) = SubmodelPredicate{any, typeof(static(children))}()
 
 """

@@ -113,10 +113,21 @@ end
 get_depth(context::Context) = context.depth
 get_functional_form(context::Context) = context.fform
 get_prefix(context::Context) = context.prefix
+
+"""
+    get_parent(context::Context)
+
+The context of the parent model, or `nothing` for the top model.
+"""
 get_parent(context::Context) = context.parent
 get_short_name(context::Context) = string(context.prefix)
 get_options(context::Context) = context.options
 
+"""
+    get_return_value(context::Context)
+
+The value that the model function returned. Variables in it are labels.
+"""
 get_return_value(context::Context) = context.returnval[]
 set_return_value!(context::Context, value) = context.returnval[] = postprocess_return_value(value)
 
@@ -238,6 +249,12 @@ throw_if_tensor_variable(context::Context, name::Symbol) =
 The factor nodes of the context (not of its children), as a dictionary from [`FactorID`](@ref) to `FactorNodeLabel`.
 """
 factor_nodes(context::Context) = context.factor_nodes
+
+"""
+    children(context::Context)
+
+The contexts of the submodels, as a dictionary from [`FactorID`](@ref) to `Context`.
+"""
 children(context::Context) = context.children
 
 """
@@ -251,6 +268,12 @@ function add_factor_node!(context::Context, fform::F, label::FactorNodeLabel) wh
     return id
 end
 
+"""
+    has_factor_node(context::Context, id::FactorID)
+    has_factor_node(context::Context, fform, index::Integer)
+
+`true` if [`get_factor_node`](@ref) with the same arguments finds a factor node.
+"""
 has_factor_node(context::Context, id::FactorID) = haskey(context.factor_nodes, id)
 has_factor_node(context::Context, fform, index::Integer) = has_factor_node(context, FactorID(fform, index))
 """
@@ -263,6 +286,12 @@ Throws a `KeyError` if the context has no such factor node. For a submodel, use 
 get_factor_node(context::Context, id::FactorID) = has_factor_node(context, id) ? context.factor_nodes[id] : throw(KeyError(id))
 get_factor_node(context::Context, fform, index::Integer) = get_factor_node(context, FactorID(fform, index))
 
+"""
+    has_child(context::Context, id::FactorID)
+    has_child(context::Context, fform, index::Integer)
+
+`true` if [`get_child`](@ref) with the same arguments finds a submodel.
+"""
 has_child(context::Context, id::FactorID) = haskey(context.children, id)
 has_child(context::Context, fform, index::Integer) = has_child(context, FactorID(fform, index))
 """

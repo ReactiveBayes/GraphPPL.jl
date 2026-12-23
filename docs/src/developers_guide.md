@@ -15,13 +15,35 @@ GraphPPL.get_variables
 GraphPPL.get_factors
 GraphPPL.variable_neighbors
 GraphPPL.factor_neighbors
+GraphPPL.has_edge
+GraphPPL.get_edge_data
+GraphPPL.num_variables
+GraphPPL.num_factors
+GraphPPL.num_edges
+GraphPPL.get_storage
+GraphPPL.get_strategy
+GraphPPL.get_plugins
+GraphPPL.get_source
+```
+
+These functions read the data of a node or an edge:
+```@docs
+GraphPPL.get_name
+GraphPPL.get_index
+GraphPPL.get_kind
+GraphPPL.is_random
+GraphPPL.is_data
+GraphPPL.is_constant
+GraphPPL.is_anonymous
+GraphPPL.get_value
+GraphPPL.get_link
 ```
 
 !!! note
     The representation of a `GraphPPL.Model` is a bipartite graph where both variables and factor functions are represented as nodes. The internal representation is therefore not a Forney-style factor graph.
 
 ## Contexts, Submodels and retrieving node labels
-After creating a `GraphPPL.Model` structure, it is important to know about the attached `Context`. The `Context` structure contains all variable and factor nodes in the scope of the model, and contains a `Context` stucture for all submodels. The context of a model can be accessed by the `GraphPPL.get_context()` function:
+After creating a `GraphPPL.Model` structure, it is important to know about the attached `Context`. The `Context` structure contains all variable and factor nodes in the scope of the model, and contains a `Context` structure for all submodels. The context of a model can be accessed by the `GraphPPL.get_context()` function:
 ```@docs
 GraphPPL.get_context
 ```
@@ -45,6 +67,11 @@ GraphPPL.get_variable
 GraphPPL.has_variable
 GraphPPL.get_factor_node
 GraphPPL.get_child
+GraphPPL.has_factor_node
+GraphPPL.has_child
+GraphPPL.children
+GraphPPL.get_parent
+GraphPPL.get_return_value
 ```
 
 A submodel is not a factor node in the context. Get the context of a submodel with [`GraphPPL.get_child`](@ref), and then read its nodes in the same way. For example, to access the `Normal` factor in the first submodel, we can use the following syntax:
@@ -66,7 +93,7 @@ The `GraphPPL.jl` does not export the `@model` macro by default. For interactive
 import GraphPPL: @model
 ```
 
-## Piecing everying together
+## Piecing everything together
 
 In this section we will create a factor graph from scratch, materializing the underlying factor graph and applying constraints.
 First, let's define a model, we'll use the `gcv` model from the Nested Models section:
@@ -89,7 +116,7 @@ constraints = @constraints begin
 end
 ```
 
-This defines the `gcv` submodel, but now we have to materialize this model. Let's greate a model and hook up all interfaces to variables that will later have to be supplied by the user.
+This defines the `gcv` submodel, but now we have to materialize this model. Let's create a model and hook up all interfaces to variables that will later have to be supplied by the user.
 
 ```@docs
 GraphPPL.create_model
@@ -262,6 +289,9 @@ GraphPPL.add_variable!
 GraphPPL.add_factor!
 GraphPPL.add_edge!
 GraphPPL.connect_interface!
+GraphPPL.as_node
+GraphPPL.as_variable
+GraphPPL.as_context
 GraphPPL.filter_variables
 GraphPPL.filter_factors
 GraphPPL.filter_nodes

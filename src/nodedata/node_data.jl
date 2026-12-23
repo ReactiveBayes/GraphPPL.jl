@@ -87,14 +87,47 @@ EdgeData{X}(; name::Symbol, index = nothing) where {X} = EdgeData{X}(name, index
 const NodeDataRecord = Union{VariableNodeData, FactorNodeData, EdgeData}
 
 # Core accessors. GraphPPL names split words with an underscore (`architecture/README.md`, rule 8).
+
+"""
+    get_name(data::VariableNodeData)
+    get_name(data::EdgeData)
+    get_name(data::FactorNodeData)
+
+The name of the variable or of the interface, as a `Symbol`. For a factor node, its functional form as a `String`.
+"""
 get_name(data::VariableNodeData) = data.name
 get_name(data::EdgeData) = data.name
 # The name of a factor node is a `String` (the other `get_name` methods give a `Symbol`): the functional form can be any object.
 get_name(data::FactorNodeData) = string(data.functional_form)
+
+"""
+    get_index(data::VariableNodeData)
+    get_index(data::EdgeData)
+
+The index of the variable or of the interface, or `nothing`.
+"""
 get_index(data::VariableNodeData) = data.index
 get_index(data::EdgeData) = data.index
+
+"""
+    get_link(data::VariableNodeData)
+
+The node data of the arguments of the deterministic call that made this anonymous variable, or `nothing`.
+"""
 get_link(data::VariableNodeData) = data.link
+
+"""
+    get_value(data::VariableNodeData)
+
+The value of a constant. For an anonymous variable that is computed from data, the function and its arguments. Otherwise `nothing`.
+"""
 get_value(data::VariableNodeData) = data.value
+
+"""
+    get_kind(data::VariableNodeData)
+
+The kind of the variable: `:random`, `:data`, `:constant`, or `:unknown`. See also [`is_random`](@ref), [`is_data`](@ref), and [`is_constant`](@ref).
+"""
 get_kind(data::VariableNodeData) = data.kind
 get_context(data::VariableNodeData) = data.context
 get_context(data::FactorNodeData) = data.context
@@ -102,9 +135,33 @@ get_functional_form(data::FactorNodeData) = data.functional_form
 
 is_kind(data::VariableNodeData, kind::Symbol) = data.kind === kind
 is_kind(data::VariableNodeData, ::Val{kind}) where {kind} = data.kind === kind
+
+"""
+    is_random(data::VariableNodeData)
+
+`true` if the kind of the variable is `:random`.
+"""
 is_random(data::VariableNodeData) = is_kind(data, Val(VariableKindRandom))
+
+"""
+    is_data(data::VariableNodeData)
+
+`true` if the kind of the variable is `:data`.
+"""
 is_data(data::VariableNodeData) = is_kind(data, Val(VariableKindData))
+
+"""
+    is_constant(data::VariableNodeData)
+
+`true` if the kind of the variable is `:constant`.
+"""
 is_constant(data::VariableNodeData) = is_kind(data, Val(VariableKindConstant))
+
+"""
+    is_anonymous(data::VariableNodeData)
+
+`true` if GraphPPL created the variable for a nested call, so that it has no name in the model.
+"""
 is_anonymous(data::VariableNodeData) = data.name === VariableNameAnonymous
 
 # Extras. `key` is a `NodeDataExtraKey{K, T}` or a `Symbol`.
