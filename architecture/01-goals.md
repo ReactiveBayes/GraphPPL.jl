@@ -37,6 +37,7 @@ Each edge connects a variable node to an interface of a factor node.
 2. Make model creation and each read from a model type stable.
 3. Keep all functionality of GraphPPL 4.9.
 4. Make the code easy to change: each part has one documented contract and one test for that contract.
+5. Help the user to correct a model: clear errors, `check(model)`, and a useful picture of the model (decisions 0017 and 0019, proposed).
 
 ## Quality goals (design principles)
 
@@ -58,6 +59,8 @@ Section 10 (`10-quality.md`) tells how to check them.
 | Stakeholder | Expectation |
 |---|---|
 | Model authors (users of RxInfer and GraphPPL) | The model syntax works as in 4.9. Clear error messages. |
+| Students who learn probabilistic modelling (the BMLIP course) | An error tells where the mistake is and how to correct it. A picture shows the structure of the model. |
+| Advanced users (RxInferExamples.jl) | Large and nested models, non-conjugate models, and model discovery. Advanced options are visible in the messages. |
 | RxInfer developers | A stable, documented public API. Type-stable access to the graph. A migration guide. |
 | GraphPPL developers | Clear contracts for each part. Tests that show that behavior stays the same. |
 | Developers of other storages (for example a compact graph) | One interface and one conformance test. |

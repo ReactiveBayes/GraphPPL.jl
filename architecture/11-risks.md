@@ -18,4 +18,4 @@ The review of pull request #336 found open items. All are fixed, or decided in d
   The new variable keeps this vector as its `link` (as `model[labels]` in 4.9), so the allocation is needed.
 - Model construction does not roll back after an error (decision 0020, point 8).
 
-The follow-up work of the review (graph editing, diagnostics, tracing, visualization) is in the proposed decisions 0016 to 0019.
+The follow-up work of the review (graph editing, diagnostics, tracing, visualization) is in the decisions 0016 to 0019. The current plan is in [`13-roadmap.md`](13-roadmap.md).

@@ -1,27 +1,53 @@
-# 0019: Visualization and inspection of a model
+# 0019: A new visualization, built from the ground up
 
-- Status: proposed
-- Date: 2026-12-11
+- Status: proposed (the replacement of the old extensions is agreed, the renderer is open)
+- Date: 2026-12-11, revised 2026-12-23
 
 ## Context
 
-The GraphViz extension draws all nodes of a model (`GraphViz.load(model; strategy)`). It does not show the submodels, and it cannot show a part of a large model.
-There is no text summary of a model. `show(model)` gives only the counts.
-4.9 had `getextra(nodedata)`, which gave all extras of a node. 5.0 has no equivalent (`docs/src/migration_4_to_5.md`).
-Students use Pluto notebooks (decision 0017). The SVG output of the GraphViz extension goes through `showable` (`ext/GraphPPLGraphVizExt.jl`). Nobody has checked this path in Pluto.
+GraphPPL has two old extensions, for GraphViz and for GraphPlot. They draw each node of the graph.
+Of the 49 notebooks in RxInferExamples.jl, one uses GraphViz. The course lists it only as a dependency. The extensions do not have to stay.
 
-## Decision
+A drawing of each node is not useful for a model with 1000 observations. The main problem is what to draw, not which package draws it.
 
-1. The GraphViz extension groups the nodes of each context in a cluster.
-2. The GraphViz extension can draw a part of the model: the nodes that match a filter predicate (`filter(predicate, model)`), or the neighborhood of a node to a given depth.
-3. The GraphViz extension can highlight nodes, for example the nodes of a diagnostic issue (decision 0017).
-4. `summary(model)` prints the context tree, with the number of variables and factors in each context.
-5. `extras(data)` iterates over the declared extras of a node data record, with their values. It replaces the 4.9 `getextra(nodedata)`. An extra with no value is shown as empty.
-6. Check the SVG `showable` path in Pluto, and fix it if necessary.
+## Proposal
+
+### Two layers
+
+1. A **view**, in GraphPPL, without a plotting dependency. It is plain data: groups, nodes, edges, and marks. It is made from the public reads.
+2. **Renderers** that draw a view. A renderer knows nothing about `Model`.
+
+### The view
+
+- Repeated nodes collapse: `y[1:100]` is one node with a count (a plate).
+- Observed variables, random variables, constants, and deterministic nodes look different.
+- A submodel is one box that can be opened.
+- A filter predicate, or the neighborhood of a node, selects a part of the model.
+- Marks show the issues of `check(model)` (decision 0017) and the clusters of the constraints.
+
+### Renderers
+
+| Option | For | Against |
+|---|---|---|
+| Mermaid text | No Julia dependency. GitHub shows it. Subgraphs and styles exist. | Needs JavaScript in the notebook. Default limits: 50 000 characters of text, 5000 edges (version 13). Little control of the layout. |
+| GraphMakie | Native Julia. Own layout positions, marker shapes, hover and drag. | A heavy dependency for students. Interaction needs GLMakie. |
+| Own SVG or HTML | Full control, small, good in Pluto. | We must write and maintain a layout. |
+| GraphViz | Good layered layouts. | The present state, which we want to leave. |
+
+Recommendation: start with the view and a Mermaid renderer, because it is small and fits Pluto and the documentation.
+Add a GraphMakie extension for experts later. The view does not change when a renderer changes.
+
+### Inspection as text
+
+- `summary(model)` prints the tree of the submodels with counts.
+- `extras(data)` iterates over the declared extras of a node. It replaces the 4.9 `getextra(nodedata)`.
+
+## Open questions
+
+- Does Mermaid give a good picture of the course models? Make a prototype with a coin model, a state space model, and a mixture model first.
+- Does Pluto work without a network connection? The JavaScript file must then come with a package.
 
 ## Consequences
 
-- `node-data.md` adds `extras(data)` to the table "Read and write of extras", with an invariant: the iterator gives each declared key one time, in the sequence of the schema.
-- `public-api.md` adds `summary(model)`, `extras(data)`, and the new keyword arguments of `GraphViz.load`.
-- `docs/src/migration_4_to_5.md` maps `getextra(nodedata)` to `extras(data)`.
-- Tests: the GraphViz integration tests (`test/ext/graphviz_integration_tests.jl`) check the clusters, the filter, and the highlights in the DOT string. A test for `summary` checks the tree of a nested model. The node data tests check `extras`. The plotting extension still has no test (`11-risks.md`).
+- The GraphViz and GraphPlot extensions, their tests, and `docs/src/visualization.md` go away when the new visualization is ready, not before.
+- Tests check the view as data. A renderer needs only a small test.

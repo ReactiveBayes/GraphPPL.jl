@@ -7,7 +7,8 @@ The source code is one implementation of this specification.
 ## Status
 
 The 5.0 refactor is in pull request #336 (branch `interface_disentanglement`).
-These documents give the target design.
+The branch `experiment/graphppl-5-usability` continues that work with GraphPPL 4.10 merged in.
+These documents give the target design. They are for the time of the development, and they will possibly be removed before the release.
 Where the code is different, the decision records and [`11-risks.md`](11-risks.md) tell the current state.
 
 ## Structure
@@ -27,6 +28,7 @@ The documents follow the [arc42](https://arc42.org) template. The diagrams use M
 | 10 | [`10-quality.md`](10-quality.md) | How to check the quality goals |
 | 11 | [`11-risks.md`](11-risks.md) | The risks and the technical debt |
 | 12 | [`12-glossary.md`](12-glossary.md) | The terms that all other documents use |
+| 13 | [`13-roadmap.md`](13-roadmap.md) | The state of the work, the agreed direction, and the open questions (not an arc42 section). Start here to continue the work. |
 | — | [`migration-rxinfer.md`](migration-rxinfer.md) | The changes that RxInfer must make for 5.0 (not an arc42 section) |
 
 Section 7 of arc42 (deployment view) does not apply to a Julia library.
@@ -45,7 +47,7 @@ Read sections 1, 12, and 5 first. Then read the other sections when you need the
 5. Change a document in the same commit as the code that the change affects.
 6. Record each design decision in `09-decisions/` with the next free number.
    After a decision is committed, do not change it. Write a new decision that replaces it.
-   Before the first commit, a decision can change.
+   Before the first commit, a decision can change. A decision with the status "proposed" can also change.
 7. Write in ASD-STE100 Simplified Technical English where possible.
    Code names, file paths, and quoted text stay as they are.
 8. Function names that GraphPPL owns split words with an underscore, for example `get_extra` (decision 0012).

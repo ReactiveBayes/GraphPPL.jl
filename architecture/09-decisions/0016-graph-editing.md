@@ -1,46 +1,56 @@
-# 0016: Graph editing for model discovery
+# 0016: Model patches for model discovery
 
-- Status: proposed
-- Date: 2026-12-11
-- Partly supersedes: 0007 (point 2), when accepted
+- Status: proposed (the direction is agreed, the syntax is open)
+- Date: 2026-12-11, revised 2026-12-23
+- Partly supersedes: 0007 (point 2), only if in-place editing (part 2) is accepted
 
 ## Context
 
-Model discovery changes a model step by step: it removes a factor, replaces a factor, or connects an interface to another variable, and then it runs inference again.
-In 5.0 the graph is append-only. Decision 0007 removes `prune!` and says that the storage interface has no function to remove a node or an edge.
-The labels are stable (storage invariant S2), and the plugin hooks only see new elements (decision 0010). `on_model!` runs one time, at the end (model invariant M5).
+Model discovery changes a model step by step: it replaces a prior, removes a factor, or adds a variable, and then it runs inference again.
+In 5.0 the graph is append-only (decision 0007).
 
-There are two ways to support discovery:
+There are three places where a change can occur:
 
-- In place: the model and the storage can remove and change elements.
-- Functional: a rewrite builds a new model from an old model. The old model does not change.
+| Place | Advantage | Disadvantage |
+|---|---|---|
+| The model generator, before the graph exists | `infer` takes a generator, so inference works without changes. Plugins, constraints, and data see a normal model. | The full graph is built again. |
+| A created model, into a new model | The old model stays valid. | Must copy contexts, extras, and the state of the inference package. |
+| A created model, in place | No rebuild. | Needs removal in the storage, and an incremental protocol for each plugin. |
 
-The functional way fits the append-only storage and needs no change to the storage contract. Thus, it can be the first step.
+## Proposal
 
-## Decision
+Part 1, patches on the generator:
 
-The work has two parts. Part 1 can be done without part 2.
+1. `@patch` describes the changes. `patch(generator, p)` returns a new generator. The original does not change.
+2. The patch applies while the model is built, at the point where a `~` statement makes its node. The submodel syntax is the same as in `@constraints`.
+3. Patches compose: `patch(patch(m, p1), p2)`.
+4. A rule that matches no statement is an error, with the nearest names in the message (decision 0017).
+5. Each new node keeps its patch in the `created_by` extra.
 
-Part 1, functional rewrites:
+Syntax sketch (not decided):
 
-1. `transform(model, rules) -> Model` builds a new model from `model`. Each rule is a pair of a pattern and a replacement.
-2. The new model gets new labels. Each new node keeps its source in the `created_by` extra (provenance), for example the rule and the old node.
-3. A rewrite uses only the public reads of the old model (`public-api.md`) and the write path of the new model.
+```julia
+wider_prior = @patch begin
+    mu ~ Normal(mean = 0, var = 100)     # replace the statement that defines `mu`
+    for q in noise_model                 # in each call of this submodel
+        tau ~ Gamma(1, 1)
+    end
+    delete(outlier)                      # remove a variable and its statement
+end
 
-Part 2, in-place editing:
+infer(model = patch(coin(), wider_prior), data = data)
+```
 
-1. A storage capability trait `supports_removal(::Type{S})`. The default is `false`. A storage that returns `true` implements the remove functions.
-2. A removal leaves a tombstone. A removed label stays invalid for reads, and the storage never gives it again. Thus S2 stays true.
-3. `get_variables`, `get_factors`, `variable_neighbors`, and `factor_neighbors` skip removed nodes and edges. `num_*` count only the live elements.
-4. `Model` gets `remove_factor!`, `remove_variable!`, `replace_factor!`, and `rewire_edge!`. They are in the single write path, as `add_variable!`, `add_factor!`, and `add_edge!` (model invariant M1).
-5. Each edit keeps the context consistent: the context does not keep a removed label.
-6. New hooks with no-op defaults: `on_remove_variable!`, `on_remove_factor!`, `on_remove_edge!`.
-7. An incremental protocol replaces the one-shot `on_model!` for plugins that process the complete model (for example the variational constraints plugin). The plugin processes only the changed part.
+Part 2, in-place editing: later, and only if a use case shows that the rebuild is too slow.
+It needs a storage trait `supports_removal(S)`, removal functions on the write path, hooks for removed nodes, and an incremental form of `on_model!`.
+
+## Open questions
+
+- What does a rule match when more than one statement defines the name, for example `x[1]` and `x[i]`?
+- What happens to a variable that no statement uses after `delete`?
+- Is `@patch` or `@model_patch` the better name? The working names are `@patch` and `patch`.
 
 ## Consequences
 
-- Part 1 changes no contract. It adds `transform` to `public-api.md` and a section to `model-construction.md`. It needs end-to-end tests that compare a transformed model with a model that was built directly.
-- Part 2 changes `graph-storage.md` (the trait, the remove functions, new invariants for tombstones and for the iterators), `model.md` (the edit functions, a new invariant for the context), `plugins.md` (the remove hooks and the incremental protocol), and `context.md`.
-- The storage conformance test (`test/storage/graph_storage_conformance.jl`) gets test sets for the new invariants. They run only for a storage with `supports_removal(S) == true`.
-- A storage that does not support removal stays valid. `BipartiteStorage` can stay append-only until part 2 is needed.
-- Decision 0007, point 2, stays true for storages with `supports_removal(S) == false`.
+- Part 1 changes no storage contract. It changes `model-construction.md`, `dsl.md`, and `public-api.md`.
+- Tests compare a patched model with the same model written by hand.

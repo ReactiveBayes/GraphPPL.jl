@@ -1,6 +1,6 @@
 # 0018: Tracing and profiling of model creation
 
-- Status: proposed
+- Status: deferred (2026-12-23): a separate effort after 5.0. The report of RxInfer already records timings.
 - Date: 2026-12-11
 
 ## Context
