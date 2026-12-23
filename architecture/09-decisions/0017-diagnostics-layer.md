@@ -52,22 +52,37 @@ Advanced:  keep this prior and use an approximation (link to the documentation)
 The present banner (`inference_process_error` in `src/inference/inference.jl`) is the same text for each error.
 Replace it with help for the kind of error. An unknown error gives one line with the link to the discussions.
 
-### `check(model)`
+### The three barriers of inference
 
-`check(model)` returns a list of issues and does not run inference. It never changes the model.
-Each issue has a kind, a severity, the nodes, the location, and a message. An assignment can test the list in code.
+A model can fail for three reasons, one after the other. An error must name the first one that applies.
 
-| Issue | Package |
+1. **Conjugacy.** A prior does not fit the statement that uses it. `NonConjugatePriorError` in RxInfer reports it (done).
+2. **Factorization.** Each prior is conjugate, but a node has two unknown variables that stay joint, for example the mean and the precision of a `Normal`.
+   RxInfer splits data and constants from the cluster automatically. Thus `y ~ Normal(0, τ)` works, and the same statement with a random mean does not.
+   The clusters of each factor are in the extra `factorization_constraint_indices`. The advice is `MeanField()`, or the smallest constraint that separates the variables.
+3. **Initialization.** The constraints or a loop of the graph need values to start from. The advice is `FromPriors()`, or `check_loops(model)`.
+
+### `check(model)` and `check_loops(model)` (RxInfer)
+
+Both functions are in RxInfer, because they need the rules, the constraints, and the initialization. They use the public API of GraphPPL. They do not run inference, and they never change the model.
+
+- `check(model)` gives a short list of issues, by the three barriers. Each issue has a kind, a severity, the nodes, the location, and a message. An assignment can test the list in code.
+- `check_loops(model)` gives the loops of the graph after factorization, the variables of each loop, and which variables can start it, with an example of `@initialization`.
+- The result shows itself as the picture of the model with the nodes of the issues or the loops marked, and as text in the terminal.
+- An error about factorization or initialization names these functions.
+
+| Issue | Data from |
 |---|---|
-| A variable that no statement uses | GraphPPL |
-| Data or an argument that the model does not use | GraphPPL |
+| A variable that no statement uses. Data or an argument that the model does not use. | GraphPPL |
 | A constraint that names a variable that does not exist, with the nearest name | GraphPPL |
-| Form constraints that conflict | GraphPPL |
 | Data names that do not agree with the arguments of the model | RxInfer |
-| A non-conjugate pair without a fallback | RxInfer |
-| A loop or a factorization that needs an initialization | RxInfer |
+| A prior that is not conjugate, without a fallback | RxInfer (`nonconjugate_pairs`) |
+| A cluster without a rule | RxInfer |
+| A loop without an initialization | RxInfer |
 
-An inference package adds its own checks through a function on the strategy.
+GraphPPL needs one addition for this and for the picture of the autoupdates: a public function that adds edges, notes, and marks to a `ModelView`.
+
+Both functions need a page in the documentation of RxInfer, with an example for each barrier.
 
 ## Open questions
 
