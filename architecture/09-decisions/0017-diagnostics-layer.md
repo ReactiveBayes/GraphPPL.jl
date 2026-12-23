@@ -71,6 +71,23 @@ Both functions are in RxInfer, because they need the rules, the constraints, and
 - The result shows itself as the picture of the model with the nodes of the issues or the loops marked, and as text in the terminal.
 - An error about factorization or initialization names these functions.
 
+#### What a loop is
+
+The structure of the model is not sufficient to find a loop. Three things together give the inputs of a message:
+
+- the structure of the model;
+- the constraints, because a rule reads messages from its own cluster and marginals from the other clusters;
+- the node and its algorithm, because they can declare their own inputs (`@define_dependencies`). For example, a rule of a Delta node can read the inbound message on the same edge.
+
+Thus `check_loops` does not search the graph of the model. It makes a graph of dependencies: one vertex for each message and each marginal, and one edge for each input.
+ReactiveMP gives the inputs of each message with `resolve_dependencies`, the same function that the engine uses. The check does not copy those rules.
+
+- A *loop* is a strongly connected component of this graph.
+- A quantity is *computable* if all its inputs are computable, or if it has an initial value. An initial value comes from `@initialization`, from `FromPriors()`, from the statement (`initial_messages`), or from the node.
+- A loop needs an initialization if its quantities are not computable. The check then tries each variable of the loop, and reports which ones are sufficient.
+
+`resolve_dependencies` is internal to ReactiveMP. It must become public before a release.
+
 | Issue | Data from |
 |---|---|
 | A variable that no statement uses. Data or an argument that the model does not use. | GraphPPL |

@@ -67,6 +67,39 @@ GraphPPL.create_model(GraphPPL.with_statements(coin(a = 1, b = 2)))
 - The picture is shown only for a model with at most 1 000 000 edges and 80 groups of nodes. `GraphPPL.model_view(model)` has no limit.
 - Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
 
+## [Add information to a picture](@id visualization-extend)
+
+An inference package can add its own information to a view. [`GraphPPL.add_link!`](@ref) adds an arrow that is not an edge of the graph,
+and [`GraphPPL.add_mark!`](@ref) marks a node and gives it a text. All formats show both:
+
+```@example visualization
+import GraphPPL: visualize, add_link!, add_mark!
+
+@model function streaming_coin(y, a, b)
+    θ ~ Beta(a, b)
+    y ~ Bernoulli(θ)
+end
+
+view = visualize(streaming_coin(); y = 1, a = 1.0, b = 1.0)
+add_link!(view, :θ, :a, "params(q(θ))")
+add_link!(view, :θ, :b, "params(q(θ))")
+add_mark!(view, :θ, "The posterior is the next prior"; severity = :info)
+```
+
+[`GraphPPL.visualize`](@ref) is the function to extend. A package adds a method with its own arguments, and returns the view:
+
+```julia
+function GraphPPL.visualize(model::MyModel, updates::MyUpdates)
+    view = GraphPPL.visualize(model.graph)
+    for update in updates
+        GraphPPL.add_link!(view, update.from, update.to, update.text)
+    end
+    return view
+end
+```
+
+RxInfer uses this for the automatic updates of a streaming model.
+
 ## Export
 
 `GraphPPL.model_view(model)` gives the data of the picture. Each format is a renderer of this data:
@@ -83,7 +116,11 @@ write("model.mmd", GraphPPL.mermaid(view))            # a Mermaid flowchart, for
 ```
 
 ```@docs
+GraphPPL.visualize
 GraphPPL.model_view
+GraphPPL.add_link!
+GraphPPL.add_mark!
+GraphPPL.view_node
 GraphPPL.ModelView
 GraphPPL.mermaid
 GraphPPL.layout

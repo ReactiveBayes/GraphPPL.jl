@@ -28,6 +28,42 @@ function svg_text(io, x, y, text, size, color; anchor = "middle", halo = false)
     print(io, ">", svg_escape(text), "</text>")
 end
 
+const SVG_LINK_COLOR = "#1a7f37"
+const SVG_MARK_COLOR = (error = "#cf222e", warning = "#bf8700", info = "#0969da")
+
+# The path of each link. It leaves the picture on the side with fewer nodes in the way. Links between the same rows share a
+# side, so their turns and their texts have different positions: one line of text for each link, the outer link lowest.
+# Links with the same start and the same text share the text.
+function svg_links(view::ModelView, plan::ViewLayout, left, right)
+    x, y, sizes = plan.x, plan.y, plan.sizes
+    blocked(i, side) = count(j -> j != i && side * (x[j] - x[i]) > 0 && abs(y[j] - y[i]) < (sizes[i][2] + sizes[j][2]) / 2, eachindex(x))
+    side_of(link) = (cost(side) = blocked(link.from, side) + blocked(link.to, side); cost(-1) < cost(1) ? -1 : 1)
+    sides = map(side_of, view.links)
+    # The nearest target first, so that the links of one side do not cross
+    order = sortperm(collect(eachindex(view.links)); by = k -> (sides[k], -sides[k] * x[view.links[k].to]))
+    used = Dict(-1 => 0, 1 => 0)
+    texts = Set{Tuple{Int, String}}()
+    return map(order) do k
+        link, side = view.links[k], sides[k]
+        a, b = link.from, link.to
+        used[side] += 1
+        text = (a, link.label) in texts ? "" : link.label
+        push!(texts, (a, link.label))
+        # The link enters from above if another node is between the target and the side
+        above = blocked(b, side) > 0
+        xa, ya = x[a] + side * sizes[a][1] / 2, y[a]
+        xb, yb = above ? (x[b], y[b] - sizes[b][2] / 2 - 2) : (x[b] + side * (sizes[b][1] / 2 + 2), y[b])
+        turn = (side == 1 ? right : left) + side * 16.0 * used[side]
+        top = above ? yb - 10 - 8 * used[side] : yb
+        r = 8.0
+        n = svg_number
+        path = string("M", n(xa), ",", n(ya), "H", n(turn - side * r), "Q", n(turn), ",", n(ya), " ", n(turn), ",", n(ya - sign(ya - top) * r),
+            "V", n(top + sign(ya - top) * r), "Q", n(turn), ",", n(top), " ", n(turn - side * r), ",", n(top), "H", n(above ? xb + side * r : xb),
+            above ? string("Q", n(xb), ",", n(top), " ", n(xb), ",", n(top + r), "V", n(yb)) : "")
+        (; link, side, text, turn, top, middle = (ya + top) / 2 + 15 * (used[side] - 1), path)
+    end
+end
+
 function svg_path(edge::LayoutEdge)
     n = svg_number
     (x0, y0) = first(edge.points)
@@ -83,11 +119,19 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     right = maximum([x .+ first.(sizes) ./ 2; [b[1][3] for b in boxes]; first.(points)]; init = 0.0) + 14
     top = minimum([y .- last.(sizes) ./ 2; [b[1][2] for b in boxes]]; init = 0.0) - 12
     bottom = maximum([y .+ last.(sizes) ./ 2; [b[1][4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]; init = 0.0) + 12
+    links = svg_links(view, plan, left, right)
+    # The texts are outside all the links of their side
+    outside = Dict(side => side * maximum((side * link.turn for link in links if link.side == side); init = -Inf) for side in (-1, 1))
+    for link in links
+        reach = outside[link.side] + link.side * (8 + 6.5 * textwidth(link.text))
+        left, right = min(left, reach), max(right, reach)
+        top = min(top, link.top - 12)
+    end
     width, height = n(right - left), n(bottom - top)
     print(io, """<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height" viewBox="$(n(left)) $(n(top)) $width $height" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">""")
     print(io, """<rect x="$(n(left))" y="$(n(top))" width="$width" height="$height" fill="#ffffff"/>""")
     print(io, "<defs>")
-    for (id, color) in (("gppl-arrow", "#6e7781"), ("gppl-earlier", "#8250df"))
+    for (id, color) in (("gppl-arrow", "#6e7781"), ("gppl-earlier", "#8250df"), ("gppl-link", SVG_LINK_COLOR))
         print(io, """<marker id="$id" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" fill="$color"/></marker>""")
     end
     print(io, "</defs>")
@@ -106,5 +150,24 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     end
     boxed = Set(i for (_, box) in plan.boxes for i in box)
     foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed), enumerate(view.nodes))
+    for link in links
+        print(io, """<path data-from="$(link.link.from)" data-to="$(link.link.to)" d="$(link.path)" fill="none" stroke="$SVG_LINK_COLOR" stroke-width="1.4" stroke-dasharray="7 3" marker-end="url(#gppl-link)"/>""")
+        isempty(link.text) || svg_text(io, outside[link.side] + 6 * link.side, link.middle + 3, link.text, 10.5, SVG_LINK_COLOR; anchor = link.side == 1 ? "start" : "end", halo = true)
+    end
+    for i in unique(first.(view.marks))
+        marks = [last(mark) for mark in view.marks if first(mark) == i]
+        severity = first(s for s in (:error, :warning, :info) if any(mark -> mark.severity === s, marks))
+        svg_mark(io, SVG_MARK_COLOR[severity], join((mark.text for mark in marks), "\n"), sizes[i], x[i], y[i], view.nodes[i].kind === :factor)
+    end
     print(io, "</svg>")
+end
+
+# A frame around a marked node, with a badge. The text shows when the mouse is on the badge.
+function svg_mark(io, color, text, (width, height), x, y, square)
+    n = svg_number
+    w, h = width + 8, height + 8
+    print(io, """<rect x="$(n(x - w / 2))" y="$(n(y - h / 2))" width="$(n(w))" height="$(n(h))" rx="$(square ? "7" : n(h / 2))" fill="none" stroke="$color" stroke-width="2" pointer-events="none"/>""")
+    print(io, "<g><title>", svg_escape(text), """</title><circle cx="$(n(x + w / 2 - 3))" cy="$(n(y - h / 2 + 3))" r="7.5" fill="$color"/>""")
+    svg_text(io, x + w / 2 - 3, y - h / 2 + 7, "!", 11.0, "#ffffff")
+    print(io, "</g>")
 end

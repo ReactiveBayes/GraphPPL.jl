@@ -29,10 +29,15 @@ function mermaid(view::ModelView)
     for e in view.edges
         println(io, "  n", e.from, e.earlier ? " -.-> n" : string(" -->|\"", mermaid_escape(string(e.interface)), "\"| n"), e.to)
     end
+    foreach(link -> println(io, "  n", link.from, " -.->|\"", mermaid_escape(link.label), "\"| n", link.to), view.links)
     println(io, "  classDef factor fill:#ddf4ff,stroke:#0969da")
     println(io, "  classDef data fill:#d0d7de,stroke:#1f2328")
     println(io, "  classDef random fill:#ffffff,stroke:#1f2328")
     println(io, "  classDef anonymous fill:#ffffff,stroke:#8d96a0")
     println(io, "  classDef earlier fill:#ffffff,stroke:#8250df,stroke-dasharray:4 3")
+    for i in unique(first.(view.marks))
+        severity = first(s for s in (:error, :warning, :info) if any(mark -> first(mark) == i && last(mark).severity === s, view.marks))
+        println(io, "  style n", i, " stroke:", SVG_MARK_COLOR[severity], ",stroke-width:3px")
+    end
     return String(take!(io))
 end

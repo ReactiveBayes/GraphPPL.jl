@@ -174,6 +174,17 @@ function with_statements(generator::ModelGenerator)
 end
 
 """
+    visualize(model::Model)
+    visualize(generator::ModelGenerator; data...)
+
+The picture of a model, a [`ModelView`](@ref). An inference package can add methods with more arguments, which add their own
+information to the picture. For example, RxInfer adds the automatic updates of a streaming model: `visualize(model, autoupdates)`.
+"""
+function visualize end
+visualize(model::Model) = model_view(model)
+visualize(generator::ModelGenerator; data...) = model_view(generator; data...)
+
+"""
     model_view(generator::ModelGenerator; data...)
 
 Makes the model of `generator` and gives its [`ModelView`](@ref), without inference. The keyword arguments are the data of the model:

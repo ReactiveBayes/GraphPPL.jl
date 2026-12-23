@@ -13,4 +13,10 @@ function Base.show(io::IO, ::MIME"text/plain", view::ModelView)
         push!(shown, (node.submodel, node.code, node.loops))
         println(io, "  ", isempty(node.code) ? title(node) : node.code, "", isempty(caption(node)) ? "" : string("   ", caption(node)), isempty(node.submodel) ? "" : string("   in ", node.submodel))
     end
+    for link in view.links
+        println(io, "  ", title(view.nodes[link.from]), " ⇢ ", title(view.nodes[link.to]), "   ", link.label)
+    end
+    for (i, mark) in view.marks
+        println(io, "  ", mark.severity, ": ", title(view.nodes[i]), "   ", mark.text)
+    end
 end

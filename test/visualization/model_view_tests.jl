@@ -233,3 +233,55 @@ end
     @test with_statements(generator) === generator
     @test length(model_view(generator; y = rand(5), z = 1.0, w = 2.0).nodes) == length(view.nodes)
 end
+
+@testitem "add_link! and add_mark! show in all formats and do not change the graph" begin
+    import GraphPPL: @model, visualize, model_view, add_link!, add_mark!, view_node, create_model, get_context, get_variable, mermaid, title
+
+    using Distributions
+
+    @model function streaming(y, a, b)
+        θ ~ Beta(a, b)
+        y ~ Bernoulli(θ)
+    end
+    view = visualize(streaming(); y = 1, a = 1.0, b = 1.0)
+    plain = repr(MIME"image/svg+xml"(), view)
+    edges = length(view.edges)
+    @test add_link!(view, :θ, :a, "params(q(θ))") === view
+    add_link!(view, :θ, :b, "params(q(θ))")
+    add_link!(view, :θ, :b, "params(q(θ))") # the same link once
+    @test add_mark!(view, :θ, "a <text>"; severity = :warning) === view
+    @test length(view.links) == 2 && length(view.marks) == 1 && length(view.edges) == edges
+
+    svg = repr(MIME"image/svg+xml"(), view)
+    @test count("url(#gppl-link)", svg) == 2
+    @test count("params(q(θ))", svg) == 1 # two links from one node with one text
+    @test occursin("a &lt;text&gt;", svg) && !occursin("a <text>", svg)
+    @test !occursin("url(#gppl-link)", plain)
+    @test occursin("a &lt;text&gt;", repr(MIME"text/html"(), view))
+    @test count("-.->|\"params(q(θ))\"|", mermaid(view)) == 2
+    @test occursin("stroke-width:3px", mermaid(view))
+    text = repr(MIME"text/plain"(), view)
+    @test occursin("θ ⇢ a   params(q(θ))", text) && occursin("warning: θ   a <text>", text)
+
+    @test_throws "no variable `w`" add_link!(view, :w, :a, "")
+    @test_throws "the severity of a mark" add_mark!(view, :θ, ""; severity = :fatal)
+    @test_throws BoundsError add_mark!(view, 1000, "")
+
+    # Labels of a model: each variable and factor has its node, a constant has none
+    @model function chain()
+        x[1] ~ Normal(0.0, 1.0)
+        for t in 2:10
+            x[t] ~ Normal(x[t - 1], 1.0)
+        end
+    end
+    model = create_model(chain())
+    view = visualize(model)
+    x = get_variable(get_context(model), :x)
+    @test title(view.nodes[view_node(view, x[7])]) == "x[2:10]"
+    for label in GraphPPL.get_factors(model)
+        @test view.nodes[view_node(view, label)].kind === :factor
+    end
+    constant = first(l for l in GraphPPL.get_variables(model) if GraphPPL.is_constant(GraphPPL.get_variable_data(model, l)))
+    @test view_node(view, constant) === nothing
+    @test_throws "because it is a constant" add_mark!(view, constant, "")
+end

@@ -23,15 +23,80 @@ struct ViewEdge
     earlier::Bool               # from a variable to its `:earlier` node
 end
 
+# An arrow that is not an edge of the graph, for example an update between two inference steps
+struct ViewLink
+    from::Int
+    to::Int
+    label::String
+end
+
+struct ViewMark
+    severity::Symbol            # :error, :warning, or :info
+    text::String
+end
+
 """
     ModelView
 
 A summary of a model for drawing. Repeated nodes are one node with a count, and constants are part of the factor that uses them.
-Make it with [`model_view`](@ref).
+Make it with [`model_view`](@ref). An inference package can add its own information with [`add_link!`](@ref) and [`add_mark!`](@ref).
 """
 struct ModelView
     nodes::Vector{ViewNode}
     edges::Vector{ViewEdge}
+    links::Vector{ViewLink}
+    marks::Vector{Pair{Int, ViewMark}}
+    variables::Vector{Int}      # the view node of each variable of the model, 0 for a constant
+    factors::Vector{Int}        # the view node of each factor of the model
+end
+
+"""
+    view_node(view::ModelView, label)
+
+The number of the node in `view.nodes` that shows the variable or the factor `label` of the model, or `nothing` for a constant.
+"""
+view_node(view::ModelView, label::VariableNodeLabel) = positive(view.variables[node_number(label)])
+view_node(view::ModelView, label::FactorNodeLabel) = positive(view.factors[node_number(label)])
+positive(i) = i == 0 ? nothing : i
+
+"""
+    add_link!(view::ModelView, from, to, label)
+
+Adds an arrow from the node `from` to the node `to` with a text. It is not an edge of the graph and does not change the layout.
+`from` and `to` are labels of the model, names of variables such as `:θ`, or numbers from [`view_node`](@ref). Returns `view`.
+"""
+function add_link!(view::ModelView, from, to, label)
+    link = ViewLink(node_index(view, from), node_index(view, to), string(label))
+    link in view.links || push!(view.links, link)
+    return view
+end
+
+"""
+    add_mark!(view::ModelView, node, text; severity = :error)
+
+Marks a node of the picture and gives it a text. `node` is a label of the model, the name of a variable, or a number from [`view_node`](@ref). `severity` is `:error`, `:warning`, or `:info`. Returns `view`.
+"""
+function add_mark!(view::ModelView, node, text; severity::Symbol = :error)
+    severity in (:error, :warning, :info) || throw(ArgumentError("the severity of a mark is `:error`, `:warning`, or `:info`, not `:$severity`"))
+    mark = node_index(view, node) => ViewMark(severity, string(text))
+    mark in view.marks || push!(view.marks, mark)
+    return view
+end
+
+function node_index(view::ModelView, i::Integer)
+    checkbounds(view.nodes, i)
+    return Int(i)
+end
+function node_index(view::ModelView, name::Symbol)
+    found = findall(node -> node.kind !== :factor && isempty(node.submodel) && title(node) == string(name), view.nodes)
+    isempty(found) && throw(ArgumentError("the picture has no variable `$name`"))
+    length(found) == 1 || throw(ArgumentError("the picture has more than one node for `$name`, use the label of a variable"))
+    return only(found)
+end
+function node_index(view::ModelView, label)
+    i = view_node(view, label)
+    isnothing(i) && throw(ArgumentError("the picture has no node for `$label`, because it is a constant"))
+    return i
 end
 
 struct DifferentValues end
@@ -241,7 +306,7 @@ function model_view(model::Model)
             length(found) == 1 && (nodes[g].label = only(found); break)
         end
     end
-    return ModelView(nodes, edges)
+    return ModelView(nodes, edges, ViewLink[], Pair{Int, ViewMark}[], variable_group, factor_group)
 end
 
 function earlier_label(name, step, statements, loops)

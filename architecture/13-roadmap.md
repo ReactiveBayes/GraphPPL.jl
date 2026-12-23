@@ -32,11 +32,11 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | 1 | Port RxInfer to 5.0. Compare results and `infer` timings with 6.3.0. | 0005 | Ported. The comparison of the timings is open. |
 | 2 | Lean storage with separate counters, and `filter_variables`, `filter_factors`, `filter_nodes` | 0021 | Done |
 | 3 | The model view with SVG, interactive HTML, Mermaid, and text | 0019 | First version done |
-| 4 | Typed errors with the location from `StatementInfo`, the short error of `infer`, the banner by kind of error | 0017 | In RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, and the banner are done. The structure errors of GraphPPL are next. |
-| 5 | `check(model)` and `check_loops(model)` in RxInfer, on the public API of GraphPPL, with a page in the documentation of RxInfer | 0017 | Open |
-| 5a | A public function of GraphPPL that adds edges, notes, and marks to a `ModelView`. Steps 5 and 7 need it. | 0019 | Next |
+| 4 | Typed errors with the location from `StatementInfo`, the short error of `infer`, the banner by kind of error | 0017 | In RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, and the banner are written. The structure errors of GraphPPL are next. |
+| 5 | `check(model)` and `check_loops(model)` in RxInfer, with a page in the documentation | 0017 | Written (`src/check/`), the complete test suite of RxInfer is not yet run with it |
+| 5a | `visualize`, `add_link!`, and `add_mark!` in GraphPPL, for the information of other packages in a picture | 0019 | Written |
 | 6 | Remove the GraphViz and GraphPlot extensions | 0019 | Done |
-| 7 | Show the autoupdates of RxInfer in the picture of the model: which posterior updates which data or prior. GraphPPL gives a public function to add edges and notes to a `ModelView`, and one call such as `visualize(model, autoupdates)`. RxInfer makes the edges, because the autoupdates are there. Explain it in the documentation of both packages, and use it in the streaming examples. | 0019 | Open |
+| 7 | The autoupdates of RxInfer in the picture: `visualize(model, autoupdates)` | 0019 | Written, on `add_link!` |
 | 8 | All examples in the documentation of GraphPPL and RxInfer show their model. Then check RxInferExamples.jl. | 0019 | GraphPPL done. RxInfer written. RxInferExamples.jl open. |
 
 Not in this work, each in its own pull request:
@@ -65,6 +65,8 @@ From RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experiments/`](exper
 
 - **Conjugate, but joint.** With an unknown mean and an unknown precision, `infer` says that variables "have not been updated". It does not say that a constraint is missing. `MeanField()` alone gives the same error, because the initialization is also missing.
   `MeanField()` with `FromPriors()` works for the normal-gamma model, a random walk with an unknown precision, and a Gaussian mixture.
+- **Loops depend on the rules.** In a random walk with an unknown precision and `q(x, τ) = q(x)q(τ)`, the initial value `q(τ)` is sufficient, but `q(x)` is not.
+  The rule for `τ` needs the joint marginal of `x[t - 1]` and `x[t]`. The prediction of `check_loops` agreed with `infer` in 12 cases, with and without constraints and initial values.
 - **`NormalMixture` without constraints** gives an `ArgumentError` about clusters. `MissingFactorizationError` does not cover it yet.
 - **Wrong examples in the documentation of RxInfer 6.3.0.** The hierarchical model `outer` (two pages) indexed a single variable, `θ[2]`, and could not be created.
 
