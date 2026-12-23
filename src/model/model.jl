@@ -169,6 +169,7 @@ get_interfaces(model::Model, fform, ninterfaces) = get_interfaces(model.strategy
 get_interface_aliases(model::Model, fform) = get_interface_aliases(model.strategy, fform)
 get_default_parametrization(model::Model, nodetype, fform, rhs) = get_default_parametrization(model.strategy, nodetype, fform, rhs)
 get_pretty_name(model::Model, fform) = get_pretty_name(model.strategy, fform)
+warnings_enabled(model::Model) = warnings_enabled(model.strategy)
 get_node_type(model::Model, fform) = get_node_type(model.strategy, fform)
 get_node_behaviour(model::Model, fform) = get_node_behaviour(model.strategy, fform)
 

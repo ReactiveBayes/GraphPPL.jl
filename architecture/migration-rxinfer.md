@@ -3,7 +3,7 @@
 This guide is for a person or an agent that ports RxInfer to GraphPPL 5.0.
 Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
 
-- Reference commit of RxInfer: `123c0d81`. Find the uses again with the `grep` command in each section.
+- Reference commit of RxInfer: `123c0d81` for the line numbers. The names were checked again against RxInfer 6.3.0 (`82e5b71f`); sections 26 and 27 are new since the reference commit. Find the uses again with the `grep` command in each section.
 - Status column: **done** means that GraphPPL 5.0 has the code. At this time, all rows are done.
 - The general guide for users is `docs/src/migration_4_to_5.md` (decision 0005). This file is only for RxInfer.
 - Add one entry to this file for each change that RxInfer must follow.
@@ -37,6 +37,8 @@ Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
 | 23 | `EdgeLabel` | `EdgeData{X}`. See the section "23: edge data". | done | 0004 |
 | 24 | `variable_nodes(model) do label, data`, `factor_nodes(model) do label, data` | A loop over `get_variables(model)` or `get_factors(model)`. See the section "24: loops over the nodes". | done | 0013 |
 | 25 | `__evaluate_fform` | `__evaluate_functional_form` | done | 0012 |
+| 26 | `warnings_enabled(backend)` (4.10) | `warnings_enabled(strategy)`, same name. See the section "26: warnings". | done | 0009 |
+| 27 | The extra `from_priors` (RxInfer 6.3) | Must be declared by the plugin that writes it. See the section "27: the `from_priors` extra". | done | 0004 |
 
 The names of the backend type in RxInfer (`ReactiveMPGraphPPLBackend`) are RxInfer names. RxInfer can keep them or rename them to "strategy". But the type must be a subtype of `GraphPPL.AbstractStrategy` (row 21).
 
@@ -310,3 +312,21 @@ The same for variables, with `get_variables` and `get_variable_data`. The order 
 ## 25: `__evaluate_fform`
 
 `src/model/plugins/initialization_plugin.jl` (lines 373 and 377) calls `GraphPPL.__evaluate_fform`. In 5.0, it is `GraphPPL.__evaluate_functional_form`, with the same arguments.
+
+## 26: warnings
+
+`GraphPPL.warnings_enabled(::ReactiveMPGraphPPLBackend)` (`src/model/graphppl.jl`, RxInfer 6.3) needs no change, except that the backend must be a subtype of `GraphPPL.AbstractStrategy` (row 21).
+The function is optional for a strategy, and the default is `true`.
+
+## 27: the `from_priors` extra
+
+`src/model/plugins/initialization_strategy.jl` (RxInfer 6.3) writes `FromPriorsExtraKey` to variable nodes from `postprocess_plugin`.
+The plugin that writes it must declare it (section 6):
+
+```julia
+GraphPPL.variable_fields(::Type{<:InitializationPlugin}) = @NamedTuple{from_priors::Any}
+```
+
+`InitializationPlugin` (`src/model/plugins/initialization_plugin.jl`) has that `postprocess_plugin` method.
+The same file calls `GraphPPL.Graphs.neighbors(model, label)` on a variable (now `factor_neighbors(model, label)`) and `GraphPPL.neighbors(getproperties(model[factor]))` (sections 12 to 14).
+`src/report/approximations.jl` dispatches on `VariableNodeProperties` and reads `getname`, `index`, and `value` (sections 12 to 15).

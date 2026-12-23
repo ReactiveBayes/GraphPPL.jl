@@ -198,7 +198,7 @@ end
 # of the model (decision 0004). A value that the node already has stays.
 function save_meta!(model::Model, node, meta::MetaObject{S, T} where {S, T <: NamedTuple})
     data = get_meta_info(meta)
-    if !haskey(data, :meta)
+    if !haskey(data, :meta) && warnings_enabled(model)
         @warn "Meta object $(meta) does not have a meta field"
     end
     nodedata = meta_node_data(model, node)

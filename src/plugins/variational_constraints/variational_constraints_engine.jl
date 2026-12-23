@@ -782,7 +782,7 @@ end
 
 function resolve(model::Model, context::Context, constraint::FactorizationConstraint)
     vfiltered = filter(variable -> has_variable(context, get_name(variable)), get_variables(constraint))
-    if length(vfiltered) != length(get_variables(constraint))
+    if length(vfiltered) != length(get_variables(constraint)) && warnings_enabled(model)
         @warn "Some variables in factorization constraint $constraint are not present in the context."
     end
     lhs = map(variable -> resolve(model, context, variable), vfiltered)
@@ -804,7 +804,7 @@ end
 
 function resolve(model::Model, context::Context, constraint::FactorizationConstraint{V, <:MeanField} where {V})
     vfiltered = filter(variable -> has_variable(context, get_name(variable)), get_variables(constraint))
-    if length(vfiltered) != length(get_variables(constraint))
+    if length(vfiltered) != length(get_variables(constraint)) && warnings_enabled(model)
         @warn "Some variables in factorization constraint $constraint are not present in the context."
     end
     lhs = map(variable -> resolve(model, context, variable), vfiltered)
@@ -929,7 +929,9 @@ function apply_constraints!(
     for node in applicable_nodes
         data = get_variable_data(model, node)
         if has_extra(data, VariationalConstraintsMarginalFormConstraintKey)
-            @warn lazy"Node $node already has functional form constraint $(get_extra(data, VariationalConstraintsMarginalFormConstraintKey)) applied, therefore $(get_constraint(marginal_constraint)) will not be applied"
+            if warnings_enabled(model)
+                @warn lazy"Variable $(describe_variable(data)) already has functional form constraint $(get_extra(data, VariationalConstraintsMarginalFormConstraintKey)) applied, therefore $(get_constraint(marginal_constraint)) will not be applied"
+            end
         else
             set_extra!(data, VariationalConstraintsMarginalFormConstraintKey, get_constraint(marginal_constraint))
         end
@@ -945,7 +947,9 @@ function apply_constraints!(model::Model, context::Context, message_constraint::
     for node in applicable_nodes
         data = get_variable_data(model, node)
         if has_extra(data, VariationalConstraintsMessagesFormConstraintKey)
-            @warn lazy"Node $node already has functional form constraint $(get_extra(data, VariationalConstraintsMessagesFormConstraintKey)) applied, therefore $(get_constraint(message_constraint)) will not be applied"
+            if warnings_enabled(model)
+                @warn lazy"Variable $(describe_variable(data)) already has functional form constraint $(get_extra(data, VariationalConstraintsMessagesFormConstraintKey)) applied, therefore $(get_constraint(message_constraint)) will not be applied"
+            end
         else
             set_extra!(data, VariationalConstraintsMessagesFormConstraintKey, get_constraint(message_constraint))
         end

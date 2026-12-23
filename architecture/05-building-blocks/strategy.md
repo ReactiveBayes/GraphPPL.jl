@@ -45,11 +45,12 @@ In the table, `s` is a strategy instance, and `fform` is a functional form.
 Each required function has a fallback method on `AbstractStrategy` that throws `GraphPPLInterfaceNotImplemented(function, typeof(s), AbstractStrategy)`.
 The fallback of `model_macro_interior_pipelines` is in `src/dsl/model_macro.jl`. The other fallbacks are in `src/interfaces/nodestrategy_interface.jl`.
 
-## Optional function
+## Optional functions
 
 | Function | Default | Description |
 |---|---|---|
 | `get_pretty_name(s, fform)` | `get_pretty_name(fform)`, which returns `string(fform)` | The name of a factor node in a drawing. The GraphViz extension calls `get_pretty_name(model, fform)` and removes the module prefix. A package can also add a method of the one-argument `get_pretty_name(fform)` for its own type, for all strategies. |
+| `warnings_enabled(s)` | `true` | Whether GraphPPL emits optional warnings during model construction (4.10). `Model` forwards it. |
 
 ## Methods that the `@model` macro adds
 
@@ -91,7 +92,7 @@ The conformance test for the graph storage works in the same way: `include(joinp
 | ST9 | **Pretty name.** `get_pretty_name(s, fform)` returns a `String`. |
 | ST10 | **Type stability.** For a constant `fform`, `get_node_type` and `get_node_behaviour` are inferred to a concrete type. `make_node!` dispatches on these results (`08-patterns.md`, "Dispatch on traits from the strategy"). |
 
-`test/backends/default_tests.jl` also checks `DefaultStrategy` ("default strategy: get_node_behaviour", "default strategy: get_node_type", "DefaultStrategy for submodels"), and that a strategy with no methods throws `GraphPPLInterfaceNotImplemented` for each required function and not for `get_pretty_name` ("A strategy without methods throws GraphPPLInterfaceNotImplemented").
+`test/strategies/default_tests.jl` also checks `DefaultStrategy` ("default strategy: get_node_behaviour", "default strategy: get_node_type", "DefaultStrategy for submodels"), and that a strategy with no methods throws `GraphPPLInterfaceNotImplemented` for each required function and not for `get_pretty_name` ("A strategy without methods throws GraphPPLInterfaceNotImplemented").
 
 ## 4.9 names
 

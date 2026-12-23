@@ -77,6 +77,16 @@ get_pretty_name(::AbstractStrategy, fform) = get_pretty_name(fform)
 get_pretty_name(fform) = string(fform)
 
 """
+    warnings_enabled(strategy::AbstractStrategy)
+
+Whether GraphPPL emits optional warnings during model construction. Optional: the default is `true`.
+A strategy can add a method to opt out.
+"""
+function warnings_enabled end
+
+warnings_enabled(::AbstractStrategy) = true
+
+"""
     instantiate(strategy_type::Type{<:AbstractStrategy})
 
 Instantiates a default strategy object of the specified `strategy_type`.

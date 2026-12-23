@@ -44,8 +44,10 @@ A strategy must implement these functions:
 
 If one of the `get_*` functions or `instantiate` is missing, the call throws [`GraphPPL.GraphPPLInterfaceNotImplemented`](@ref).
 
-One function is optional: [`GraphPPL.get_pretty_name`](@ref)`(strategy, fform)` gives the name of a factor node in the visualization.
+Two functions are optional. [`GraphPPL.get_pretty_name`](@ref)`(strategy, fform)` gives the name of a factor node in the visualization.
 The default calls `get_pretty_name(fform)`, which gives `string(fform)`. Extend `get_pretty_name(fform)` to change the name for one type.
+
+[`GraphPPL.warnings_enabled`](@ref)`(strategy)` is also optional: it tells whether GraphPPL emits optional warnings during model construction. The default is `true`.
 
 ```@docs
 GraphPPL.AbstractStrategy
@@ -60,6 +62,7 @@ GraphPPL.get_factor_alias
 GraphPPL.get_interface_aliases
 GraphPPL.get_default_parametrization
 GraphPPL.get_pretty_name
+GraphPPL.warnings_enabled
 GraphPPL.instantiate
 ```
 
