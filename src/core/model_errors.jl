@@ -182,7 +182,7 @@ function explain_cause(error::UndefVarError, model)
     end
     near = nearest_name(error.var, names)
     isnothing(near) || return :name, "`$(error.var)` does not exist.", ["did you mean the variable `$near`?"]
-    scope = isdefined(error, :scope) && error.scope isa Module ? error.scope : nothing
+    scope = undefined_name_scope(error, model)
     isnothing(scope) && return nothing
     near = nearest_name(error.var, visible_names(scope))
     isnothing(near) && return :name, "`$(error.var)` does not exist.", ["check the name, or define it before this statement"]
@@ -197,8 +197,22 @@ function collect_names!(names, context::Context; children = true)
     return filter!(name -> !startswith(string(name), "anonymous"), names)
 end
 
-visible_names(scope::Module) =
-    VERSION >= v"1.12" ? names(scope; all = true, imported = true, usings = true) : names(scope; all = true, imported = true)
+# The module in which Julia did not find the name. Julia 1.10 does not record it, so there it is the module of the model.
+function undefined_name_scope(error::UndefVarError, model)
+    hasfield(UndefVarError, :scope) && return isdefined(error, :scope) && error.scope isa Module ? error.scope : nothing
+    form = get_functional_form(unfinished_context(get_context(model)))
+    return form isa Function ? parentmodule(form) : nothing
+end
+
+@static if VERSION >= v"1.12"
+    visible_names(scope::Module) = names(scope; all = true, imported = true, usings = true)
+else
+    # `names` has no `usings` argument before Julia 1.12
+    function visible_names(scope::Module)
+        modules = ccall(:jl_module_usings, Any, (Any,), scope)::Vector{Any}
+        return union(names(scope; all = true, imported = true), (names(m) for m in modules if m isa Module)...)
+    end
+end
 
 # The candidate that is most similar to `name`, or `nothing` if none is similar: at most one change for each three characters
 function nearest_name(name, candidates)
