@@ -1,7 +1,11 @@
 # [Visualization](@id visualization)
 
 A model shows itself as an interactive picture in Pluto, in Jupyter, and on a documentation page, and as text in the terminal.
-No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. The button "↓ SVG" downloads the complete picture as an SVG file.
+No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. The button "↓ SVG" downloads the complete picture as an SVG file. The picture follows the light or dark mode of the page, and the file has the colors of the light mode.
+
+!!! note
+    Documenter shows an output of an `@example` block that is larger than 8 KiB as a static image. Set `example_size_threshold` in `Documenter.HTML` to a larger value, for example `200 * 1024`, to keep the pictures of large models interactive.
+
 Point at a node to see only its connections:
 
 ```@example visualization

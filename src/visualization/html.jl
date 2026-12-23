@@ -3,10 +3,11 @@
 
 const HTML_VIEW_COUNTER = Threads.Atomic{Int}(0)
 
+# The SVG has the colors of the light mode. The rules of `gppl-dark` replace each of them, so a new color in `svg.jl` needs a rule here.
 const HTML_VIEW_STYLE = """
 .gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
 .gppl-view svg{display:block;max-width:100%;margin:0 auto}
-.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .gppl-view.gppl-drag svg{cursor:grabbing}
 .gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
 .gppl-view.gppl-live .gppl-tools{display:flex}
@@ -15,6 +16,24 @@ const HTML_VIEW_STYLE = """
 .gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
 .gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
 .gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill=\"#ffffff\"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke=\"#ffffff\"]{stroke:#0d1117}
+.gppl-dark svg [fill=\"#ddf4ff\"]{fill:#0c2d4a}
+.gppl-dark svg [stroke=\"#0969da\"]{stroke:#4493f8}
+.gppl-dark svg [fill=\"#d0d7de\"]{fill:#3d444d}
+.gppl-dark svg [stroke=\"#1f2328\"]{stroke:#c9d1d9}
+.gppl-dark svg [fill=\"#1f2328\"]{fill:#e6edf3}
+.gppl-dark svg [fill=\"#57606a\"]{fill:#9198a1}
+.gppl-dark svg [stroke=\"#8d96a0\"]{stroke:#656c76}
+.gppl-dark svg [stroke=\"#6e7781\"]{stroke:#8b949e}
+.gppl-dark svg [fill=\"#6e7781\"]{fill:#8b949e}
+.gppl-dark svg [stroke=\"#8250df\"]{stroke:#ab7df8}
+.gppl-dark svg [fill=\"#8250df\"]{fill:#ab7df8}
+.gppl-dark svg [stroke=\"#1a7f37\"]{stroke:#3fb950}
+.gppl-dark svg [fill=\"#1a7f37\"]{fill:#3fb950}
 """
 
 # `ID` is the id of the window. The view box of the SVG is the only state.
@@ -24,6 +43,11 @@ const root=document.getElementById("ID");if(!root||root.classList.contains("gppl
 const svg=root.querySelector("svg");const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
 root.style.height=Math.min(home.h,560)+"px";root.classList.add("gppl-live");
 const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+// A page with light text is in the dark mode. This works for each page that sets its colors, and follows a change of its theme.
+const theme=()=>{const c=getComputedStyle(root.parentElement).color,k=c.startsWith("color")?255:1,[r,g,b]=(c.match(/[\d.]+/g)||[0,0,0]).map(z=>z*k);root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later);matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later);
+[document.documentElement,document.body].forEach(e=>new MutationObserver(later).observe(e,{attributes:true}));
 const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
 const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(home.w/20,v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
 const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
@@ -37,7 +61,7 @@ root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.
 svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
 svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
 let last=null;
-svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;last={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);root.classList.add("gppl-drag")});
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.preventDefault();last={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);root.classList.add("gppl-drag")});
 svg.addEventListener("pointermove",e=>{if(!last)return;const s=svg.getScreenCTM().a;v.x-=(e.clientX-last.x)/s;v.y-=(e.clientY-last.y)/s;last={x:e.clientX,y:e.clientY};draw()});
 const stop=()=>{last=null;root.classList.remove("gppl-drag")};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
 const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");

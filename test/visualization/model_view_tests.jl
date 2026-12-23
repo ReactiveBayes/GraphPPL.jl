@@ -366,3 +366,13 @@ end
         @test length(text) < 10_000
     end
 end
+
+@testitem "Each color of the picture has a color for the dark mode" begin
+    import GraphPPL: HTML_VIEW_STYLE
+    source = read(joinpath(pkgdir(GraphPPL), "src", "visualization", "svg.jl"), String)
+    colors = unique(m.match for m in eachmatch(r"#[0-9a-f]{6}", source))
+    # The colors of a mark are visible on both backgrounds
+    for color in setdiff(colors, ["#cf222e", "#bf8700"])
+        @test occursin("=\"$color\"]", HTML_VIEW_STYLE)
+    end
+end

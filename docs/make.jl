@@ -7,7 +7,8 @@ makedocs(
     clean    = true,
     sitename = "GraphPPL.jl",
     pages    = ["Home" => "index.md", "Getting Started" => "getting_started.md", "Syntax Guide" => "syntax_guide.md", "Nested Models" => "nested_models.md", "Visualization" => "visualization.md", "Errors in a model" => "model_errors.md", "Plugins" => ["Overview" => "plugins/overview.md", "Variational Inference & Constraints" => "plugins/constraint_specification.md", "Attaching metadata to nodes" => "plugins/meta_specification.md", "Tracking creation of nodes" => "plugins/created_by.md", "Setting tag of nodes" => "plugins/node_tag.md", "Setting ID of nodes" => "plugins/node_id.md"], "Migration Guide (from v4 to v5)" => "migration_4_to_5.md", "Migration Guide (from v3 to v4)" => "migration_3_to_4.md", "Developers Guide" => "developers_guide.md", "Custom strategy" => "custom_strategy.md"],
-    format   = Documenter.HTML(prettyurls = get(ENV, "CI", nothing) == "true"),
+    # Documenter replaces an interactive picture larger than `example_size_threshold` (8 KiB by default) with an image
+    format   = Documenter.HTML(prettyurls = get(ENV, "CI", nothing) == "true", example_size_threshold = 200 * 1024),
     warnonly = false
 )
 
