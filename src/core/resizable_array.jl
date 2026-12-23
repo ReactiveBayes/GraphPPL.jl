@@ -52,6 +52,10 @@ function make_recursive_vector(::Type{T}, ::Val{N}) where {T, N}
     return fill(make_recursive_vector(T, Val(N - 1)), 0)
 end
 
+# The type of `make_recursive_vector(T, Val(N))`
+recursive_vector_type(::Type{T}, ::Val{1}) where {T} = Vector{T}
+recursive_vector_type(::Type{T}, ::Val{N}) where {T, N} = Vector{recursive_vector_type(T, Val(N - 1))}
+
 function Base.size(array::ResizableArray{T, V, N}) where {T, V, N}
     return recursive_size(Val(N), array.data)
 end
@@ -285,7 +289,7 @@ with_flattened_index_cache(f) = task_local_storage(f, FLATTENED_INDEX_CACHE_KEY,
 function cached_flattened_index(array::ResizableArray{T, V, N}, index::NTuple{N, Int}) where {T, V, N}
     cache = get(task_local_storage(), FLATTENED_INDEX_CACHE_KEY, nothing)
     cache === nothing && return flattened_index(array, index)
-    prefix = get!(cache::IdDict{Any, Vector{Int}}, array) do
+    prefix = get!(cache::IdDict{Any, Vector{Int}}, array.data) do
         counts = map(slice -> __recursive_length(Val(N - 1), slice), array.data)
         return pushfirst!(cumsum(counts), 0)
     end

@@ -438,41 +438,24 @@ get_context(var::ResolvedIndexedVariable) = var.context
 
 Base.show(io::IO, var::ResolvedIndexedVariable{T}) where {T} = print(io, get_variable(var))
 
-# Is the variable node `nodedata` a part of `var`? The checks compare the name, the index, and the context.
+# Is the variable node `nodedata` a part of `var`? The checks compare the name, the context, and the index.
 function Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable)
-    # The name and the context reject most of the variables without a look at the index
     (get_name(nodedata) === get_name(var) && get_context(nodedata) === get_context(var)) || return false
     # The index field has type `Any`. Branch on the common types to avoid a dynamic dispatch.
     i = get_index(nodedata)
-    if i isa Int || i isa Nothing
-        return Base.in(nodedata, var, i)
+    if i isa Int || i isa Nothing || i isa Tuple{Int, Int}
+        return contains_index(var, i)
     end
-    return Base.in(nodedata, var, i)::Bool
+    return contains_index(var, i)::Bool
 end
 
-Base.in(
-    nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Union{Int, NTuple{N, Int} where N}}, i::Union{Int, Nothing}
-) = (get_name(var) == get_name(nodedata)) && (get_index(var) == i) && (get_context(var) == get_context(nodedata))
-
-Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Union{Int, NTuple{N, Int} where N}}, i::NTuple{M, Int} where {M}) =
-    (get_name(nodedata) == get_name(var)) &&
-    (cached_flattened_index(get_variable(get_context(var), get_name(var)), i) ∈ get_index(var)) &&
-    (get_context(var) == get_context(nodedata))
-
-Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Nothing}, i) =
-    (get_name(var) == get_name(nodedata)) && (get_context(var) == get_context(nodedata))
-
-Base.in(
-    nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Union{SplittedRange, CombinedRange, UnitRange}}, i::NTuple{N, Int} where {N}
-) =
-    (get_name(nodedata) == get_name(var)) &&
-    (cached_flattened_index(get_variable(get_context(var), get_name(var)), i) ∈ get_index(var)) &&
-    (get_context(var) == get_context(nodedata))
-
-Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Union{SplittedRange, CombinedRange, UnitRange}}, i::Int) =
-    (get_name(nodedata) == get_name(var)) && (i ∈ get_index(var)) && (get_context(var) == get_context(nodedata))
-
-Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Union{SplittedRange, CombinedRange, UnitRange}}, i::Nothing) = false
+# Is the variable at the index `i` a part of `var`, for a variable with the name and the context of `var`?
+contains_index(::ResolvedIndexedVariable{Nothing}, i) = true
+contains_index(var::ResolvedIndexedVariable{<:Union{Int, NTuple{N, Int} where N}}, i::Union{Int, Nothing}) = get_index(var) == i
+contains_index(var::ResolvedIndexedVariable{<:Union{SplittedRange, CombinedRange, UnitRange}}, i::Int) = i ∈ get_index(var)
+contains_index(var::ResolvedIndexedVariable{<:Union{SplittedRange, CombinedRange, UnitRange}}, ::Nothing) = false
+contains_index(var::ResolvedIndexedVariable{<:Union{Int, Tuple, SplittedRange, CombinedRange, UnitRange}}, i::NTuple{N, Int}) where {N} =
+    cached_flattened_index(get_tensor_variable(get_context(var), get_name(var), Val(N)), i) ∈ get_index(var)
 
 struct ResolvedConstraintLHS{V}
     variables::V

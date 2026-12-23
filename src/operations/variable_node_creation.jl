@@ -69,15 +69,15 @@ function get_or_create!(model::Model, context::Context, options::VariableNodeCre
 end
 
 function get_or_create!(
-    model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, i1::Integer, is::Vararg{Integer}
-)
+    model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, i1::Integer, is::Vararg{Integer, M}
+) where {M}
     throw_if_individual_variable(context, name)
     throw_if_vector_variable(context, name)
     index = (i1, is...)
     if !has_variable(context, name, index)
         add_variable_node!(model, context, options, name, index)
     end
-    return tensor_variables(context)[name]
+    return get_tensor_variable(context, name, Val(M + 1))
 end
 
 """

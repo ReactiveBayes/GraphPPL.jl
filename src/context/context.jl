@@ -152,6 +152,13 @@ vector_variables(context::Context) = context.vector_variables
 tensor_variables(context::Context) = context.tensor_variables
 proxies(context::Context) = context.proxies
 
+# The dictionary of the tensor variables does not know the number of the dimensions of its arrays.
+# These functions give the concrete type of the array for `N` indices, so that the callers are type stable.
+tensor_variable_type(::Val{N}) where {N} = ResizableArray{VariableNodeLabel, recursive_vector_type(VariableNodeLabel, Val(N)), N}
+
+"The tensor variable `name` with `N` dimensions. Throws an error if `name` has another number of dimensions."
+get_tensor_variable(context::Context, name::Symbol, dims::Val) = context.tensor_variables[name]::tensor_variable_type(dims)
+
 """
     has_variable(context, name)
     has_variable(context, name, index)
@@ -169,8 +176,11 @@ end
 has_variable(context::Context, name::Symbol, ::Nothing) = haskey(context.individual_variables, name) || haskey(context.proxies, name)
 has_variable(context::Context, name::Symbol, index::Integer) =
     haskey(context.vector_variables, name) && isassigned(context.vector_variables[name], index)
-has_variable(context::Context, name::Symbol, index::Tuple) =
-    haskey(context.tensor_variables, name) && isassigned(context.tensor_variables[name], index...)
+function has_variable(context::Context, name::Symbol, index::NTuple{N, Integer}) where {N}
+    haskey(context.tensor_variables, name) || return false
+    array = context.tensor_variables[name]
+    return array isa tensor_variable_type(Val(N)) && isassigned(array, index...)
+end
 
 """
     get_variable(context, name)
@@ -233,7 +243,12 @@ function set_variable!(context::Context, label::VariableNodeLabel, name::Symbol,
     if !haskey(context.tensor_variables, name)
         set!(context.tensor_variables, name, ResizableArray(VariableNodeLabel, Val(N)))
     end
-    context.tensor_variables[name][index...] = label
+    array = context.tensor_variables[name]
+    if array isa tensor_variable_type(Val(N))
+        array[index...] = label
+    else
+        array[index...] = label # `setindex!` throws the error for another number of dimensions
+    end
     return label
 end
 
