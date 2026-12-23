@@ -236,8 +236,10 @@ function materialize_factor_node!(
     model::Model, context::Context, options::FactorNodeCreationOptions, fform::F, interfaces::NamedTuple
 ) where {F}
     factor_node_id, factor_node_data = add_atomic_factor_node!(model, context, options, fform)
-    foreach(pairs(interfaces)) do (interface_name, interface)
+    # `map` over the two tuples is unrolled, so each call has a known type of the interface
+    map(keys(interfaces), values(interfaces)) do interface_name, interface
         connect_interface!(model, factor_node_id, interface, interface_name)
+        return nothing
     end
     return factor_node_id, factor_node_data
 end

@@ -615,7 +615,8 @@ function materialize_constraints!(model::Model, node::FactorNodeLabel)
             lazy"Factorization constraint set at node $(node_data) is not a valid constraint set. Please check your model definition and constraint specification. (Constraint set: $constraint_bitset)"
         )
     end
-    set_extra!(node_data, VariationalConstraintsFactorizationIndicesKey, Tuple(clusters))
+    # `ntuple` has a type stable branch for a small number of clusters, `Tuple(clusters)` does not
+    set_extra!(node_data, VariationalConstraintsFactorizationIndicesKey, ntuple(k -> clusters[k], length(clusters)))
     return nothing
 end
 

@@ -100,10 +100,12 @@ function create_child_context(parent::Context, fform::F, options::FactorNodeCrea
     prefix = isempty(parent.prefix) ? string(fform) : string(parent.prefix, "_", fform)
     child = Context(parent.depth + 1, fform, prefix, parent, options)
     set!(parent.children, next_factor_id!(parent, fform), child)
-    foreach(pairs(interfaces)) do (name_in_child, object_in_parent)
+    # `map` over the two tuples is unrolled, so each call has a known type of the object
+    map(keys(interfaces), values(interfaces)) do name_in_child, object_in_parent
         if object_in_parent isa ProxyLabel
             set!(child.proxies, name_in_child, object_in_parent)
         end
+        return nothing
     end
     return child
 end
