@@ -315,3 +315,23 @@ end
         @test 0 <= left + width - maximum(sum, rectangles) <= 60
     end
 end
+
+@testitem "A statement with a different distribution object in each step is one node" begin
+    import GraphPPL: @model, model_view
+
+    using Distributions
+
+    @model function with_priors(priors)
+        for i in 1:length(priors)
+            x[i] ~ priors[i]
+        end
+    end
+    factors(view) = [node for node in view.nodes if node.kind === :factor]
+    node = only(factors(model_view(with_priors(priors = [Normal(i, 1.0) for i in 1:20]))))
+    @test node.count == 20 && node.label == "Normal"
+    # Equal objects keep the label of the first one
+    node = only(factors(model_view(with_priors(priors = [MvNormal(ones(2)) for _ in 1:20]))))
+    @test node.count == 20 && node.label == only(factors(model_view(with_priors(priors = [MvNormal(ones(2))])))).label
+    # Different types are different nodes
+    @test length(factors(model_view(with_priors(priors = [Normal(0.0, 1.0), Gamma(1.0, 1.0)])))) == 2
+end

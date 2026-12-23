@@ -169,6 +169,7 @@ function model_view(model::Model)
     context_keys = IdDict{Context, Any}()
     place(context) = get!(() -> context_key(context), context_keys, context)
     submodel_name(key) = join((string(first(k)) for k in key), " › ")
+    forms = Dict{Int, Any}() # of each factor group, the functional form of its first factor
     statements = Dict{Int, Vector{StatementInfo}}() # of each factor group, the submodels first
 
     # The groups of the factors. `producer[v]` is the factor group and the step in it that makes the variable `v`.
@@ -179,7 +180,7 @@ function model_view(model::Model)
     output(factor) = first(variable_neighbors(model, factor))
     function key_of(factor)
         local data = get_factor_data(model, factor)
-        local fform = get_functional_form(data)
+        local fform = factor_key(get_functional_form(data)) # `x[i] ~ priors[i]` is one group, also if each prior is a different object
         local result = output(factor) # `local`: the function calls itself
         # A nested call: its place in the call around it is a part of the key
         if is_anonymous(get_variable_data(model, result))
@@ -204,9 +205,14 @@ function model_view(model::Model)
             code = has_extra(data, :statement) ? last(around).code : ""
             push!(nodes, ViewNode(:factor, name, submodel_name(place(context)), loops, code, 0, [], []))
             statements[length(nodes)] = around
+            forms[length(nodes)] = get_functional_form(data)
             length(nodes)
         end
         nodes[g].count += 1
+        form = get_functional_form(get_factor_data(model, factor))
+        if form !== forms[g] && !isequal(form, forms[g]) # different objects of one type: only the type is common
+            nodes[g].label = string(nameof(typeof(form)))
+        end
         factor_group[node_number(factor)], factor_step[node_number(factor)] = g, nodes[g].count
         out = node_number(output(factor))
         first(producer[out]) == 0 && (producer[out] = (g, nodes[g].count))

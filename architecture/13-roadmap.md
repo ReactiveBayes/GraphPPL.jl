@@ -53,7 +53,8 @@ Each model that was made has a picture. No model was over the limit of the displ
 - "Learning Dynamics with VAEs" stopped before it made a model: the shared environment has MLDatasets 0.5, where `MNIST` is a module.
 - `Litter Model/Project.toml` has a wrong UUID for CSV (`...-4ca0-...`, the correct one is `...-5ca0-...`).
 - The pictures had empty space at the left, up to 78 percent of the width. This is corrected.
-- Two models stay very wide. `LVAR` calls a submodel recursively, so each level is a different statement. `conditional_regression` (Contextual Bandits) has many arms with an own prior each.
+- `conditional_regression` (Contextual Bandits) had 49 copies of `latent_context[n] ~ past_contexts[n]`, because each step has a different distribution object. This is corrected: it is one node now.
+- `LVAR` stays very wide. It calls a submodel recursively, so each level is a different statement.
 
 The site is built with Weave, which prefers `image/svg+xml` to `text/html`. Thus the pictures on the site are static, not interactive.
 The build option `--environment` accepts an environment with both local packages. "Compiling RxInfer with Reactant" needs its own environment.
