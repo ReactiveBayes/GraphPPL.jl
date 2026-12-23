@@ -474,7 +474,6 @@ end
         create_model,
         with_plugins,
         materialize_constraints!,
-        get_constraint_names,
         get_extra,
         set_extra!,
         VariationalConstraintsPlugin

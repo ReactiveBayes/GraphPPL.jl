@@ -74,8 +74,6 @@ The walks (`src/dsl/macro_utils.jl`):
 | `not_enter_indexed_walk` | A `guarded_walk` that does not go into an index (`x[...]`) or a `new(...)` call. |
 | `conditional_walk(condition)`, `is_inside_indexing` | Applies the pass only inside a node for which `condition` is true. The `@constraints` macro uses it. |
 
-`check_incomplete_factorization_constraint` has a `what_walk` method, but it is not a pass of `DefaultStrategy`.
-
 A strategy can return other passes, in another sequence. The passes of `DefaultStrategy` expect each other's output. For example, pass 7 reads the `created_by` option of pass 2, and pass 9 expects the `where` block of pass 2.
 
 ## Reserved names

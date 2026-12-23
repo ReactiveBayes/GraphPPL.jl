@@ -1,11 +1,10 @@
 @testitem "CombinedRange" setup = [TestUtils] begin
-    import GraphPPL: CombinedRange, is_splitted, FunctionalIndex, IndexedVariable
+    import GraphPPL: CombinedRange, FunctionalIndex, IndexedVariable
     for left in 1:3, right in 5:8
         cr = CombinedRange(left, right)
 
         @test firstindex(cr) === left
         @test lastindex(cr) === right
-        @test !is_splitted(cr)
         @test length(cr) === lastindex(cr) - firstindex(cr) + 1
 
         for i in left:right
@@ -30,13 +29,12 @@
 end
 
 @testitem "SplittedRange" setup = [TestUtils] begin
-    import GraphPPL: SplittedRange, is_splitted, FunctionalIndex, IndexedVariable
+    import GraphPPL: SplittedRange, FunctionalIndex, IndexedVariable
     for left in 1:3, right in 5:8
         cr = SplittedRange(left, right)
 
         @test firstindex(cr) === left
         @test lastindex(cr) === right
-        @test is_splitted(cr)
         @test length(cr) === lastindex(cr) - firstindex(cr) + 1
 
         for i in left:right

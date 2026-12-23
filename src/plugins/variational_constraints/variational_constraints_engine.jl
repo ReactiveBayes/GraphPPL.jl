@@ -42,9 +42,6 @@ struct SplittedRange{L, R}
     to::R
 end
 
-is_splitted(any) = false
-is_splitted(range::SplittedRange) = true
-
 Base.firstindex(range::SplittedRange) = range.from
 Base.lastindex(range::SplittedRange) = range.to
 Base.in(item, range::SplittedRange) = firstindex(range) <= item <= lastindex(range)
@@ -661,8 +658,6 @@ function materialize_is_factorized_neighbors!(model::Model, constraint_bitset::B
     end
     return constraint_bitset
 end
-
-get_constraint_names(constraint::NTuple{N, Tuple} where {N}) = map(entry -> GraphPPL.get_name.(entry), constraint)
 
 __resolve_index_consistency(model, labels, findex::Int, lindex::Int) = (findex, lindex)
 function __resolve_index_consistency(model, labels, findex::NTuple{N, Int}, lindex::NTuple{N, Int}) where {N}

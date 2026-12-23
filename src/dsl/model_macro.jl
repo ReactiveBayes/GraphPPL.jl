@@ -51,15 +51,6 @@ function check_reserved_variable_names_model(e::Expr)
     return e
 end
 
-function check_incomplete_factorization_constraint(e::Expr)
-    if @capture(e, q(args__))
-        error("Incomplete factorization constraint is not supported in the model macro.")
-    end
-    return e
-end
-
-what_walk(::typeof(check_incomplete_factorization_constraint)) = walk_until_occurrence((:(lhs_ = rhs_), :(lhs_::rhs_)))
-
 """
     save_expression_in_tilde(expr::Expr)
 

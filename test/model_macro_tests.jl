@@ -116,37 +116,6 @@ end
     @test apply_pipeline(input, check_reserved_variable_names_model) == input
 end
 
-@testitem "check_incomplete_factorization_constraint" setup = [TestUtils] begin
-    import GraphPPL: apply_pipeline, check_incomplete_factorization_constraint
-
-    using GraphPPL, MacroTools, Static, Distributions
-
-    input = quote
-        q(x)q(y)
-    end
-    @test_throws ErrorException apply_pipeline(input, check_incomplete_factorization_constraint)
-
-    input = quote
-        q(x)q(y)q(z)
-    end
-    @test_throws ErrorException apply_pipeline(input, check_incomplete_factorization_constraint)
-
-    input = quote
-        q(x)
-    end
-    @test_throws ErrorException apply_pipeline(input, check_incomplete_factorization_constraint)
-
-    input = quote
-        q(x, y, z) = q(x)q(y)q(z)
-    end
-    @test apply_pipeline(input, check_incomplete_factorization_constraint) == input
-
-    input = quote
-        q(x)::MeanField()
-    end
-    @test apply_pipeline(input, check_incomplete_factorization_constraint) == input
-end
-
 @testitem "guarded_walk" setup = [TestUtils] begin
     import MacroTools: @capture
     import GraphPPL: guarded_walk
