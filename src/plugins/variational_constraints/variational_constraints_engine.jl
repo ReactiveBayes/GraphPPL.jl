@@ -854,9 +854,8 @@ function is_decoupled(var_1::VariableNodeData, var_2::VariableNodeData, constrai
         return is_decoupled_one_linked(linkvar_2, var_1, constraint)
     end
 
-    return any(rhs(constraint)) do entry
-        return var_1 ∈ entry && is_decoupled(var_2, entry)::Bool
-    end
+    # `map` over a tuple of entries of different types is type stable, `any` over it is not
+    return any(map(entry -> var_1 ∈ entry && is_decoupled(var_2, entry), rhs(constraint)))
 end
 
 function is_decoupled_one_linked(links, unlinked::VariableNodeData, constraint::ResolvedFactorizationConstraint)::Bool
@@ -883,9 +882,7 @@ __is_splitted_range(::ResolvedIndexedVariable) = false
 
 function is_decoupled(var::VariableNodeData, entry::ResolvedFactorizationConstraintEntry)::Bool
     # This function checks if the `variable` is not a part of the `entry`
-    return all(entry.variables) do entryvar
-        return var ∉ entryvar || __is_splitted_range(entryvar)
-    end
+    return all(map(entryvar -> var ∉ entryvar || __is_splitted_range(entryvar), entry.variables))
 end
 
 # In comparison to the standard `allequal` also supports `f -> Bool` 
