@@ -56,6 +56,8 @@ end
 # A `ModelError` if the error is a known mistake in the specification of the model, or else `error` itself
 function explain_model_error(error, backtrace, model)
     return try
+        # `throw_arguments_error` explains itself, and only the location of a submodel is new
+        error isa ModelError && return with_location(error, error_location(backtrace, model)...)
         explained = explain_cause(error, model)
         isnothing(explained) && return error
         kind, message, advice = explained
@@ -66,6 +68,9 @@ function explain_model_error(error, backtrace, model)
         error
     end
 end
+
+with_location(error::ModelError, name, location) = isnothing(location) || !isnothing(error.location) ? error :
+    ModelError(error.kind, name, error.message, error.advice, location, error.cause, error.backtrace)
 
 explain_cause(_, model) = nothing
 explain_cause(error::ErrorException, model) = (:statement, error.msg, String[])
@@ -80,9 +85,10 @@ function error_location(backtrace, model)
         if (body || frame.func === Symbol("macro expansion")) && !startswith(file, source)
             location = (file, Int(frame.line))
         end
-        body && break
+        body && return string(get_functional_form(unfinished_context(get_context(model)))), location
     end
-    return string(get_functional_form(unfinished_context(get_context(model)))), location
+    # The error did not come from the body of a model, but for example from a plugin or a constraint
+    return string(get_functional_form(get_context(model))), nothing
 end
 
 # The context of the innermost submodel that did not return
@@ -94,6 +100,14 @@ function unfinished_context(context::Context)
 end
 
 ## Ordinary Julia code with a random variable
+
+# `dot(x, θ)` with a random `θ` has a generic method in LinearAlgebra, so it is not a `MethodError`
+function explain_cause(error::ArgumentError, model)
+    startswith(error.msg, "cannot evaluate dot recursively") || return nothing
+    return :random_variable,
+    "`dot` is ordinary Julia code here, but one of its arguments is a variable of the model and has no value yet.",
+    ["make the result a part of the model with `:=`, for example `z := dot(x, θ)`", "use the expression directly in a statement with `~`"]
+end
 
 is_model_variable(x) = x isa Union{VariableRef, VariableNodeLabel, ProxyLabel} || x isa AbstractArray{<:VariableNodeLabel}
 

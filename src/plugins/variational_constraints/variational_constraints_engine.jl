@@ -767,7 +767,9 @@ function resolve(model::Model, context::Context, variable::IndexedVariable{Nothi
 end
 
 function resolve(model::Model, context::Context, variable::IndexedVariable)
-    global_label = unroll_no_create(get_variable(context, get_name(variable)))[get_index(variable)...]
+    global_label = unroll_no_create(get_variable(context, get_name(variable)))
+    global_label isa VariableNodeLabel && return get_element(global_label, variable)
+    global_label = global_label[get_index(variable)...]
     return __resolve(model, global_label)
 end
 

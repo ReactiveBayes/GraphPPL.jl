@@ -1,6 +1,6 @@
 # Developers guide
 
-This page is aimed at developers of inference packages who aim to integrate `GraphPPL` into their packages. `GraphPPL` stores a factor graph model in a graph storage; the default storage uses the `BipartiteFactorGraphs` package. In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
+This page is aimed at developers of inference packages who aim to integrate `GraphPPL` into their packages. `GraphPPL` stores a factor graph model in a graph storage, see [`GraphPPL.AbstractGraphStorage`](@ref). In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
 
 ## Model Creation
 A model in `GraphPPL` is represented by the `GraphPPL.Model` structure.
@@ -326,7 +326,7 @@ GraphPPL.add_unique_variable_node!
 GraphPPL.create_child_context
 GraphPPL.get_if_created
 GraphPPL.get_principal_submodel
-GraphPPL.local_variable_name
+GraphPPL.add_local_variable_node!
 GraphPPL.postprocess_return_value
 GraphPPL.set_variable!
 GraphPPL.StaticInterfaceAliases

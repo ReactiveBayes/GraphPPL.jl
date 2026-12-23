@@ -1,7 +1,9 @@
 # The SVG renderer of a `ModelView`, without dependencies and without JavaScript, so that the picture shows in Pluto, Jupyter,
 # VS Code, and static pages.
 
-svg_escape(x) = replace(string(x), "&" => "&amp;", "<" => "&lt;", ">" => "&gt;", "\"" => "&quot;")
+# XML does not allow most control characters, also not escaped
+is_xml_character(c::Char) = isvalid(c) && (c >= ' ' || c in ('\t', '\n', '\r')) && !(c in ('\ufffe', '\uffff'))
+svg_escape(x) = replace(map(c -> is_xml_character(c) ? c : '\ufffd', string(x)), "&" => "&amp;", "<" => "&lt;", ">" => "&gt;", "\"" => "&quot;")
 svg_number(v) = string(round(v; digits = 1))
 
 # The style of each kind of node: fill, stroke, and dash
@@ -207,7 +209,7 @@ function svg_mark(io, color, text, (width, height), x, y, square)
     n = svg_number
     w, h = width + 8, height + 8
     print(io, """<rect x="$(n(x - w / 2))" y="$(n(y - h / 2))" width="$(n(w))" height="$(n(h))" rx="$(square ? "7" : n(h / 2))" fill="none" stroke="$color" stroke-width="2" pointer-events="none"/>""")
-    print(io, "<g><title>", svg_escape(text), """</title><circle cx="$(n(x + w / 2 - 3))" cy="$(n(y - h / 2 + 3))" r="7.5" fill="$color"/>""")
+    print(io, "<g data-mark=\"\"><title>", svg_escape(text), """</title><circle cx="$(n(x + w / 2 - 3))" cy="$(n(y - h / 2 + 3))" r="7.5" fill="$color"/>""")
     svg_text(io, x + w / 2 - 3, y - h / 2 + 7, "!", 11.0, "#ffffff")
     print(io, "</g>")
 end

@@ -9,7 +9,7 @@ struct NodeStatementPlugin <: AbstractPlugin end
 factor_fields(::Type{NodeStatementPlugin}) = @NamedTuple{statement::StatementInfo}
 
 function on_factor!(::NodeStatementPlugin, model, label::FactorNodeLabel, options)
-    statement = get(options, :statement, nothing)
+    statement = get(options, :__statement__, nothing)
     isnothing(statement) || set_extra!(get_factor_data(model, label), :statement, statement)
     return nothing
 end

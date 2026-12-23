@@ -427,4 +427,11 @@
     ]
 
     export ModelsInTheZooWithoutArguments
+
+# Creates a model in which the arguments `data` are data, not constants
+with_data(generator; data...) = GraphPPL.create_model(generator) do model, context
+    options = GraphPPL.VariableNodeCreationOptions(kind = GraphPPL.VariableKindData, factorized = true)
+    return NamedTuple{keys(data)}(map((name, value) -> GraphPPL.data_label(model, context, options, name, value), keys(data), values(values(data))))
+end
+
 end

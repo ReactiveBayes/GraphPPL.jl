@@ -193,3 +193,65 @@ end
     @test source_name("/home/student/model.jl") == "model.jl"
     @test source_name(Symbol("REPL[3]")) == "REPL[3]"
 end
+
+@testitem "ModelError: `dot` with a random variable" begin
+    using LinearAlgebra, Distributions
+    import GraphPPL: @model, create_model, ModelError
+
+    @model function linear(y, x)
+        θ ~ MvNormal([0.0, 0.0], [1.0 0.0; 0.0 1.0])
+        z = dot(x, θ)
+        y ~ Normal(z, 1.0)
+    end
+
+    error = try
+        create_model(linear(x = [1.0, 2.0], y = 1.0))
+    catch e
+        e
+    end
+    @test error isa ModelError && error.kind === :random_variable
+    @test occursin("`z := dot(x, θ)`", sprint(showerror, error))
+    @test error.cause isa ArgumentError
+end
+
+@testitem "ModelError: the location is in the model, or absent" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, create_model, with_plugins, PluginsCollection, ModelError
+
+    @model function inner(u, v)
+        u ~ Normal(v, 1)
+    end
+    @model function outer(y)
+        v ~ Normal(0, 1)
+        y ~ inner(wrong = v)
+    end
+    caught(f) = try
+        f()
+    catch e
+        e
+    end
+    error = caught(() -> TestUtils.with_data(outer(); y = 1.0))
+    @test error isa ModelError && error.kind === :arguments && !isnothing(error.location)
+    @test endswith(first(error.location), "model_errors_tests.jl")
+
+    struct FailingPlugin end
+    GraphPPL.on_model!(::FailingPlugin, model) = Base.error("a defect of the plugin")
+    @model function simple(y)
+        y ~ Normal(0, 1)
+    end
+    # An error of a plugin is not a mistake in the model, also inside of another macro
+    error = caught(() -> @elapsed TestUtils.with_data(with_plugins(simple(), PluginsCollection(FailingPlugin())); y = 1.0))
+    @test error isa ErrorException
+end
+
+@testitem "The option `statement` and a docstring are allowed on a model" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, create_model
+
+    "A documented model."
+    @model function documented(y)
+        y ~ Normal(0, 1) where {statement = 1}
+    end
+    @test TestUtils.with_data(documented(); y = 1.0) isa GraphPPL.Model
+    @test occursin("A documented model.", string(@doc documented))
+end

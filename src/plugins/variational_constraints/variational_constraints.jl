@@ -81,17 +81,15 @@ end
 
 ## Applies the constraints in `constraints` to `model`. This function materializes the constraints in `constraints` and applies them to `model`.
 function on_model!(plugin::VariationalConstraintsPlugin{NoConstraints}, model::Model)
-    attach_factorization_bitsets!(model)
-    apply_constraints!(model, get_principal_submodel(model), default_constraints(get_functional_form(get_context(model))))
-    materialize_constraints!(model)
-    return nothing
+    return apply_and_materialize_constraints!(model, default_constraints(get_functional_form(get_context(model))))
 end
 
-## Applies the constraints in `constraints` to `model`. This function materializes the constraints in `constraints` and applies them to `model`.
-function on_model!(plugin::VariationalConstraintsPlugin, model::Model)
+on_model!(plugin::VariationalConstraintsPlugin, model::Model) = apply_and_materialize_constraints!(model, plugin.constraints)
+
+function apply_and_materialize_constraints!(model::Model, constraints)
     attach_factorization_bitsets!(model)
     with_flattened_index_cache() do
-        apply_constraints!(model, get_principal_submodel(model), plugin.constraints)
+        apply_constraints!(model, get_principal_submodel(model), constraints)
     end
     materialize_constraints!(model)
     return nothing

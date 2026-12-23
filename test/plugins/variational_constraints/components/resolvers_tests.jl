@@ -257,9 +257,9 @@ end
     model = create_model(uneven_matrix())
     ctx = GraphPPL.get_context(model)
     let constraint = GraphPPL.FactorizationConstraint(
-            (IndexedVariable(:prec, [1, 3]), IndexedVariable(:y, nothing)),
+            (IndexedVariable(:prec, (1, 3)), IndexedVariable(:y, nothing)),
             (
-                FactorizationConstraintEntry((IndexedVariable(:prec, [1, 3]),)),
+                FactorizationConstraintEntry((IndexedVariable(:prec, (1, 3)),)),
                 FactorizationConstraintEntry((IndexedVariable(:y, nothing),))
             )
         )

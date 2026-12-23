@@ -120,6 +120,8 @@ function get_if_created(model::Model, context::Context, ref::VariableRef)
     return get_if_created(model, context, ref, ref.index)
 end
 
+collect_linked!(linked, model::Model, ref::VariableRef) = collect_linked!(linked, model, get_if_created(model, ref.context, ref))
+
 function get_if_created(model::Model, context::Context, ref::VariableRef, index)
     if !isnothing(ref.external_collection)
         return get_or_create!(ref.model, ref.context, ref, index)
@@ -168,6 +170,7 @@ Base.firstindex(ref::VariableRef) = variable_ref_checked_iterator_call(Base.firs
 Base.lastindex(ref::VariableRef) = variable_ref_checked_iterator_call(Base.lastindex, :lastindex, ref)
 Base.eachindex(ref::VariableRef) = variable_ref_checked_iterator_call(Base.eachindex, :eachindex, ref)
 Base.axes(ref::VariableRef) = variable_ref_checked_iterator_call(Base.axes, :axes, ref)
+Base.axes(ref::VariableRef, dim::Integer) = variable_ref_checked_iterator_call((c) -> Base.axes(c, dim), :axes, ref)
 
 Base.size(ref::VariableRef, dims...) = variable_ref_checked_iterator_call((c) -> Base.size(c, dims...), :size, ref)
 Base.getindex(ref::VariableRef, indices...) = variable_ref_checked_iterator_call((c) -> Base.getindex(c, indices...), :getindex, ref)

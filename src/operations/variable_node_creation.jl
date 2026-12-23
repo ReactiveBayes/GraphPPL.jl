@@ -184,7 +184,12 @@ get_if_created(
     context::Context,
     var::Union{Tuple, AbstractArray{T}} where {T <: Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef}}
 ) = map((v) -> get_if_created(model, context, v), var)
-get_if_created(model::Model, context::Context, var) =
+# An array of any other type is a constant, unless variables of the model are among its elements, as in `[a, 1.0]`
+get_if_created(model::Model, context::Context, var::Union{AbstractArray, NamedTuple}) =
+    is_node_label(var) ? map(v -> get_if_created(model, context, v), var) : create_constant!(model, context, var)
+get_if_created(model::Model, context::Context, var) = create_constant!(model, context, var)
+
+create_constant!(model::Model, context::Context, var) =
     add_unique_variable_node!(model, context, VariableNodeCreationOptions(kind = VariableKindConstant, value = var), :constvar)
 
 """
@@ -199,17 +204,15 @@ Returns the label of the new variable node.
 function add_variable_node! end
 
 """
-    local_variable_name(context, name)
+    add_local_variable_node!(model, context, name)
 
-A new name for the variable of a `local name ~ ...` statement: `name_1`, `name_2`, ..., the first one that `context` does not have.
-Each `local` statement thus creates a new variable, also in a loop (4.x `gensym(model, name)`).
+A new variable for a `local name ~ ...` statement. Each execution of the statement creates a new variable, also in a loop.
+The context keeps it under a key such as `Symbol("x#12")`, which cannot be the name of another variable in the code of a model.
 """
-function local_variable_name(context::Context, name::Symbol)
-    k = 1
-    while has_variable(context, Symbol(name, "_", k))
-        k += 1
-    end
-    return Symbol(name, "_", k)
+function add_local_variable_node!(model::Model, context::Context, name::Symbol)
+    label = new_variable_node!(model, context, EmptyVariableNodeCreationOptions, name, nothing)
+    set_variable!(context, label, Symbol(name, "#", node_number(label)), nothing)
+    return label
 end
 
 add_variable_node!(model::Model, context::Context, name::Symbol, index) =

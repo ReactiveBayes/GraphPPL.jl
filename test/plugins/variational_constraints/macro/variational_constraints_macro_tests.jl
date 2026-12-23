@@ -480,7 +480,7 @@ end
     end
     output = quote
         q(GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing)) =
-            q(GraphPPL.IndexedVariable(:x, nothing))q(GraphPPL.IndexedVariable(:y, [1, 1]))q(GraphPPL.IndexedVariable(:y, [2, 2]))
+            q(GraphPPL.IndexedVariable(:x, nothing))q(GraphPPL.IndexedVariable(:y, (1, 1)))q(GraphPPL.IndexedVariable(:y, (2, 2)))
     end
     TestUtils.@test_expression_generating apply_pipeline(input, convert_variable_statements) output
 
@@ -498,7 +498,7 @@ end
         μ(x[1, 1])::PointMass
     end
     output = quote
-        μ(GraphPPL.IndexedVariable(:x, [1, 1]))::PointMass
+        μ(GraphPPL.IndexedVariable(:x, (1, 1)))::PointMass
     end
     TestUtils.@test_expression_generating apply_pipeline(input, convert_variable_statements) output
 

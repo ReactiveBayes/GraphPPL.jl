@@ -143,7 +143,7 @@ Converts a statement with the `local` keyword to the creation of an additional v
 function convert_local_statement(e::Expr)
     if @capture(e, (local lhs_ ~ rhs_ where {options__}))
         return quote
-            $lhs = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, $(QuoteNode(lhs))), nothing)
+            $lhs = GraphPPL.add_local_variable_node!(__model__, __context__, $(QuoteNode(lhs)))
             $lhs ~ $rhs where {$(options...)}
         end
     elseif @capture(e, (local lhs_ .~ rhs_ where {options__}))
@@ -764,7 +764,7 @@ function get_boilerplate_functions(strategy_type, ms_name, ms_args, num_interfac
     error_msg = "$(ms_name) Composite node cannot be invoked with"
     ms_args = map(arg -> preprocess_interface_expression(arg), ms_args)
     return quote
-        function $ms_name end
+        Base.@__doc__ function $ms_name end
         GraphPPL.get_interfaces(::$strategy_type, ::typeof($ms_name), val) = error($error_msg * " $val keywords")
         GraphPPL.get_interfaces(::$strategy_type, ::typeof($ms_name), ::GraphPPL.StaticInt{$num_interfaces}) =
             GraphPPL.StaticInterfaces(Tuple($ms_args))

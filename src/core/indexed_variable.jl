@@ -17,3 +17,4 @@ Base.iterate(index::IndexedVariable{T} where {T}, any) = nothing
 Base.:(==)(left::IndexedVariable, right::IndexedVariable) = (left.name == right.name && left.index == right.index)
 Base.show(io::IO, variable::IndexedVariable{Nothing}) = print(io, variable.name)
 Base.show(io::IO, variable::IndexedVariable) = print(io, variable.name, "[", variable.index, "]")
+Base.show(io::IO, variable::IndexedVariable{<:Tuple}) = print(io, variable.name, "[", join(variable.index, ", "), "]")

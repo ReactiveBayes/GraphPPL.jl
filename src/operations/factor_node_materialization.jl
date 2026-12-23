@@ -74,7 +74,9 @@ function connect_interface!(
     interface_name::Symbol,
     index
 )
-    for variable_node in variable_nodes
+    for element in variable_nodes
+        # A proxy can stand for a collection, which takes one index for each of its elements
+        variable_node = element isa VariableRef ? get_if_created(model, element.context, element) : unroll(element)
         connect_interface!(model, factor_node_id, variable_node, interface_name, index)
         index += increase_index(variable_node)
     end
@@ -186,6 +188,9 @@ function prepare_interfaces(model::Model, fform::F, lhs_interfaces::Tuple, rhs_i
 end
 
 function prepare_interfaces_multi(::StaticInterfaces{I}, fform::F, lhs_interfaces::Tuple, rhs_interfaces::NamedTuple) where {I, F}
+    if length(I) != length(lhs_interfaces)
+        error(lazy"`$(fform)` needs a value for the interfaces $(I), but the left side of `~` has $(length(lhs_interfaces)) variables. The keyword arguments are $(keys(rhs_interfaces)).")
+    end
     all_keys = (I..., keys(rhs_interfaces)...)
     all_vals = (lhs_interfaces..., values(rhs_interfaces)...)
     return NamedTuple{all_keys}(all_vals)
@@ -247,6 +252,7 @@ is_node_label(x::AbstractArray{<:AbstractArray{<:Number}}) = false
 is_node_label(x::VariableNodeLabel) = true
 is_node_label(x::ProxyLabel) = true
 is_node_label(x::VariableRef) = true
+is_node_label(x::NamedTuple) = any(is_node_label, values(x))
 
 function contains_node_label(collection::Tuple)
     return any(element -> is_node_label(element), collection) ? True() : False()

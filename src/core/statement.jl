@@ -22,7 +22,7 @@ Base.show(io::IO, s::StatementInfo) = print(io, "`", s.code, "` (", s.model, ", 
 is_statement(e) = false
 is_statement(e::Expr) = (e.head === :call && length(e.args) == 3 && e.args[1] in (:~, :.~)) || e.head === :(:=)
 
-# Adds the option `statement = StatementInfo(...)` to each statement of a model body.
+# Adds the option `__statement__ = StatementInfo(...)` to each statement of a model body.
 function annotate_statements(body, model::Symbol)
     id = Ref(0)
     location = Ref(LineNumberNode(0, :none))
@@ -36,15 +36,15 @@ function annotate_statements(e::Expr, model, id, location, loops)
         code = string(MacroTools.prettify(e))
         info = StatementInfo(model, id[] += 1, something(location[].file, :none), location[].line, code, copy(loops))
         rhs = e.args[end]
-        option = :(statement = $info)
+        option = :(__statement__ = $info)
         rhs = rhs isa Expr && rhs.head === :where ? Expr(:where, rhs.args..., option) : Expr(:where, rhs, option)
         return Expr(e.head, e.args[1:(end - 1)]..., rhs)
+    elseif e.head === :macrocall && e.args[1] in TRANSPARENT_MACROS
+        return Expr(:macrocall, e.args[1:(end - 1)]..., annotate_statements(e.args[end], model, id, location, loops))
     elseif e.head in (:quote, :->, :function, :macrocall)
         return e
     elseif e.head in (:for, :while)
-        header = string(e.head === :while ? "while " : "", MacroTools.prettify(e.args[1]))
-        header = e.head === :for ? replace(header, " = " => " in ") : header
-        return Expr(e.head, e.args[1], annotate_statements(e.args[2], model, id, location, [loops; header]))
+        return Expr(e.head, e.args[1], annotate_statements(e.args[2], model, id, location, [loops; loop_header(e)]))
     end
     args = Any[annotate_statements(arg, model, id, location, loops) for arg in e.args]
     # The pipeline replaces a block that has only one statement, and then the line of the statement is lost. The `nothing` prevents this.
@@ -54,7 +54,17 @@ function annotate_statements(e::Expr, model, id, location, loops)
     return Expr(e.head, args...)
 end
 
-is_statement_option(option) = option isa Expr && option.head in (:(=), :kw) && option.args[1] === :statement
+# Macros that do not change the meaning of the statements in them
+const TRANSPARENT_MACROS = (Symbol("@inbounds"), Symbol("@simd"), Symbol("@views"), Symbol("@fastmath"))
+
+# `i in 1:3, j in 1:4`, or `while t < 3`
+function loop_header(e::Expr)
+    e.head === :while && return string("while ", MacroTools.prettify(e.args[1]))
+    iterators = e.args[1].head === :block ? filter(arg -> arg isa Expr, e.args[1].args) : [e.args[1]]
+    return join((string(MacroTools.prettify(i.args[1]), " in ", MacroTools.prettify(i.args[2])) for i in iterators), ", ")
+end
+
+is_statement_option(option) = option isa Expr && option.head in (:(=), :kw) && option.args[1] === :__statement__
 
 # The statement as the user wrote it, without the option that `annotate_statements` added.
 without_statement_info(e) = e

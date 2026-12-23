@@ -205,7 +205,13 @@ get_variable(context::Context, name::Symbol, index::Integer) = context.vector_va
 get_variable(context::Context, name::Symbol, index::Tuple) = context.tensor_variables[name][index...]
 
 get_variable(context::Context, ivar::IndexedVariable{Nothing}) = get_variable(context, get_name(ivar))
-get_variable(context::Context, ivar::IndexedVariable) = get_variable(context, get_name(ivar))[get_index(ivar)]
+get_variable(context::Context, ivar::IndexedVariable) = get_element(get_variable(context, get_name(ivar)), ivar)
+
+# The element of a collection that `x[i]` or `x[i, j]` selects in `@constraints` or `@meta`
+get_element(collection, ivar::IndexedVariable) = collection[get_index(ivar)]
+get_element(collection, ivar::IndexedVariable{<:Tuple}) = collection[get_index(ivar)...]
+get_element(::VariableNodeLabel, ivar::IndexedVariable) =
+    error(lazy"`$(get_name(ivar))` is a single variable, but `$ivar` uses an index. Remove the index.")
 
 """
     set_variable!(context, label::VariableNodeLabel, name, index)

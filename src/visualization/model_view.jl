@@ -101,13 +101,28 @@ end
 
 struct DifferentValues end
 
-context_key(::Nothing) = ()
-function context_key(context::Context)
+# The place of each submodel: a number for its functional form, its statement, and the place of the model around it. All executions of
+# one statement have the same place. The place of the top model is 0.
+struct Places
+    ids::Dict{Tuple{Int, Any, Int}, Int}
+    names::Vector{String}
+    contexts::IdDict{Context, Int}
+end
+Places() = Places(Dict{Tuple{Int, Any, Int}, Int}(), String[], IdDict{Context, Int}())
+
+function place!(places::Places, context::Context)
     parent = get_parent(context)
-    isnothing(parent) && return ()
-    options = get_options(context)
-    statement = isnothing(options) ? nothing : get(options, :statement, nothing)
-    return (context_key(parent)..., (get_functional_form(context), isnothing(statement) ? 0 : statement.id))
+    isnothing(parent) && return 0
+    return get!(places.contexts, context) do
+        around = place!(places, parent)
+        options = get_options(context)
+        statement = isnothing(options) ? nothing : get(options, :__statement__, nothing)
+        form = get_functional_form(context)
+        get!(places.ids, (around, form, isnothing(statement) ? 0 : statement.id)) do
+            push!(places.names, around == 0 ? string(form) : string(places.names[around], " › ", form))
+            length(places.names)
+        end
+    end
 end
 
 # The statements of the submodels around a node, from the outside to the inside
@@ -115,22 +130,90 @@ function context_statements(context::Context)
     parent = get_parent(context)
     isnothing(parent) && return StatementInfo[]
     options = get_options(context)
-    statement = isnothing(options) ? nothing : get(options, :statement, nothing)
+    statement = isnothing(options) ? nothing : get(options, :__statement__, nothing)
     return isnothing(statement) ? context_statements(parent) : push!(context_statements(parent), statement)
 end
 
-# The references `name[...]` on one side of a statement
-function references(code::String, name::Symbol, side::Symbol)
-    e = Meta.parse(code; raise = false)
-    e isa Expr && is_statement(e) || return String[]
-    found = String[]
-    collect_references!(found, side === :left ? e.args[end - 1] : e.args[end], name)
-    return unique!(found)
-end
-collect_references!(found, e, name) = nothing
+# The references `name[...]` in an expression
+collect_references!(found, e, name) = found
 function collect_references!(found, e::Expr, name)
-    e.head === :ref && e.args[1] === name && push!(found, string(e))
+    e.head === :ref && e.args[1] === name && !(e in found) && push!(found, e)
     foreach(arg -> collect_references!(found, arg, name), e.args)
+    return found
+end
+
+# The left and the right side of the code of a statement
+function statement_sides(statement::StatementInfo)
+    e = Meta.parse(statement.code; raise = false)
+    return e isa Expr && is_statement(e) ? (e.args[end - 1], e.args[end]) : (nothing, nothing)
+end
+
+# An index as a variable and a constant: `t - 1` is `(:t, -1)`, and `nothing` stands for any other code
+linear_index(e) = nothing
+linear_index(e::Integer) = (nothing, Int(e))
+linear_index(e::Symbol) = (e, 0)
+function linear_index(e::Expr)
+    e.head === :call && length(e.args) == 3 && e.args[1] in (:+, :-) || return nothing
+    a, b, sign = linear_index(e.args[2]), linear_index(e.args[3]), e.args[1] === :+ ? 1 : -1
+    (isnothing(a) || isnothing(b)) && return nothing
+    isnothing(first(b)) && return (first(a), last(a) + sign * last(b))
+    return isnothing(first(a)) && sign == 1 ? (first(b), last(a) + last(b)) : nothing
+end
+
+# The distance between the indices of two references: `(-1,)` for `x[t - 1]` and `y[t]`
+function code_offset(reference::Expr, left)
+    left isa Expr && left.head === :ref && length(left.args) == length(reference.args) || return nothing
+    a, b = map(linear_index, reference.args[2:end]), map(linear_index, left.args[2:end])
+    all(((i, j),) -> !isnothing(i) && !isnothing(j) && first(i) === first(j), zip(a, b)) || return nothing
+    return Tuple(last(i) - last(j) for (i, j) in zip(a, b))
+end
+
+# The references to the variable `name` in the innermost statement that has one, each with its distance to the left side
+function input_references(statements, name)
+    for statement in reverse(statements)
+        left, right = statement_sides(statement)
+        found = collect_references!(Expr[], right, name)
+        isempty(found) || return Pair{Any, String}[code_offset(e, left) => string(e) for e in found]
+    end
+    return Pair{Any, String}[]
+end
+
+# The same distance between two variables of the model. `nothing` if their indices are not comparable.
+model_offset(input, output) = nothing
+model_offset(input::Integer, output::Integer) = (Int(input) - Int(output),)
+model_offset(input::NTuple{N, Integer}, output::NTuple{N, Integer}) where {N} = map((i, o) -> Int(i) - Int(o), input, output)
+
+# The other step of the loop that an input comes from. `nothing` is the same step. A `String` is the reference in the code, and
+# another value is a distance that is not in the code. `ordinal` is the number of executions between the variable and the statement.
+function input_step(references, offset, ordinal)
+    if isnothing(offset)
+        code = length(references) == 1 ? first(only(references)) : nothing
+        isnothing(code) || return all(iszero, code) ? nothing : last(only(references))
+        return ordinal in (nothing, 0) ? nothing : ordinal
+    end
+    all(iszero, offset) && return nothing
+    at = findfirst(reference -> first(reference) == offset, references)
+    return isnothing(at) ? offset : last(references[at])
+end
+
+# The name of an input of another step that the code does not state, for example of `previous` after `previous = x[t]`
+function step_label(name, steps, references, statements)
+    length(references) == 1 && isnothing(first(only(references))) && return last(only(references))
+    if isempty(references) && length(steps) == 1 && only(steps) isa Tuple
+        for statement in reverse(statements)
+            left = first(statement_sides(statement))
+            left isa Expr && left.head === :ref || continue
+            indices = map(linear_index, left.args[2:end])
+            length(indices) == length(only(steps)) && !any(isnothing, indices) || break
+            return string(name, "[", join(map(index_code, indices, only(steps)), ", "), "]")
+        end
+    end
+    return string(name, "[…]")
+end
+function index_code((variable, constant), step)
+    k = constant + step
+    isnothing(variable) && return string(k)
+    return k == 0 ? string(variable) : string(variable, k < 0 ? " - " : " + ", abs(k))
 end
 
 # The strongly connected component of each vertex (Tarjan)
@@ -166,9 +249,9 @@ The [`ModelView`](@ref) of `model`.
 function model_view(model::Model)
     nodes = ViewNode[]
     groups = Dict{Any, Int}()
-    context_keys = IdDict{Context, Any}()
-    place(context) = get!(() -> context_key(context), context_keys, context)
-    submodel_name(key) = join((string(first(k)) for k in key), " › ")
+    places = Places()
+    place(context) = place!(places, context)
+    submodel_name(place) = place == 0 ? "" : places.names[place]
     statements = Dict{Int, Vector{StatementInfo}}() # of each factor group, the submodels first
 
     # The groups of the factors. `producer[v]` is the factor group and the step in it that makes the variable `v`.
@@ -247,34 +330,53 @@ function model_view(model::Model)
         end
     end
 
-    # The edges between the groups. An input also has the number of steps between the variable and the factor.
+    # The variable on the left side of the statement. The factor of a nested call has an anonymous output.
+    function statement_output(factor)
+        local result = output(factor)
+        local data = get_variable_data(model, result)
+        is_anonymous(data) || return data
+        for user in factor_neighbors(model, result)
+            user == factor || return statement_output(user)
+        end
+        return data
+    end
+
+    # The edges between the groups. An input also has its step, see `input_step`.
     outputs = Set{Tuple{Int, Int, Symbol}}()
-    inputs = Dict{Tuple{Int, Symbol, Symbol}, Set{Tuple{Int, Union{Int, Nothing}}}}()
+    inputs = Dict{Tuple{Int, Symbol, Symbol}, Set{Tuple{Int, Any}}}()
     sequence = Tuple{Int, Symbol, Symbol}[]
-    for factor in get_factors(model), (k, variable) in enumerate(variable_neighbors(model, factor))
-        g, step = factor_group[node_number(factor)], factor_step[node_number(factor)]
-        interface = get_name(get_edge_data(model, variable, factor))
-        data = get_variable_data(model, variable)
-        v = variable_group[node_number(variable)]
-        if is_constant(data)
-            constants = nodes[g].constants
-            at = findfirst(c -> first(c) === interface, constants)
-            if isnothing(at)
-                push!(constants, interface => get_value(data))
-            elseif !isequal(last(constants[at]), get_value(data))
-                constants[at] = interface => DifferentValues()
+    reference_cache = Dict{Tuple{Int, Symbol}, Vector{Pair{Any, String}}}()
+    references_of(g, name) = get!(() -> input_references(statements[g], name), reference_cache, (g, name))
+    for factor in get_factors(model)
+        isempty(variable_neighbors(model, factor)) && continue
+        g, ordinal = factor_group[node_number(factor)], factor_step[node_number(factor)]
+        looped = !isempty(nodes[g].loops)
+        left = looped ? get_index(statement_output(factor)) : nothing
+        for (k, variable) in enumerate(variable_neighbors(model, factor))
+            interface = get_name(get_edge_data(model, variable, factor))
+            data = get_variable_data(model, variable)
+            v = variable_group[node_number(variable)]
+            if is_constant(data)
+                constants = nodes[g].constants
+                at = findfirst(c -> first(c) === interface, constants)
+                if isnothing(at)
+                    push!(constants, interface => get_value(data))
+                elseif !isequal(last(constants[at]), get_value(data))
+                    constants[at] = interface => DifferentValues()
+                end
+            elseif k == 1
+                push!(outputs, (g, v, interface))
+            else
+                maker, made = producer[node_number(variable)]
+                input = (g, interface, get_name(data))
+                sources = get!(() -> (push!(sequence, input); Set{Tuple{Int, Any}}()), inputs, input)
+                references = looped && !is_anonymous(data) ? references_of(g, get_name(data)) : Pair{Any, String}[]
+                push!(sources, (v, input_step(references, model_offset(get_index(data), left), maker == 0 ? nothing : ordinal - made)))
             end
-        elseif k == 1
-            push!(outputs, (g, v, interface))
-        else
-            maker, made = producer[node_number(variable)]
-            input = (g, interface, get_name(data))
-            sources = get!(() -> (push!(sequence, input); Set{Tuple{Int, Union{Int, Nothing}}}()), inputs, input)
-            push!(sources, (v, maker == 0 ? nothing : step - made))
         end
     end
 
-    # An input is of an earlier step if it closes a cycle of the groups and the steps are different.
+    # An input is of another step of the loop if the code states it (`x[t - 1]`), or if it closes a cycle of the groups.
     links = [Int[] for _ in nodes]
     foreach(((g, v, _),) -> push!(links[g], v), outputs)
     foreach(((input, sources),) -> foreach(s -> push!(links[first(s)], first(input)), sources), inputs)
@@ -283,43 +385,33 @@ function model_view(model::Model)
     add_edge(edge) = edge in edges || push!(edges, edge)
     for input in sequence
         g, interface, name = input
-        sources = sort!(collect(inputs[input]); by = s -> (first(s), something(last(s), 0)))
-        steps = unique(last(s) for s in sources if component[first(s)] == component[g] && !(last(s) in (nothing, 0)))
-        if isempty(steps)
-            foreach(s -> add_edge(ViewEdge(first(s), g, interface, false)), sources)
-            continue
-        end
-        step = length(steps) == 1 ? only(steps) : nothing
+        sources = sort!(collect(inputs[input]); by = s -> (first(s), string(last(s))))
+        unstated = unique(last(s) for s in sources if !(last(s) isa Union{Nothing, String}) && component[first(s)] == component[g])
         original = nodes[first(first(sources))]
-        earlier = get!(groups, (:earlier, original.submodel, name, step, nodes[g].loops)) do
-            label = earlier_label(name, step, statements[g], nodes[g].loops)
-            push!(nodes, ViewNode(:earlier, label, original.submodel, nodes[g].loops, "", nodes[g].count, [], []))
-            length(nodes)
+        for (v, step) in sources
+            label = step isa Union{Nothing, String} ? step : step in unstated ? step_label(name, unstated, references_of(g, name), statements[g]) : nothing
+            if isnothing(label)
+                add_edge(ViewEdge(v, g, interface, false))
+                continue
+            end
+            earlier = get!(groups, (:earlier, original.submodel, name, label, nodes[g].loops)) do
+                push!(nodes, ViewNode(:earlier, label, original.submodel, nodes[g].loops, "", nodes[g].count, [], []))
+                length(nodes)
+            end
+            add_edge(ViewEdge(earlier, g, interface, false))
+            add_edge(ViewEdge(v, earlier, :earlier, true))
         end
-        add_edge(ViewEdge(earlier, g, interface, false))
-        foreach(s -> add_edge(ViewEdge(first(s), earlier, :earlier, true)), sources)
     end
 
     # The name of a variable that a loop makes, as the statement has it: `x[t]`
     for ((kind, _, name, maker), g) in (p for p in groups if first(first(p)) === :variable)
         (maker == 0 || nodes[g].kind === :anonymous || isempty(nodes[g].loops) || nodes[g].count == 1) && continue
         for statement in reverse(statements[maker])
-            found = references(statement.code, name, :left)
-            length(found) == 1 && (nodes[g].label = only(found); break)
+            found = collect_references!(Expr[], first(statement_sides(statement)), name)
+            length(found) == 1 && (nodes[g].label = string(only(found)); break)
         end
     end
     return ModelView(nodes, edges, ViewLink[], Pair{Int, ViewMark}[], variable_group, factor_group)
-end
-
-function earlier_label(name, step, statements, loops)
-    for statement in reverse(statements)
-        found = references(statement.code, name, :right)
-        length(found) == 1 && return only(found)
-        at = findfirst(endswith(" - $step]"), found)
-        isnothing(at) || return found[at]
-    end
-    header = isempty(loops) ? nothing : match(r"^(\w+) in ", last(loops))
-    return isnothing(header) || isnothing(step) ? string(name, "[…]") : string(name, "[", header[1], " - ", step, "]")
 end
 
 is_data_call(data) = is_anonymous(data) && is_data(data) && get_value(data) isa Tuple{Any, Any}
@@ -328,6 +420,7 @@ each_label(f, label::VariableNodeLabel) = f(label)
 each_label(f, labels::Union{Tuple, NamedTuple, AbstractArray{<:VariableNodeLabel}}) = foreach(label -> each_label(f, label), labels)
 each_label(f, x) = nothing
 
+call_text(model, call::KeywordCall, arguments) = call_text(model, call.fform, arguments)
 function call_text(model, fform, arguments)
     text(x) = value_text(x)
     text(x::VariableNodeLabel) = (data = get_variable_data(model, x); is_anonymous(data) ? "…" : is_constant(data) ? value_text(get_value(data)) : string(get_name(data)))
@@ -335,7 +428,14 @@ function call_text(model, fform, arguments)
     return Base.isoperator(Symbol(name)) && length(texts) > 1 ? join(texts, " $name ") : string(name, "(", join(texts, ", "), ")")
 end
 
-range_text(xs) = isempty(xs) ? "" : minimum(xs) == maximum(xs) ? string(first(xs)) : string(minimum(xs), ":", maximum(xs))
+# The values of an index: `1:10`, `1:3:10`, or `1, 4, …, 9` for values without a regular step
+function range_text(xs)
+    values = sort!(unique(xs))
+    length(values) == 1 && return string(only(values))
+    steps = unique!(diff(values))
+    length(steps) == 1 && (only(steps) == 1 || length(values) > 2) && return only(steps) == 1 ? string(first(values), ":", last(values)) : string(first(values), ":", only(steps), ":", last(values))
+    return length(values) <= 4 ? join(values, ", ") : string(values[1], ", ", values[2], ", …, ", last(values))
+end
 function index_text(indices)
     isempty(indices) && return ""
     n = length(first(indices))
@@ -364,7 +464,7 @@ function value_text(x)
     return string(name)
 end
 
-has_loop_label(node::ViewNode) = node.kind in (:random, :data) && endswith(node.label, "]")
+has_loop_label(node::ViewNode) = node.kind in (:random, :data) && occursin(r"^[^\s\[]+\[.*\]$", node.label)
 title(node::ViewNode) = node.kind in (:factor, :earlier) || has_loop_label(node) ? node.label : string(node.label, index_text(node.indices))
 function subtitle(node::ViewNode)
     has_loop_label(node) && return string(first(split(node.label, '[')), index_text(node.indices))
@@ -373,7 +473,7 @@ function subtitle(node::ViewNode)
 end
 function caption(node::ViewNode)
     node.kind === :factor && node.count > 1 || return ""
-    return isempty(node.loops) ? string("× ", node.count) : string("× ", node.count, "  for ", join(node.loops, ", "))
+    return isempty(node.loops) ? string("× ", node.count) : string("× ", node.count, "  ", loop_text(node.loops))
 end
 
 # The lines of text of a node, for each renderer: the text and its role (`:title`, `:constants`, `:range`, or `:loop`)
@@ -391,4 +491,5 @@ function loop_boxes(view::ModelView)
     foreach(((i, node),) -> isempty(node.loops) || push!(get!(boxes, node.loops, Int[]), i), enumerate(view.nodes))
     return sort!(filter!(b -> length(last(b)) > 1, collect(boxes)); by = b -> first(last(b)))
 end
-box_title(view::ModelView, (loops, box)) = string("for ", join(loops, ", "), "  × ", maximum(view.nodes[i].count for i in box))
+loop_text(loops) = shorten(string(startswith(first(loops), "while ") ? "" : "for ", join(loops, ", ")), 60)
+box_title(view::ModelView, (loops, box)) = string(loop_text(loops), "  × ", maximum(view.nodes[i].count for i in box))

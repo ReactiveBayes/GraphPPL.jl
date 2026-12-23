@@ -128,7 +128,7 @@ function __convert_to_indexed_statement(e::Expr)
     if @capture(e, (var_[index_]))
         return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $index))
     elseif @capture(e, (var_[index__]))
-        return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $(Expr(:vect, index...))))
+        return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $(Expr(:tuple, index...))))
     end
     return e
 end

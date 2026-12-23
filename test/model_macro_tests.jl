@@ -479,7 +479,7 @@ end
         local x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
     output = quote
-        x = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :x), nothing)
+        x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output
@@ -490,9 +490,9 @@ end
         local y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
     output = quote
-        x = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :x), nothing)
+        x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
-        y = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :y), nothing)
+        y = GraphPPL.add_local_variable_node!(__model__, __context__, :y)
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output
@@ -504,7 +504,7 @@ end
     end
     output = quote
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
-        y = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :y), nothing)
+        y = GraphPPL.add_local_variable_node!(__model__, __context__, :y)
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
 
@@ -514,7 +514,7 @@ end
         local x ~ Normal(a, b) where {q = q(x)q(a)q(b), created_by = (x ~ Normal(a, b) where {q = q(x)q(a)q(b)})}
     end
     output = quote
-        x = GraphPPL.add_variable_node!(__model__, __context__, GraphPPL.local_variable_name(__context__, :x), nothing)
+        x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
         x ~ Normal(a, b) where {q = q(x)q(a)q(b), created_by = (x ~ Normal(a, b) where {q = q(x)q(a)q(b)})}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output

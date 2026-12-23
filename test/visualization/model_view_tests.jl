@@ -367,7 +367,7 @@ end
     @test "μ = 1000 vector, Σ = 1000×1000 matrix" in map(subtitle, view.nodes)
     @test occursin("\"save\"", repr(MIME"text/html"(), view)) # the button to download the picture
     for text in (repr(MIME"image/svg+xml"(), view), repr(MIME"text/html"(), view), repr(MIME"text/plain"(), view), mermaid(view))
-        @test length(text) < 12_000
+        @test length(text) < 14_000
     end
 end
 
@@ -438,4 +438,162 @@ end
         @test x2 - x1 >= 6.0 * (w1 + w2) / 2
     end
     @test plan.sizes[target][1] >= last(inputs)[1] - first(inputs)[1]
+end
+
+@testitem "An input of another step has the reference of the code" begin
+    using Distributions
+    import GraphPPL: @model, model_view, title
+
+    # The inputs of the variables on the left side of the statements, as the picture shows them
+    function inputs(generator)
+        view = model_view(generator)
+        found = Set{Pair{String, String}}()
+        for e in view.edges, o in view.edges
+            view.nodes[e.to].kind === :factor && !e.earlier && o.from == e.to && view.nodes[o.to].kind !== :anonymous || continue
+            view.nodes[e.from].kind === :anonymous || push!(found, title(view.nodes[e.from]) => title(view.nodes[o.to]))
+        end
+        return found
+    end
+
+    # The loop starts with another statement
+    @model function condition(n)
+        local x, z
+        for t in 1:n
+            if t == 1
+                x[t] ~ Normal(0, 1)
+            else
+                x[t] ~ Normal(z[t - 1], 1)
+            end
+            z[t] ~ Normal(x[t], 1)
+        end
+    end
+    @test ("z[t - 1]" => "x[t]") in inputs(condition(n = 6))
+    # An observation of the previous step is not a recursion
+    @model function delayed(n)
+        x[1] ~ Normal(0, 1)
+        for t in 2:n
+            x[t] ~ Normal(x[t - 1], 1)
+            w[t - 1] ~ Normal(x[t - 1], 1)
+            y[t] ~ Normal(x[t - 1], 1)
+        end
+    end
+    @test issubset(["x[t - 1]" => "x[t]", "x[t - 1]" => "y[t]"], inputs(delayed(n = 6)))
+    @test !(("x[t]" => "y[t]") in inputs(delayed(n = 6)))
+    @model function neighbors(n)
+        local x
+        for i in 1:n
+            x[i] ~ Normal(0, 1)
+        end
+        for i in 1:(n - 1)
+            y[i] ~ Normal(x[i], x[i + 1])
+        end
+    end
+    @test inputs(neighbors(n = 6)) == Set(["x[i]" => "y[i]", "x[i + 1]" => "y[i]"])
+    # A loop that goes back
+    @model function reversed(n)
+        local x
+        for t in n:-1:1
+            if t > n - 2
+                x[t] ~ Normal(0, 1)
+            else
+                x[t] ~ Normal(x[t + 1], x[t + 2])
+            end
+        end
+    end
+    @test issubset(["x[t + 1]" => "x[t]", "x[t + 2]" => "x[t]"], inputs(reversed(n = 8)))
+    # Two steps in one interface, and a loop with a larger step
+    @model function same_interface(n)
+        x[1] ~ Normal(0, 1)
+        x[2] ~ Normal(0, 1)
+        for t in 3:n
+            x[t] ~ Normal(x[t - 1] + x[t - 2], 1)
+        end
+    end
+    @test any(node -> title(node) == "x[t - 2]", model_view(same_interface(n = 8)).nodes)
+    # Two dimensions
+    @model function grid(n)
+        local x
+        for i in 1:n, j in 1:n
+            if i == 1 || j == 1
+                x[i, j] ~ Normal(0, 1)
+            else
+                x[i, j] ~ Normal(x[i - 1, j], x[i, j - 1])
+            end
+        end
+    end
+    @test issubset(["x[i - 1, j]" => "x[i, j]", "x[i, j - 1]" => "x[i, j]"], inputs(grid(n = 5)))
+    # The previous variable in a Julia variable
+    @model function previous(n)
+        x[1] ~ Normal(0, 1)
+        last = x[1]
+        for t in 2:n
+            x[t] ~ Normal(last, 1)
+            last = x[t]
+        end
+    end
+    @test ("x[t - 1]" => "x[t]") in inputs(previous(n = 6))
+    # The elements of a mixture are not steps
+    @model function mixture(n)
+        local m
+        for k in 1:3
+            m[k] ~ Normal(0, 1)
+        end
+        for i in 1:n
+            y[i] ~ Normal(m[1], m[2])
+        end
+    end
+    @test all(edge -> !edge.earlier, model_view(mixture(n = 3)).edges)
+end
+
+@testitem "The headers of loops and the ranges of indices" begin
+    using Distributions
+    import GraphPPL: @model, model_view, loop_boxes, box_title, range_text
+
+    titles(generator) = (view = model_view(generator); [box_title(view, box) for box in loop_boxes(view)])
+    @model function loops(n)
+        m ~ Normal(0, 1)
+        for i in range(1, length = 3), j in 1:4
+            a[i, j] ~ Normal(m, 1)
+        end
+        t = 1
+        while t <= n
+            b[t] ~ Normal(m, 1)
+            t += 1
+        end
+        @inbounds for i in 1:5
+            c[i] ~ Normal(m, 1)
+        end
+    end
+    found = titles(loops(n = 2))
+    @test "for i in range(1, length = 3), j in 1:4  × 12" in found
+    @test "while t <= n  × 2" in found
+    @test "for i in 1:5  × 5" in found
+
+    @test range_text([1]) == "1" && range_text([3, 1, 2]) == "1:3" && range_text([1, 4]) == "1, 4"
+    @test range_text([1, 4, 7, 10]) == "1:3:10" && range_text([1, 4, 9]) == "1, 4, 9" && range_text([1, 4, 9, 16, 25]) == "1, 4, …, 25"
+end
+
+@testitem "Text that XML does not allow, and deep submodels" begin
+    using Distributions
+    import GraphPPL: @model, model_view, svg_escape
+
+    @test svg_escape("a\x01<b\xff") == "a�&lt;b�"
+
+    @model function nested(out, in, depth)
+        if depth == 0
+            out ~ Normal(in, 1)
+        else
+            local z
+            z ~ nested(in = in, depth = depth - 1)
+            out ~ Normal(z, 1)
+        end
+    end
+    @model function top(depth)
+        a ~ Normal(0, 1)
+        y ~ nested(in = a, depth = depth)
+    end
+    # The time does not include compilation for each depth
+    model_view(top(depth = 3))
+    model = GraphPPL.create_model(GraphPPL.with_statements(top(depth = 60)))
+    @test (@elapsed model_view(model)) < 2
 end

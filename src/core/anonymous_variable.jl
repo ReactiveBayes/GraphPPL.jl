@@ -40,7 +40,7 @@ unique_variable_key(name::Symbol, label::VariableNodeLabel) = Symbol(name, "_", 
 # Deterministic nodes can create links to variables in the model
 # This might be important for better factorization constraints resolution
 function materialize_anonymous_variable!(::Deterministic, model::Model, context::Context, fform, args)
-    linked = map(label -> linked_variable_data(model, label), unroll.(filter(is_node_label, args)))
+    linked = linked_variables(model, filter(is_node_label, args))
 
     # Check if all links are either `data` or `constants`
     # In this case it is not necessary to create a new random variable, but rather a data variable
@@ -68,20 +68,37 @@ function materialize_anonymous_variable!(::Deterministic, model::Model, context:
     end
 end
 
-# The data of a linked variable, or an array of data for a collection of variables (as `model[labels]` in 4.9).
-linked_variable_data(model::Model, label::VariableNodeLabel) = get_variable_data(model, label)
-linked_variable_data(model::Model, labels::AbstractArray) = map(label -> linked_variable_data(model, label), labels)
+# The data of all variables in the arguments. A tuple if each argument is one variable, which is the usual case.
+# A collection, such as `x` in `sum(x)`, adds the data of each of its elements.
+function linked_variables(model::Model, args::Tuple)
+    variables = map(unroll, args)
+    all(v -> v isa VariableNodeLabel, variables) && return map(label -> get_variable_data(model, label), variables)
+    return collect_linked!(VariableNodeData[], model, variables)
+end
 
-anonymous_arg_is_constant(data) = true
+collect_linked!(linked, model::Model, label::VariableNodeLabel) = push!(linked, get_variable_data(model, label))
+collect_linked!(linked, model::Model, label::ProxyLabel) = collect_linked!(linked, model, unroll(label))
+collect_linked!(linked, model::Model, labels::Union{Tuple, AbstractArray}) = foldl((l, label) -> collect_linked!(l, model, label), labels; init = linked)
+collect_linked!(linked, model::Model, value) = linked # an ordinary value next to variables, as in `sum([x, 1.0])`
+
 anonymous_arg_is_constant(data::VariableNodeData) = is_constant(data)
-anonymous_arg_is_constant(data::AbstractArray) = all(anonymous_arg_is_constant, data)
-
-anonymous_arg_is_constant_or_data(data) = true
 anonymous_arg_is_constant_or_data(data::VariableNodeData) = is_constant(data) || is_data(data)
-anonymous_arg_is_constant_or_data(data::AbstractArray) = all(anonymous_arg_is_constant_or_data, data)
+
+"""
+    KeywordCall(fform, names)
+
+Calls `fform` with keyword arguments that come as positional values, in the order of `names`. A nested call of data and constants,
+such as `Normal(mean = gap(to = b, from = a), var = 1)`, stores its function and the values of its arguments separately.
+"""
+struct KeywordCall{K, F} <: Function
+    fform::F
+end
+
+KeywordCall(fform::F, names::Tuple) where {F} = KeywordCall{names, F}(fform)
+(call::KeywordCall{K})(args...) where {K} = call.fform(; NamedTuple{K}(args)...)
 
 function materialize_anonymous_variable!(::Deterministic, model::Model, context::Context, fform, args::NamedTuple)
-    return materialize_anonymous_variable!(Deterministic(), model, context, fform, values(args))
+    return materialize_anonymous_variable!(Deterministic(), model, context, KeywordCall(fform, keys(args)), values(args))
 end
 
 function materialize_anonymous_variable!(::Stochastic, model::Model, context::Context, fform, _)
