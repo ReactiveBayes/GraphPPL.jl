@@ -107,6 +107,7 @@ The documentation of RxInfer has one page for `check` and `check_loops`, and one
 - `NormalMixture` without constraints gives an `ArgumentError` about clusters, not a `MissingFactorizationError`.
 - `infer` with a data stream and without `autoupdates` gives a `MethodError`.
 - A prior with a wrong support, for example a `Dirichlet` prior for a variance, needs its own message.
+- A name in `@initialization` that is not in the model gives `KeyError: key :tau not found`. It needs a message with the most similar name.
 - The two open rows of the table above.
 
 ## Consequences
