@@ -9,7 +9,7 @@ The supertype of all graph storages. A graph storage keeps a bipartite graph of 
 factor nodes. Each node and each edge holds one opaque data value, of type `V` (variable), `F` (factor)
 or `E` (edge). The storage never reads these values.
 
-See `architecture/05-building-blocks/graph-storage.md` for the functions and the invariants S1 to S10.
+See `architecture/05-building-blocks/graph-storage.md` for the functions and the invariants S1 to S12.
 """
 abstract type AbstractGraphStorage{V, F, E} end
 

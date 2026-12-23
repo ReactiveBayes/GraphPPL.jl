@@ -92,7 +92,7 @@ Get or create multiple vector variables for each index in the provided range.
 - `range::AbstractRange`: Range of indices to create variables for
 
 # Returns
-The first variable in the created range (representing the collection).
+The collection of variables with the name `name` (a `ResizableArray` of labels).
 
 # Throws
 - Error if the range is empty
@@ -118,7 +118,7 @@ Get or create multiple tensor variables for each combination of indices in the p
 - `rs::Vararg{AbstractRange}`: Remaining ranges of indices
 
 # Returns
-The first variable in the created tensor (representing the collection).
+The collection of variables with the name `name` (a `ResizableArray` of labels).
 
 # Throws
 - Error if any of the ranges are empty

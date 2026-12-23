@@ -106,7 +106,7 @@ instantiate(strategy_type::Type{S}) where {S <: AbstractStrategy} =
 """
     NodeType
 
-Abstract type representing either `Composite` or `Atomic` trait for a given object. By default is `Atomic` unless specified otherwise.
+Abstract type representing either `Composite` or `Atomic` trait for a given object. With `DefaultStrategy`, everything except a `@model` function is `Atomic`.
 """
 abstract type NodeType end
 
@@ -134,7 +134,7 @@ get_node_type(strategy::AbstractStrategy, fform) = throw(GraphPPLInterfaceNotImp
 """
     NodeBehaviour
 
-Abstract type representing either `Deterministic` or `Stochastic` for a given object. By default is `Deterministic` unless specified otherwise.
+Abstract type representing either `Deterministic` or `Stochastic` for a given object. `DefaultStrategy` gives `Deterministic` for an object without a specific method.
 """
 abstract type NodeBehaviour end
 

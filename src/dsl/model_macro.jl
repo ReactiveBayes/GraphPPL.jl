@@ -638,11 +638,13 @@ Converts a tilde expression to a `make_node!` call. Converts broadcasted tile ex
 
 # Examples
 
+`x ~ Normal(0, 1) where {created_by = ...}` becomes, without the names of the temporary variables:
+
 ```julia
-julia> convert_tilde_expression(:(x ~ Normal(0, 1) where {created_by = (x~Normal(0,1))}))
-quote
-    GraphPPL.make_node!(__model__, __context__, Normal, x, [0, 1]; options = $(Dict{Any,Any}(:created_by => :(x ~ Normal(0, 1)))), debug = debug)
-end
+GraphPPL.make_node!(
+    __model__, __context__, GraphPPL.FactorNodeCreationOptions((created_by = ...,)), Normal,
+    GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()), (0, 1)
+)
 ```
 """
 function convert_tilde_expression(e::Expr)
