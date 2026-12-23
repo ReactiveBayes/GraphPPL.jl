@@ -119,10 +119,19 @@ function layout(view::ModelView, node_size)
     end
 end
 
+# The width that the name of an input needs next to the names of the other inputs
+input_width(view, e::ViewEdge) = !e.earlier && view.nodes[e.to].kind === :factor ? 6.1 * textwidth(string(e.interface)) + 8 : 8.0
+
 function layout(view::ModelView, node_size, rows, boxes)
     n = length(view.nodes)
     boxed = Set(i for (_, box) in boxes for i in box)
     sizes = Tuple{Float64, Float64}[node_size(node, i in boxed) for (i, node) in enumerate(view.nodes)]
+    # A factor is wide enough for the names of its inputs
+    for (i, node) in enumerate(view.nodes)
+        node.kind === :factor || continue
+        needed = sum(e -> input_width(view, e), Iterators.filter(e -> e.to == i, view.edges); init = 0.0)
+        sizes[i] = (max(sizes[i][1], needed + 16), sizes[i][2])
+    end
 
     # A unit is a row or a single node. `offset` is the position of a node in its unit.
     unit, offset = zeros(Int, n), zeros(n)
@@ -313,8 +322,16 @@ function route(view, sizes, x, y, X, Y, units, unit, crossing, chains, reversed)
     port = Dict{Tuple{Int, Int}, Float64}()
     for ((v, _), list) in ends
         sort!(list)
-        step = min(28.0, (sizes[v][1] - 16) / length(list))
-        foreach(((r, (_, k, which)),) -> port[(k, which)] = x[v] + (r - (length(list) + 1) / 2) * step, enumerate(list))
+        # Each edge has 28 units, or more for a long name. If the node is too small, the names keep their space.
+        least = [which == 2 ? input_width(view, view.edges[k]) : 8.0 for (_, k, which) in list]
+        extra = max.(28.0 .- least, 0.0)
+        room = sizes[v][1] - 16 - sum(least)
+        slots = room >= sum(extra) ? least .+ extra : least .+ extra .* (max(room, 0.0) / sum(extra))
+        at = x[v] - sum(slots) / 2
+        for ((_, k, which), slot) in zip(list, slots)
+            port[(k, which)] = at + slot / 2
+            at += slot
+        end
     end
     return map(collect(enumerate(view.edges))) do (k, e)
         if haskey(chain_of, k)

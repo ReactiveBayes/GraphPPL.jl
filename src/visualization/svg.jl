@@ -94,6 +94,29 @@ function svg_path(edge::LayoutEdge)
     return path
 end
 
+# Points on the path of an edge, as `svg_path` draws it
+function edge_samples(edge::LayoutEdge)
+    curve(a, b, c, d, s) = @. (1 - s)^3 * a + 3 * (1 - s)^2 * s * b + 3 * (1 - s) * s^2 * c + s^3 * d
+    steps = range(0, 1, 25)
+    samples = Tuple{Float64, Float64}[]
+    for (p, q) in zip(edge.points, Iterators.drop(edge.points, 1))
+        middle = edge.shape === :arc ? max(p[2], q[2]) + VIEW_ARC : (p[2] + q[2]) / 2
+        b, c = edge.shape === :right ? (p, q) : ((p[1], middle), (q[1], middle))
+        append!(samples, (curve(p, b, c, q, s) for s in steps))
+    end
+    return samples
+end
+
+# The place of the title of a loop: the corner of its box that the smallest number of edges cross, the top left corner first.
+# A title at the bottom makes the box higher.
+function svg_box_title((l, t, r, b), label, edges)
+    width = 6.1 * textwidth(label)
+    corners = [(l + 8, t + 14, b), (r - 8 - width, t + 14, b), (l + 8, b + 8, b + 14), (r - 8 - width, b + 8, b + 14)]
+    crossed((x, y, _)) = count(samples -> any(p -> x - 3 < p[1] < x + width + 3 && y - 11 < p[2] < y + 4, samples), edges)
+    x, y, bottom = argmin(crossed, corners)
+    return (; bounds = (l, t, r, bottom), label, x, y)
+end
+
 function svg_edge_label(io, edge::LayoutEdge)
     (x0, y0), (x1, y1) = edge.points[end - 1], edge.points[end]
     x, y = edge.shape === :right ? ((x0 + x1) / 2 - 2, y1 - 5) : edge.shape === :arc || y1 < y0 ? (x1, y1 + 16) : (x1, y1 - 11)
@@ -125,12 +148,13 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     plan = layout(view, svg_node_size)
     (; sizes, x, y) = plan
     n = svg_number
-    boxes = [(box_bounds(x, y, sizes, last(box), box_title(view, box)), box_title(view, box)) for box in plan.boxes]
+    samples = map(edge_samples, plan.edges)
+    boxes = [svg_box_title(box_bounds(x, y, sizes, last(box), box_title(view, box)), box_title(view, box), samples) for box in plan.boxes]
     points = [p for e in plan.edges for p in e.points]
     # The picture starts at its content. An empty view has a small empty picture.
-    lefts, rights = [x .- first.(sizes) ./ 2; [b[1][1] for b in boxes]; first.(points)], [x .+ first.(sizes) ./ 2; [b[1][3] for b in boxes]; first.(points)]
-    tops = [y .- last.(sizes) ./ 2; [b[1][2] for b in boxes]]
-    bottoms = [y .+ last.(sizes) ./ 2; [b[1][4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]
+    lefts, rights = [x .- first.(sizes) ./ 2; [b.bounds[1] for b in boxes]; first.(points)], [x .+ first.(sizes) ./ 2; [b.bounds[3] for b in boxes]; first.(points)]
+    tops = [y .- last.(sizes) ./ 2; [b.bounds[2] for b in boxes]]
+    bottoms = [y .+ last.(sizes) ./ 2; [b.bounds[4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]
     left, right = isempty(lefts) ? (0.0, 0.0) : (minimum(lefts) - 12, maximum(rights) + 14)
     top, bottom = isempty(tops) ? (0.0, 0.0) : (minimum(tops) - 12, maximum(bottoms) + 12)
     links = svg_links(view, plan, left, right)
@@ -151,7 +175,7 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
         print(io, """<marker id="$id" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" fill="$color"/></marker>""")
     end
     print(io, "</defs>")
-    for ((l, t, r, b), _) in boxes
+    for (l, t, r, b) in (box.bounds for box in boxes)
         print(io, """<rect x="$(n(l))" y="$(n(t))" width="$(n(r - l))" height="$(n(b - t))" rx="8" fill="#8250df" fill-opacity="0.05" stroke="#8250df" stroke-opacity="0.5"/>""")
     end
     for edge in plan.edges
@@ -161,8 +185,8 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     for edge in plan.edges # the name of each input
         edge.edge.earlier || view.nodes[edge.edge.to].kind !== :factor || svg_edge_label(io, edge)
     end
-    for ((l, t, _, _), label) in boxes
-        svg_text(io, l + 8, t + 14, label, 10.0, "#8250df"; anchor = "start", halo = true)
+    for box in boxes
+        svg_text(io, box.x, box.y, box.label, 10.0, "#8250df"; anchor = "start", halo = true)
     end
     boxed = Set(i for (_, box) in plan.boxes for i in box)
     foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed), enumerate(view.nodes))

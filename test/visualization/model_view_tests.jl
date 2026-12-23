@@ -408,3 +408,30 @@ end
         @test all(>=(15), diff(used))
     end
 end
+
+@testitem "The names of the inputs of a factor do not overlap" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, visualize, layout, svg_node_size
+
+    mixture() = nothing
+    GraphPPL.get_node_type(::GraphPPL.DefaultStrategy, ::typeof(mixture)) = GraphPPL.Atomic()
+    GraphPPL.get_node_behaviour(::GraphPPL.DefaultStrategy, ::typeof(mixture)) = GraphPPL.Stochastic()
+    GraphPPL.get_interfaces(::GraphPPL.DefaultStrategy, ::typeof(mixture), _) = GraphPPL.StaticInterfaces((:out, :switch, :first_input, :second_input))
+
+    @model function names(y)
+        a ~ Normal(0.0, 1.0)
+        b ~ Normal(0.0, 1.0)
+        c ~ Normal(0.0, 1.0)
+        y ~ mixture(switch = a, first_input = b, second_input = c)
+    end
+
+    view = visualize(names(); y = 1.0)
+    plan = layout(view, svg_node_size)
+    target = only(i for (i, node) in enumerate(view.nodes) if node.label == "mixture")
+    inputs = sort([(last(e.points)[1], textwidth(string(e.edge.interface))) for e in plan.edges if e.edge.to == target])
+    @test length(inputs) == 3
+    for ((x1, w1), (x2, w2)) in zip(inputs, inputs[2:end])
+        @test x2 - x1 >= 6.0 * (w1 + w2) / 2
+    end
+    @test plan.sizes[target][1] >= last(inputs)[1] - first(inputs)[1]
+end
