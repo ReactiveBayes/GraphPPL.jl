@@ -25,6 +25,9 @@ struct ModelError <: Exception
     backtrace::Any
 end
 
+# Logs and shared sessions can keep this text, so it does not have the path of the file or the backtrace
+Base.show(io::IO, error::ModelError) = print(io, "ModelError(", repr(error.kind), ", ", repr(error.model), ", ", repr(error.message), ")")
+
 function Base.showerror(io::IO, error::ModelError)
     print(io, "ModelError: ", error.message)
     if !isnothing(error.location)

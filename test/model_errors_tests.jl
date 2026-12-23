@@ -109,6 +109,8 @@
         @test occursin(line, text) # the source of the statement
         @test !occursin("VariableRef", text)
         @test count('\n', text) < 14
+        # The short text can be in a log, so it has no path
+        @test startswith(repr(error), "ModelError(:$kind, \"$model\", ") && !occursin(@__DIR__, repr(error)) && !occursin("Ptr", repr(error))
     end
 
     # Other errors stay as they are
