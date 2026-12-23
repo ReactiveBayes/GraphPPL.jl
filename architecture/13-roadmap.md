@@ -37,7 +37,18 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | 5a | `visualize`, `add_link!`, and `add_mark!` in GraphPPL, for the information of other packages in a picture | 0019 | Written |
 | 6 | Remove the GraphViz and GraphPlot extensions | 0019 | Done |
 | 7 | The autoupdates of RxInfer in the picture: `visualize(model, autoupdates)` | 0019 | Written, on `add_link!` |
-| 8 | All examples in the documentation of GraphPPL and RxInfer show their model. Then check RxInferExamples.jl. | 0019 | GraphPPL done. RxInfer written. RxInferExamples.jl open. |
+| 8 | All examples in the documentation of GraphPPL and RxInfer show their model. Then RxInferExamples.jl, see below. | 0019 | GraphPPL done. RxInfer written. RxInferExamples.jl: inventory done. |
+
+### RxInferExamples.jl (step 8)
+
+The repository has 49 notebooks with 87 `@model` definitions (state of `fee58d2`). Only "Bayesian Networks" draws its models, with GraphViz.
+
+1. Run each notebook with the local GraphPPL and RxInfer, in a copy of the repository, and draw each model that it makes. Record errors, empty pictures, and models over the limit of the display.
+2. Add a cell with `result.model` or `RxInfer.create_model(...)` after the first use of each model.
+3. Replace GraphViz in "Bayesian Networks", and remove it from its `Project.toml`.
+
+The site is built with Weave, which prefers `image/svg+xml` to `text/html`. Thus the pictures on the site are static, not interactive.
+The build option `--environment` accepts an environment with both local packages. "Compiling RxInfer with Reactant" needs its own environment.
 
 Not in this work, each in its own pull request:
 
