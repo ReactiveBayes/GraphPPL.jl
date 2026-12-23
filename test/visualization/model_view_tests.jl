@@ -186,7 +186,11 @@ end
     html = MIME"text/html"()
     @test showable(html, model)
     window = repr(html, model)
-    @test occursin(picture, window)
+    data = match(r"<img [^>]*src=\"data:image/svg\+xml;base64,([^\"]*)\">", window)
+    @test String(GraphPPL.Base64.base64decode(data[1])) == picture
+    # Without scripts, only the image is left: no text and no buttons
+    rest = replace(window, r"<style>.*?</style>"s => "", r"<script>.*?</script>"s => "", r"<[^>]*>" => "")
+    @test isempty(strip(rest))
     @test !occursin("\"ID\"", window)
     @test match(r"id=\"(gppl-view[^\"]*)", window)[1] != match(r"id=\"(gppl-view[^\"]*)", repr(html, model))[1]
 
@@ -257,7 +261,7 @@ end
     @test count("params(q(θ))", svg) == 1 # two links from one node with one text
     @test occursin("a &lt;text&gt;", svg) && !occursin("a <text>", svg)
     @test !occursin("url(#gppl-link)", plain)
-    @test occursin("a &lt;text&gt;", repr(MIME"text/html"(), view))
+    @test !occursin("<text>", repr(MIME"text/html"(), view))
     @test count("-.->|\"params(q(θ))\"|", mermaid(view)) == 2
     @test occursin("stroke-width:3px", mermaid(view))
     text = repr(MIME"text/plain"(), view)
@@ -361,9 +365,9 @@ end
     C = rand(1000, 1000)
     view = visualize(large(m = rand(1000), C = C); y = rand(1000))
     @test "μ = 1000 vector, Σ = 1000×1000 matrix" in map(subtitle, view.nodes)
-    @test occursin("data-act=\"save\"", repr(MIME"text/html"(), view)) # the button to download the picture
+    @test occursin("\"save\"", repr(MIME"text/html"(), view)) # the button to download the picture
     for text in (repr(MIME"image/svg+xml"(), view), repr(MIME"text/html"(), view), repr(MIME"text/plain"(), view), mermaid(view))
-        @test length(text) < 10_000
+        @test length(text) < 12_000
     end
 end
 

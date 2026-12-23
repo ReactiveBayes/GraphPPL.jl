@@ -1,12 +1,15 @@
 # The interactive renderer of a `ModelView`: the SVG picture in a window to zoom and to move. It is one piece of HTML with a small
-# script and no download. If the page does not run scripts, it shows the plain picture.
+# script and no download. The picture is an `img`, and the script replaces it by the SVG in the page. A page that removes scripts and
+# SVG, such as Jupyter for a notebook that the reader did not run, then shows the plain picture.
+
+import Base64
 
 const HTML_VIEW_COUNTER = Threads.Atomic{Int}(0)
 
 # The SVG has the colors of the light mode. The rules of `gppl-dark` replace each of them, so a new color in `svg.jl` needs a rule here.
 const HTML_VIEW_STYLE = """
 .gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
-.gppl-view svg{display:block;max-width:100%;margin:0 auto}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
 .gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .gppl-view.gppl-drag svg{cursor:grabbing}
 .gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
@@ -41,7 +44,12 @@ const HTML_VIEW_STYLE = """
 const HTML_VIEW_SCRIPT = raw"""
 (function(){
 const root=document.getElementById("ID");if(!root||root.classList.contains("gppl-live"))return;
-const svg=root.querySelector("svg");const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const svg=document.importNode(new DOMParser().parseFromString(code,"image/svg+xml").documentElement,true);img.replaceWith(svg);
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"]].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
 root.style.height=Math.min(home.h,560)+"px";root.classList.add("gppl-live");
 const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
 // A page with light text is in the dark mode. This works for each page that sets its colors, and follows a change of its theme.
@@ -80,9 +88,6 @@ n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
 function Base.show(io::IO, ::MIME"text/html", view::ModelView)
     id = string("gppl-view-", Threads.atomic_add!(HTML_VIEW_COUNTER, 1), "-", string(hash(view.nodes), base = 16))
     print(io, "<div class=\"gppl-view\" id=\"", id, "\"><style>", HTML_VIEW_STYLE, "</style>")
-    show(io, MIME"image/svg+xml"(), view)
-    print(io, "<div class=\"gppl-tools\"><button data-act=\"in\" title=\"Zoom in (Ctrl or ⌘ and scroll)\" aria-label=\"Zoom in\">+</button>")
-    print(io, "<button data-act=\"out\" title=\"Zoom out\" aria-label=\"Zoom out\">−</button><button data-act=\"fit\" title=\"Show the complete model\">Fit</button>")
-    print(io, "<button data-act=\"save\" title=\"Download the complete picture as an SVG file\" aria-label=\"Download as SVG\">↓ SVG</button></div>")
+    print(io, "<img alt=\"The structure of the model\" src=\"data:image/svg+xml;base64,", Base64.base64encode(show, MIME"image/svg+xml"(), view), "\">")
     print(io, "<script>", replace(HTML_VIEW_SCRIPT, "ID" => id), "</script></div>")
 end
