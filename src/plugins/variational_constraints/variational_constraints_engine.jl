@@ -626,17 +626,35 @@ function materialize_constraints!(model::Model, node::FactorNodeLabel)
         return nothing
     end
 
-    constraint_set = unique(eachcol(contents(constraint_bitset)))
-
-    if !is_valid_partition(constraint_set)
+    clusters = partition_clusters(contents(constraint_bitset))
+    if isnothing(clusters)
         error(
             lazy"Factorization constraint set at node $(node_data) is not a valid constraint set. Please check your model definition and constraint specification. (Constraint set: $constraint_bitset)"
         )
     end
+    set_extra!(node_data, VariationalConstraintsFactorizationIndicesKey, Tuple(clusters))
+    return nothing
+end
 
-    # The indices of the interfaces in each cluster
-    rows = Tuple(map(findall, constraint_set))
-    set_extra!(node_data, VariationalConstraintsFactorizationIndicesKey, rows)
+"""
+    partition_clusters(contents::AbstractMatrix{Bool})
+
+The clusters of a factorization matrix, in the sequence of their first interface: one vector of indices for each distinct column.
+Gives `nothing` if the distinct columns are not a partition, that is, if an index is not in exactly one of them.
+"""
+function partition_clusters(contents::AbstractMatrix{Bool})
+    clusters = Vector{Int}[]
+    for j in axes(contents, 2)
+        k = findfirst(cluster -> j in cluster, clusters)
+        if isnothing(k)
+            contents[j, j] || return nothing
+            push!(clusters, findall(view(contents, :, j)))
+        elseif view(contents, :, j) != view(contents, :, first(clusters[k]))
+            return nothing
+        end
+    end
+    # Each index is in a cluster, so the clusters have no common index if their lengths add up
+    return sum(length, clusters; init = 0) == size(contents, 1) ? clusters : nothing
 end
 
 materialize_constraints!(model::Model, node::VariableNodeLabel) = nothing
@@ -658,19 +676,6 @@ function materialize_is_factorized_neighbors!(model::Model, constraint_bitset::B
         end
     end
     return constraint_bitset
-end
-
-function is_valid_partition(contents)
-    max_element = length(first(contents))
-    for element in 1:max_element
-        element_partition_count = sum(partition -> partition[element], contents)
-        # If element is not present in at least one partition
-        # or if it is present in more than one partition
-        if element_partition_count !== 1
-            return false
-        end
-    end
-    return true
 end
 
 get_constraint_names(constraint::NTuple{N, Tuple} where {N}) = map(entry -> GraphPPL.get_name.(entry), constraint)

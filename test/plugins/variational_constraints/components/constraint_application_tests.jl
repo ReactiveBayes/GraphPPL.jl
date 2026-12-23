@@ -74,29 +74,21 @@ end
     end
 end
 
-@testitem "is_valid_partition" setup = [TestUtils] begin
-    import GraphPPL: is_valid_partition
+@testitem "partition_clusters" begin
+    import GraphPPL: partition_clusters
 
-    # Test valid partitions
-    valid1 = [[1, 0, 0], [0, 1, 1]]
-    @test is_valid_partition(valid1)
+    columns(cols...) = BitMatrix(reduce(hcat, cols))
 
-    valid2 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-    @test is_valid_partition(valid2)
+    # Valid partitions: the clusters are in the sequence of their first interface
+    @test partition_clusters(columns([1, 0, 0], [0, 1, 1], [0, 1, 1])) == [[1], [2, 3]]
+    @test partition_clusters(columns([1, 0, 1], [0, 1, 0], [1, 0, 1])) == [[1, 3], [2]]
+    @test partition_clusters(columns([1, 0, 0], [0, 1, 0], [0, 0, 1])) == [[1], [2], [3]]
+    @test partition_clusters(trues(3, 3)) == [[1, 2, 3]]
+    @test partition_clusters(falses(0, 0)) == []
 
-    # Test invalid partitions
-
-    # Element missing from any partition
-    invalid1 = [[1, 0, 0], [0, 1, 0]]
-    @test !is_valid_partition(invalid1)
-
-    # Element in multiple partitions
-    invalid2 = [[1, 1, 0], [0, 1, 1]]
-    @test !is_valid_partition(invalid2)
-
-    # Empty partition set
-    invalid3 = Vector{Int}[]
-    @test_broken !is_valid_partition(invalid3)
+    # An index in no cluster, and an index in more than one cluster
+    @test partition_clusters(columns([1, 0, 0], [0, 1, 0], [0, 0, 0])) === nothing
+    @test partition_clusters(columns([1, 1, 0], [1, 1, 1], [0, 1, 1])) === nothing
 end
 
 # @testitem "materialize_is_factorized_neighbors!" setup = [TestUtils] begin
