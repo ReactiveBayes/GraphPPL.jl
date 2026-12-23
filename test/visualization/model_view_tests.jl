@@ -285,3 +285,33 @@ end
     @test view_node(view, constant) === nothing
     @test_throws "because it is a constant" add_mark!(view, constant, "")
 end
+
+@testitem "The picture has no empty space around the model" begin
+    import GraphPPL: @model, model_view
+
+    using Distributions
+
+    @model function regression(inputs, outputs)
+        a ~ Normal(0.0, 1.0)
+        b ~ Normal(0.0, 100.0)
+        s ~ InverseGamma(1.0, 1.0)
+        for i in eachindex(outputs)
+            outputs[i] ~ Normal(inputs[i] * b + a, s)
+        end
+    end
+    @model function chain()
+        x[1] ~ Normal(0.0, 1.0)
+        for i in 2:5
+            x[i] ~ Normal(x[i - 1], 1.0)
+        end
+    end
+    number(text) = parse(Float64, text)
+    for view in (model_view(regression(); inputs = ones(3), outputs = ones(3)), model_view(chain()))
+        svg = repr(MIME"image/svg+xml"(), view)
+        left, _, width, _ = number.(split(match(r"viewBox=\"([^\"]*)\"", svg)[1]))
+        content = svg[last(findfirst("</defs>", svg)):end] # without the background
+        rectangles = [(number(m[1]), number(m[2])) for m in eachmatch(r"<rect[^>]* x=\"([-\d.]+)\"[^>]* width=\"([-\d.]+)\"", content)]
+        @test 0 <= minimum(first, rectangles) - left <= 60
+        @test 0 <= left + width - maximum(sum, rectangles) <= 60
+    end
+end

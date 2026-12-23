@@ -49,7 +49,15 @@
         x ~ inner(in = μ)
     end
 
+    @model function after_loop()
+        for i in 1:3
+            m[i] ~ Normal(0.0, 1.0)
+        end
+        x ~ Normal(m[1], 1.0)
+    end
+
     cases = [
+        (after_loop(), :name, "after_loop", "`m` is created inside a loop", "`local m` before the loop", "x ~ Normal(m[1], 1.0)", UndefVarError),
         (
             arithmetic(),
             :random_variable,

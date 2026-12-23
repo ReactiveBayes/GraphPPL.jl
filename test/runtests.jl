@@ -31,7 +31,7 @@ else
             @info "Running selective tests from $selected_path"
             runtests(selected_path; nworkers = ncores, nworker_threads = nworker_threads, memory_threshold = memory_threshold)
         else
-            @warn "Test target not found: $arg"
+            error("Test target not found: $arg. Give a path in the folder `test`, for example `visualization/model_view_tests`.")
         end
     end
 end

@@ -82,6 +82,35 @@ end
 GraphPPL.model_view(walk())
 ```
 
+## A variable from a loop
+
+The body of a loop has its own scope in Julia, so a variable that is created in the loop does not exist after it:
+
+```@example model-errors
+@model function average()
+    for i in 1:2
+        m[i] ~ Normal(0.0, 1.0)
+    end
+    x ~ Normal(m[1] + m[2], 1.0)
+end
+
+show_error(average())
+```
+
+With `local` the variable belongs to the complete model:
+
+```@example model-errors
+@model function average()
+    local m
+    for i in 1:2
+        m[i] ~ Normal(0.0, 1.0)
+    end
+    x ~ Normal(m[1] + m[2], 1.0)
+end
+
+GraphPPL.model_view(average())
+```
+
 ## A misspelled name
 
 The message gives the most similar name, from the variables of the model or from the names that Julia knows:

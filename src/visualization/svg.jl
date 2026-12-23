@@ -115,10 +115,12 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     n = svg_number
     boxes = [(box_bounds(x, y, sizes, last(box), box_title(view, box)), box_title(view, box)) for box in plan.boxes]
     points = [p for e in plan.edges for p in e.points]
-    left = minimum([x .- first.(sizes) ./ 2; [b[1][1] for b in boxes]; first.(points)]; init = 0.0) - 12
-    right = maximum([x .+ first.(sizes) ./ 2; [b[1][3] for b in boxes]; first.(points)]; init = 0.0) + 14
-    top = minimum([y .- last.(sizes) ./ 2; [b[1][2] for b in boxes]]; init = 0.0) - 12
-    bottom = maximum([y .+ last.(sizes) ./ 2; [b[1][4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]; init = 0.0) + 12
+    # The picture starts at its content. An empty view has a small empty picture.
+    lefts, rights = [x .- first.(sizes) ./ 2; [b[1][1] for b in boxes]; first.(points)], [x .+ first.(sizes) ./ 2; [b[1][3] for b in boxes]; first.(points)]
+    tops = [y .- last.(sizes) ./ 2; [b[1][2] for b in boxes]]
+    bottoms = [y .+ last.(sizes) ./ 2; [b[1][4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]
+    left, right = isempty(lefts) ? (0.0, 0.0) : (minimum(lefts) - 12, maximum(rights) + 14)
+    top, bottom = isempty(tops) ? (0.0, 0.0) : (minimum(tops) - 12, maximum(bottoms) + 12)
     links = svg_links(view, plan, left, right)
     # The texts are outside all the links of their side
     outside = Dict(side => side * maximum((side * link.turn for link in links if link.side == side); init = -Inf) for side in (-1, 1))

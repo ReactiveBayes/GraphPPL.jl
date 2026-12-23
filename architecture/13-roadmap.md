@@ -37,7 +37,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | 5a | `visualize`, `add_link!`, and `add_mark!` in GraphPPL, for the information of other packages in a picture | 0019 | Written |
 | 6 | Remove the GraphViz and GraphPlot extensions | 0019 | Done |
 | 7 | The autoupdates of RxInfer in the picture: `visualize(model, autoupdates)` | 0019 | Written, on `add_link!` |
-| 8 | All examples in the documentation of GraphPPL and RxInfer show their model. Then RxInferExamples.jl, see below. | 0019 | GraphPPL done. RxInfer written. RxInferExamples.jl: inventory done. |
+| 8 | All examples in the documentation of GraphPPL and RxInfer show their model. Then RxInferExamples.jl, see below. | 0019 | GraphPPL done. RxInfer written. RxInferExamples.jl: each notebook was run, see below. |
 
 ### RxInferExamples.jl (step 8)
 
@@ -46,6 +46,14 @@ The repository has 49 notebooks with 87 `@model` definitions (state of `fee58d2`
 1. Run each notebook with the local GraphPPL and RxInfer, in a copy of the repository, and draw each model that it makes. Record errors, empty pictures, and models over the limit of the display.
 2. Add a cell with `result.model` or `RxInfer.create_model(...)` after the first use of each model.
 3. Replace GraphViz in "Bayesian Networks", and remove it from its `Project.toml`.
+
+Result of point 1 (2026-12-23, RxInfer `graphppl-5`): 48 of the 49 notebooks were run ("Compiling RxInfer with Reactant" needs its own environment).
+Each model that was made has a picture. No model was over the limit of the display.
+
+- "Learning Dynamics with VAEs" stopped before it made a model: the shared environment has MLDatasets 0.5, where `MNIST` is a module.
+- `Litter Model/Project.toml` has a wrong UUID for CSV (`...-4ca0-...`, the correct one is `...-5ca0-...`).
+- The pictures had empty space at the left, up to 78 percent of the width. This is corrected.
+- Two models stay very wide. `LVAR` calls a submodel recursively, so each level is a different statement. `conditional_regression` (Contextual Bandits) has many arms with an own prior each.
 
 The site is built with Weave, which prefers `image/svg+xml` to `text/html`. Thus the pictures on the site are static, not interactive.
 The build option `--environment` accepts an environment with both local packages. "Compiling RxInfer with Reactant" needs its own environment.
@@ -80,6 +88,8 @@ From RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experiments/`](exper
   The rule for `τ` needs the joint marginal of `x[t - 1]` and `x[t]`. The prediction of `check_loops` agreed with `infer` in 12 cases, with and without constraints and initial values.
 - **`NormalMixture` without constraints** gives an `ArgumentError` about clusters. `MissingFactorizationError` does not cover it yet.
 - **Wrong examples in the documentation of RxInfer 6.3.0.** The hierarchical model `outer` (two pages) indexed a single variable, `θ[2]`, and could not be created.
+
+- **Loops and scope.** A variable that is created in a loop does not exist after the loop. The examples use `local` for this. `ModelError` now gives this advice.
 
 ## Open questions
 

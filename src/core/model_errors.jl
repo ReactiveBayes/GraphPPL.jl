@@ -173,6 +173,10 @@ end
 
 function explain_cause(error::UndefVarError, model)
     names = collect_names!(Set{Symbol}(), get_context(model))
+    # The body of a loop is a scope of Julia, so a variable that it creates does not exist after the loop
+    if error.var in collect_names!(Set{Symbol}(), unfinished_context(get_context(model)); children = false)
+        return :name, "`$(error.var)` is created inside a loop, and it does not exist outside of that loop.", ["write `local $(error.var)` before the loop"]
+    end
     near = nearest_name(error.var, names)
     isnothing(near) || return :name, "`$(error.var)` does not exist.", ["did you mean the variable `$near`?"]
     scope = isdefined(error, :scope) && error.scope isa Module ? error.scope : nothing
@@ -182,11 +186,11 @@ function explain_cause(error::UndefVarError, model)
     return :name, "`$(error.var)` does not exist.", ["did you mean `$near`?"]
 end
 
-function collect_names!(names, context::Context)
+function collect_names!(names, context::Context; children = true)
     for variables in (context.individual_variables, context.vector_variables, context.tensor_variables, context.proxies)
         union!(names, keys(variables))
     end
-    foreach(child -> collect_names!(names, child), values(context.children))
+    children && foreach(child -> collect_names!(names, child), values(context.children))
     return filter!(name -> !startswith(string(name), "anonymous"), names)
 end
 
