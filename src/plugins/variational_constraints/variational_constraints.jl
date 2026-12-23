@@ -1,6 +1,5 @@
 export MeanField, BetheFactorization
 
-using Unrolled
 using BitSetTuples
 
 """

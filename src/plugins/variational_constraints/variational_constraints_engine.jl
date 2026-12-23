@@ -147,7 +147,7 @@ function factorization_split(left::FactorizationConstraintEntry, right::Factoriz
     (length(get_names(left)) === length(Set(get_names(left)))) || error("Cannot split $(left) and $(right). Names should be unique.")
     lindices = get_indices(left)
     rindices = get_indices(right)
-    split_merged = unrolled_map(__factorization_split_merge_range, lindices, rindices)
+    split_merged = map(__factorization_split_merge_range, lindices, rindices)
     return FactorizationConstraintEntry(Tuple([IndexedVariable(var, split) for (var, split) in zip(get_names(left), split_merged)]))
 end
 
