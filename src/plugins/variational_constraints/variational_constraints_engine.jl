@@ -439,7 +439,16 @@ get_context(var::ResolvedIndexedVariable) = var.context
 Base.show(io::IO, var::ResolvedIndexedVariable{T}) where {T} = print(io, get_variable(var))
 
 # Is the variable node `nodedata` a part of `var`? The checks compare the name, the index, and the context.
-Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable) = Base.in(nodedata, var, get_index(nodedata))
+function Base.in(nodedata::VariableNodeData, var::ResolvedIndexedVariable)
+    # The name and the context reject most of the variables without a look at the index
+    (get_name(nodedata) === get_name(var) && get_context(nodedata) === get_context(var)) || return false
+    # The index field has type `Any`. Branch on the common types to avoid a dynamic dispatch.
+    i = get_index(nodedata)
+    if i isa Int || i isa Nothing
+        return Base.in(nodedata, var, i)
+    end
+    return Base.in(nodedata, var, i)::Bool
+end
 
 Base.in(
     nodedata::VariableNodeData, var::ResolvedIndexedVariable{T} where {T <: Union{Int, NTuple{N, Int} where N}}, i::Union{Int, Nothing}
@@ -911,17 +920,27 @@ function lazy_bool_all_equal(f, itr)::Tuple{Bool, Bool}
     return true, result
 end
 
-function convert_to_bitsets(model::Model, node::FactorNodeLabel, neighbors, constraint::ResolvedFactorizationConstraint)
-    result = BoundedBitSetTuple(length(neighbors))
+function convert_to_bitsets(::Model, ::FactorNodeLabel, neighbors, constraint::ResolvedFactorizationConstraint)
+    return decouple_neighbors!(BoundedBitSetTuple(length(neighbors)), neighbors, constraint)
+end
+
+# Removes from `bitset` each pair of neighbors that `constraint` puts in different clusters
+function decouple_neighbors!(bitset::BoundedBitSetTuple, neighbors, constraint::ResolvedFactorizationConstraint)
     for (i, v1) in enumerate(neighbors)
         for (j, v2) in enumerate(neighbors)
             if j > i && is_decoupled(v1, v2, constraint)
-                delete!(result, i, j)
-                delete!(result, j, i)
+                delete!(bitset, i, j)
+                delete!(bitset, j, i)
             end
         end
     end
-    return result
+    return bitset
+end
+
+# The constraints on a stack have different types. This function is the only dynamic dispatch for each factor and constraint.
+function apply_factorization_constraint!(bitset::BoundedBitSetTuple, neighbors, constraint::ResolvedFactorizationConstraint)
+    is_applicable(neighbors, constraint) && decouple_neighbors!(bitset, neighbors, constraint)
+    return nothing
 end
 
 function apply_constraints!(
@@ -1011,9 +1030,7 @@ function apply_constraints!(::Stochastic, model::Model, node::FactorNodeLabel, n
     # Get data for the neighbors of the node and check if the constraint is applicable
     neighbors = factor_neighbor_data(model, node)
     constraint_bitset = get_extra(node_data, VariationalConstraintsFactorizationBitSetKey)
-    if is_applicable(neighbors, constraint)
-        intersect!(constraint_bitset, convert_to_bitsets(model, node, neighbors, constraint))
-    end
+    apply_factorization_constraint!(constraint_bitset, neighbors, constraint)
     return nothing
 end
 
@@ -1027,7 +1044,7 @@ end
 # Applies all resolved factorization constraints to each factor node of the context. The loop over the factors is the
 # outer loop, so the node behaviour (a runtime dispatch on the functional form) and the neighbor data are computed once
 # for each factor, not once for each factor and each constraint. The result does not depend on the order of the
-# constraints, because each constraint intersects the bitset of the factor.
+# constraints, because each constraint only removes pairs of neighbors from the bitset of the factor.
 function apply_factorization_constraints!(model::Model, context::Context, rfcs, stack::ConstraintStack = ConstraintStack())
     isempty(rfcs) && return nothing
     # The factors of a context often have the same functional form: check the last form first (no lookup)
@@ -1051,9 +1068,7 @@ function apply_factorization_constraints!(::Stochastic, model::Model, node::Fact
     neighbors = factor_neighbor_data(model, node)
     constraint_bitset = get_extra(node_data, VariationalConstraintsFactorizationBitSetKey)
     for constraint in rfcs
-        if is_applicable(neighbors, constraint)
-            intersect!(constraint_bitset, convert_to_bitsets(model, node, neighbors, constraint))
-        end
+        apply_factorization_constraint!(constraint_bitset, neighbors, constraint)
     end
     return nothing
 end
