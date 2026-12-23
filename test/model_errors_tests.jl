@@ -57,7 +57,7 @@
     end
 
     cases = [
-        (after_loop(), :name, "after_loop", "`m` is created inside a loop", "`local m` before the loop", "x ~ Normal(m[1], 1.0)", UndefVarError),
+        (after_loop(), :name, "after_loop", "`m` is created inside a loop or another block", "`local m` before the block", "x ~ Normal(m[1], 1.0)", UndefVarError),
         (
             arithmetic(),
             :random_variable,
@@ -254,4 +254,152 @@ end
     end
     @test TestUtils.with_data(documented(); y = 1.0) isa GraphPPL.Model
     @test occursin("A documented model.", string(@doc documented))
+end
+
+@testitem "ModelError: an error in a function that the model calls" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, create_model, ModelError
+
+    caught(generator; data...) = try
+        TestUtils.with_data(generator; data...)
+    catch e
+        e
+    end
+    unknown_name(a) = a + mm
+    own_error(a) = Base.error("a message of the user")
+    inner_call(a) = exp(a)
+    outer_call(a) = inner_call(a) + 1
+
+    @model function calls(y, f)
+        mm ~ Normal(0, 1)
+        z = f(1.0)
+        y ~ Normal(mm, 1)
+    end
+    # These are not mistakes in the model, so the error is the original one
+    @test caught(calls(f = unknown_name); y = 1.0) isa UndefVarError
+    @test caught(calls(f = own_error); y = 1.0) == ErrorException("a message of the user")
+
+    @model function calls_with_variable(y, f)
+        mm ~ Normal(0, 1)
+        z = f(mm)
+        y ~ Normal(mm, 1)
+    end
+    text = sprint(showerror, caught(calls_with_variable(f = outer_call); y = 1.0))
+    @test occursin("`exp(mm)` is ordinary Julia code", text)
+    @test occursin(r"The model calls:\n    .*outer_call.*\n    .*inner_call", text)
+end
+
+@testitem "ModelError: syntax that needs a value" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, ModelError
+
+    message(generator) = try
+        TestUtils.with_data(generator; y = 1.0)
+        ""
+    catch e
+        @test e isa ModelError
+        sprint(showerror, e)
+    end
+    with_keyword(a::Number; k = 1) = a
+    @model function range_of(y)
+        m ~ Poisson(3)
+        for i in 1:m
+            y ~ Normal(0, 1)
+        end
+    end
+    @test occursin("`1:m` is a range", message(range_of()))
+    @model function array_of(y)
+        m ~ Normal(0, 1)
+        v = zeros(3)
+        v[1] = m
+        y ~ Normal(m, 1)
+    end
+    @test occursin("an array of numbers cannot store it", message(array_of()))
+    @model function keyword_of(y)
+        m ~ Normal(0, 1)
+        z = with_keyword(m; k = 3)
+        y ~ Normal(m, 1)
+    end
+    @test occursin("with_keyword(m, k = 3)` is ordinary", message(keyword_of()))
+    @model function index_of(y)
+        m ~ Normal(0, 1)
+        y ~ Normal(m[1], 1)
+    end
+    @test occursin("Indexing a single node label `m`", message(index_of()))
+    @model function condition_of(y)
+        m ~ Bernoulli(0.5)
+        if m
+            y ~ Normal(0, 1)
+        end
+    end
+    @test occursin("`m` is used as a condition", message(condition_of()))
+    @model function lag_of(y)
+        x[1] ~ Normal(0, 1)
+        for t in 2:4
+            x[t] ~ Normal(x[t - 2], 1)
+        end
+        y ~ Normal(x[4], 1)
+    end
+    @test occursin("start the loop later", message(lag_of()))
+end
+
+@testitem "ModelError: the arguments of a submodel" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, ModelError
+
+    @model function sub(o, input)
+        o ~ Normal(input, 1)
+    end
+    @model function sees_nothing(o, input)
+        o ~ Normal(input, tau)
+    end
+    @model function wrong_name(y)
+        a ~ Normal(0, 1)
+        y ~ sub(inpu = a)
+    end
+    @model function extra(y)
+        a ~ Normal(0, 1)
+        y ~ sub(input = a, other = 1)
+    end
+    @model function none(y)
+        y ~ sub()
+    end
+    @model function parent_name(y)
+        a ~ Normal(0, 1)
+        tau ~ Gamma(1, 1)
+        tau2 ~ Gamma(1, 1)
+        y ~ sees_nothing(input = a)
+    end
+    for (model, part) in (
+        (wrong_name(), "use the name `input` in place of `inpu`"),
+        (extra(), "there is no argument `other`"),
+        (none(), "only one argument can be the variable on the left side"),
+        (parent_name(), "a submodel does not see it")
+    )
+        error = try
+            TestUtils.with_data(model; y = 1.0)
+        catch e
+            e
+        end
+        @test error isa ModelError && !isnothing(error.location)
+        @test occursin(part, sprint(showerror, error))
+    end
+end
+
+@testitem "An error does not contain the data" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model
+
+    @model function too_long(y)
+        for i in 1:(2 * length(y))
+            y[i] ~ Normal(0, 1)
+        end
+    end
+    error = try
+        TestUtils.with_data(too_long(); y = fill(0.123456, 10_000))
+    catch e
+        e
+    end
+    @test !occursin("0.123456", sprint(showerror, error)) && !occursin("0.123456", repr(error))
+    @test occursin("10000-element", sprint(showerror, error))
 end

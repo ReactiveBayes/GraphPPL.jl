@@ -2186,7 +2186,7 @@ end
 
 @testitem "A `local x ~ ...` statement creates a new variable each time" setup = [TestUtils] begin
     using Distributions
-    import GraphPPL: create_model, get_context, has_variable, get_variable, factor_neighbors, variable_neighbors
+    import GraphPPL: create_model, get_context, has_variable, factor_neighbors
 
     # 4.x had `gensym(model, name)` for this statement. It was removed in 2024 (4d79f27), so the statement threw a `MethodError`.
     TestUtils.@model function local_in_loop()
@@ -2200,11 +2200,11 @@ end
     ctx = get_context(model)
 
     @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 6
-    @test all(k -> has_variable(ctx, Symbol(:x_, k)), 1:3)
-    @test !has_variable(ctx, :x_4)
-    # each `y[i]` depends on its own `x_i`
-    for i in 1:3
-        x = get_variable(ctx, Symbol(:x_, i))
+    locals = collect(GraphPPL.filter_variables(as_variable(:x), model))
+    @test length(unique(locals)) == 3
+    @test !has_variable(ctx, :x)
+    # each `y[i]` depends on its own `x`
+    for x in locals
         @test length(collect(factor_neighbors(model, x))) == 2
     end
 end

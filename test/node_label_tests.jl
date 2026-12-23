@@ -106,7 +106,7 @@ end
     @test_throws "The index `[4]` is not compatible with the underlying collection provided for the label `yv`" unroll(
         proxy_label(:yv, yvlabel, (4,))
     )
-    @test_throws "The underlying data provided for `yv` is `[1, 2, 3]`" unroll(proxy_label(:yv, yvlabel, (4,)))
+    @test_throws "The underlying data provided for `yv` is `3-element Vector{Int64}`" unroll(proxy_label(:yv, yvlabel, (4,)))
 
     @test_throws "`data_label` only supports `VariableKindData` in `VariableNodeCreationOptions`" data_label(model, ctx, VariableNodeCreationOptions(), :z)
     @test_throws "`data_label` only supports `VariableKindData` in `VariableNodeCreationOptions`" data_label(

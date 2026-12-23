@@ -834,6 +834,8 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             __rhs_interfaces__::NamedTuple,
             __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
         )
+            all(in($(Tuple(ms_arg_names))), keys(__rhs_interfaces__)) ||
+                GraphPPL.throw_submodel_arguments_error($(QuoteNode(ms_name)), $(Tuple(ms_arg_names)), keys(__rhs_interfaces__))
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
             __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __options__, __interfaces__)
             __returnval__ = GraphPPL.add_terminated_submodel!(
@@ -842,6 +844,13 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
             GraphPPL.set_return_value!(__context__, __returnval__)
             return __context__, __lhs_interface__
         end
+
+        # The number of arguments is wrong
+        GraphPPL.make_node!(
+            ::GraphPPL.Composite, ::GraphPPL.Model, ::GraphPPL.Context, ::GraphPPL.FactorNodeCreationOptions,
+            ::typeof($ms_name), __lhs_interface__::Union{GraphPPL.VariableNodeLabel, GraphPPL.ProxyLabel, GraphPPL.VariableRef},
+            __rhs_interfaces__::NamedTuple, ::GraphPPL.StaticInt
+        ) = GraphPPL.throw_submodel_arguments_error($(QuoteNode(ms_name)), $(Tuple(ms_arg_names)), keys(__rhs_interfaces__))
 
         # Multi-output: Tuple LHS (positional)
         function GraphPPL.make_node!(

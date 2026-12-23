@@ -217,12 +217,16 @@ Base.lastindex(::MissingCollection) = __err_missing_collection_missing_method(:l
 Base.eachindex(::MissingCollection) = __err_missing_collection_missing_method(:eachindex)
 Base.axes(::MissingCollection) = __err_missing_collection_missing_method(:axes)
 
+# Data can be large and private, so a message has only its size and type
+data_summary(x) = summary(x)
+data_summary(x::Number) = string(typeof(x))
+
 function check_external_collection_compatibility(ref::VariableRef, index)
     if !isnothing(external_collection(ref)) && !__check_external_collection_compatibility(ref, index)
         error(
             """
             The index `[$(!isnothing(index) ? join(index, ", ") : nothing)]` is not compatible with the underlying collection provided for the label `$(ref.name)`.
-            The underlying data provided for `$(ref.name)` is `$(external_collection(ref))`.
+            The underlying data provided for `$(ref.name)` is `$(data_summary(external_collection(ref)))`.
             """
         )
     end

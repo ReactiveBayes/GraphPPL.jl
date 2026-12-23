@@ -36,11 +36,14 @@ function Base.showerror(io::IO, error::ModelError)
         code = source_line(file, line)
         isnothing(code) || print(io, "\n    ", code)
     end
+    calls = isnothing(error.backtrace) ? [] : helper_calls(error.backtrace)
+    isempty(calls) || print(io, "\n\n  The model calls:")
+    foreach(((name, file, line),) -> print(io, "\n    ", name, " (", source_name(file), ":", line, ")"), calls)
     if !isempty(error.advice)
         print(io, "\n\n  What to try:")
         foreach(advice -> print(io, "\n    • ", advice), error.advice)
     end
-    isnothing(error.cause) || print(io, "\n\n  The original error is in `err.cause`.")
+    isnothing(error.cause) || print(io, "\n\n  The original error is in the field `cause` of this error.")
     return nothing
 end
 
@@ -58,15 +61,43 @@ function explain_model_error(error, backtrace, model)
     return try
         # `throw_arguments_error` explains itself, and only the location of a submodel is new
         error isa ModelError && return with_location(error, error_location(backtrace, model)...)
-        explained = explain_cause(error, model)
+        explained = is_explainable(error, backtrace) ? explain_cause(error, model) : nothing
         isnothing(explained) && return error
         kind, message, advice = explained
         name, location = error_location(backtrace, model)
         kind === :statement && isnothing(location) && return error
         ModelError(kind, name, message, advice, location, error, backtrace)
-    catch # a failure of the explanation must not hide the error
+    catch failure # a failure of the explanation must not hide the error
+        failure isa InterruptException && rethrow()
         error
     end
+end
+
+is_package_file(file) = startswith(String(file), dirname(@__DIR__))
+is_body_frame(frame) = !is_package_file(frame.file) && frame.func in (:add_terminated_submodel!, Symbol("macro expansion"))
+is_julia_frame(frame) = !isabspath(String(frame.file)) || frame.func === :error
+
+# A plain error or an unknown name in a function that the model calls is a problem of that function, not of the model
+is_explainable(_, backtrace) = true
+is_explainable(::ErrorException, backtrace) = (frame = thrower(backtrace); !isnothing(frame) && is_package_file(frame.file))
+is_explainable(::UndefVarError, backtrace) = (frame = thrower(backtrace); !isnothing(frame) && is_body_frame(frame))
+
+# The function that threw the error, without the functions of Julia
+function thrower(backtrace)
+    frames = stacktrace(backtrace)
+    at = findfirst(!is_julia_frame, frames)
+    return isnothing(at) ? nothing : frames[at]
+end
+
+# The functions of the user between the model and the error, from the model to the error
+function helper_calls(backtrace)
+    calls = Tuple{String, String, Int}[]
+    for frame in stacktrace(backtrace)
+        is_body_frame(frame) && break
+        (is_julia_frame(frame) || is_package_file(frame.file)) && continue
+        pushfirst!(calls, (string(frame.func), String(frame.file), Int(frame.line)))
+    end
+    return calls
 end
 
 with_location(error::ModelError, name, location) = isnothing(location) || !isnothing(error.location) ? error :
@@ -116,8 +147,15 @@ function explain_cause(error::MethodError, model)
     any(is_model_variable, arguments) || return nothing
     # An error inside of this package is not a mistake of the user
     error.f isa Union{Function, Type} && parentmodule(error.f) === @__MODULE__() && return nothing
+    f, texts = error.f, [argument_text(model, a) for a in arguments]
     names = unique(argument_text(model, a) for a in arguments if is_model_variable(a))
-    call = call_text(error.f, [argument_text(model, a) for a in arguments])
+    if f === Core.kwcall && length(arguments) >= 2 # `f(x; k = 1)` is `kwcall((k = 1,), f, x)`
+        keywords = arguments[1] isa NamedTuple ? [string(k, " = ", argument_text(model, v)) for (k, v) in pairs(arguments[1])] : String[]
+        f, texts = arguments[2], isempty(keywords) ? texts[3:end] : [texts[3:end]; keywords]
+    end
+    special = explain_syntax(f, texts, names)
+    isnothing(special) || return special
+    call = call_text(f, texts)
     subject = length(names) == 1 ? string("`", only(names), "` is a variable") : string("`", join(names, "`, `"), "` are variables")
     message = string(
         "`", call, "` is ordinary Julia code, but ", subject, " of the model and ", length(names) == 1 ? "has" : "have", " no value yet."
@@ -128,6 +166,25 @@ function explain_cause(error::MethodError, model)
         string("make the result a part of the model with `:=`, for example `z := ", call, "`"),
         "use the expression directly in a statement with `~`"
     ]
+end
+
+# Syntax of Julia that calls a function which the code does not show
+explain_syntax(_, texts, names) = nothing
+explain_syntax(::Union{Colon, Type{Colon}}, texts, names) = :random_variable,
+"`$(join(texts, ":"))` is a range, but `$(first(names))` is a variable of the model and has no value yet.",
+["the size of a model cannot be random: use a number, or the size of the data, for example `1:length(y)`"]
+explain_syntax(::typeof(convert), texts, names) = :random_variable,
+"`$(first(names))` is a variable of the model, and an array of numbers cannot store it.",
+["collect the variables in a new array, for example `[$(first(names)), …]`", "or make the elements variables of the model with `~` or `:=`"]
+explain_syntax(::typeof(getindex), texts, names) = :random_variable,
+"`$(first(texts))[$(join(texts[2:end], ", "))]` does not exist, because `$(first(texts))` is a single variable.",
+["remove the index, or create the variable with an index, for example `$(first(texts))[1] ~ …`"]
+
+function explain_cause(error::TypeError, model)
+    error.expected === Bool && is_model_variable(error.got) || return nothing
+    name = argument_text(model, error.got)
+    return :random_variable, "`$name` is used as a condition, but it is a variable of the model and has no value yet.",
+    ["use a constant or an argument of the model in the condition"]
 end
 
 function call_text(f, arguments)
@@ -163,8 +220,12 @@ function explain_cause(error::BoundsError, model)
     element = string(name, "[", join(index, ", "), "]")
     n = length(error.a)
     if any(i -> i isa Integer && i < 1, index)
+        message = "`$element` does not exist, because the first index is 1."
+        # The statement with the error creates its own left side first, so an element without a factor does not count
+        has_first = n > 0 && !isempty(factor_neighbors(model, first(error.a)))
+        has_first && return :index, message, ["start the loop later, so that each index is 1 or more", "write separate statements for the elements before that"]
         return :index,
-        "`$element` does not exist, because the first index is 1.",
+        message,
         [
             "write the statement for the first element before the loop, for example `$name[1] ~ …`",
             "start the loop at the second element, for example `for t in 2:n`"
@@ -192,7 +253,14 @@ function explain_cause(error::UndefVarError, model)
     names = collect_names!(Set{Symbol}(), get_context(model))
     # The body of a loop is a scope of Julia, so a variable that it creates does not exist after the loop
     if error.var in collect_names!(Set{Symbol}(), unfinished_context(get_context(model)); children = false)
-        return :name, "`$(error.var)` is created inside a loop, and it does not exist outside of that loop.", ["write `local $(error.var)` before the loop"]
+        return :name, "`$(error.var)` is created inside a loop or another block, and it does not exist outside of that block.", ["write `local $(error.var)` before the block"]
+    end
+    # A submodel does not see the variables of the model around it
+    parent = get_parent(unfinished_context(get_context(model)))
+    while !isnothing(parent)
+        error.var in collect_names!(Set{Symbol}(), parent; children = false) &&
+            return :name, "`$(error.var)` is a variable of the model `$(get_functional_form(parent))`, and a submodel does not see it.", ["add an argument to the submodel, and give it the value `$(error.var)`"]
+        parent = get_parent(parent)
     end
     near = nearest_name(error.var, names)
     isnothing(near) || return :name, "`$(error.var)` does not exist.", ["did you mean the variable `$near`?"]
@@ -276,6 +344,30 @@ function throw_arguments_error(model_name, arguments, given)
         end
     end
     foreach(name -> name in renamed || push!(advice, "give a value for `$name`, as data or in the call of the model"), missing_names)
+    push!(advice, string("the arguments of `", model_name, "` are ", quoted(arguments)))
+    throw(ModelError(:arguments, string(model_name), message, advice, nothing, nothing, nothing))
+end
+
+# The wrong arguments of a submodel in `y ~ submodel(...)`. One argument has no value: the variable on the left side.
+function throw_submodel_arguments_error(model_name, arguments, given)
+    quoted(names) = join(("`$name`" for name in names), ", ", " and ")
+    free = filter(name -> !(name in given), collect(Symbol, arguments))
+    unknown = filter(name -> !(name in arguments), collect(Symbol, given))
+    message = string("the arguments do not agree with the submodel `", model_name, "`: ")
+    advice = String[]
+    if !isempty(unknown)
+        message = string(message, "there is no argument ", quoted(unknown), ".")
+        for name in unknown
+            near = nearest_name(name, free)
+            push!(advice, isnothing(near) ? "remove `$name`, or use one of the names $(quoted(free))" : "use the name `$near` in place of `$name`")
+        end
+    elseif isempty(free)
+        message = string(message, "each argument has a value, so no argument is left for the variable on the left side of `~`.")
+        push!(advice, "remove the argument that the submodel creates")
+    else
+        message = string(message, quoted(free), " have no value, but only one argument can be the variable on the left side of `~`.")
+        push!(advice, "give a value for all arguments except one")
+    end
     push!(advice, string("the arguments of `", model_name, "` are ", quoted(arguments)))
     throw(ModelError(:arguments, string(model_name), message, advice, nothing, nothing, nothing))
 end
