@@ -345,7 +345,17 @@ end
 
 value_text(::DifferentValues) = "…"
 value_text(x::Union{Number, Symbol, AbstractString}) = first(sprint(print, x; context = :compact => true), 12)
-value_text(x::AbstractArray) = string(join(size(x), "×"), " ", ndims(x) == 1 ? "vector" : "array")
+value_text(x::AbstractArray) = something(short_array_text(x), string(join(size(x), "×"), " ", ndims(x) == 1 ? "vector" : ndims(x) == 2 ? "matrix" : "array"))
+
+# A text that says more than the size: the numbers of a short vector, zeros, or an identity matrix.
+# Only for an `Array` of ordinary numbers, because reading the elements of other arrays can be slow or not possible.
+short_array_text(x::AbstractArray) = nameof(typeof(x)) === :Diagonal ? string(join(size(x), "×"), " diagonal matrix") : nothing
+function short_array_text(x::Array{<:Union{Base.IEEEFloat, Base.BitInteger}})
+    ndims(x) == 1 && length(x) <= 3 && return string("[", join(map(value_text, x), ", "), "]")
+    all(iszero, x) && return string("zeros(", join(size(x), ", "), ")")
+    ndims(x) == 2 && size(x, 1) == size(x, 2) && all(x[i] == (i[1] == i[2]) for i in CartesianIndices(x)) && return string(size(x, 1), "×", size(x, 2), " identity matrix")
+    return nothing
+end
 value_text(x::Function) = string(nameof(x))
 value_text(x) = string(nameof(typeof(x)))
 

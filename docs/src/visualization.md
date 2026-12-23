@@ -1,7 +1,7 @@
 # [Visualization](@id visualization)
 
 A model shows itself as an interactive picture in Pluto, in Jupyter, and on a documentation page, and as text in the terminal.
-No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel.
+No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. The button "↓ SVG" downloads the complete picture as an SVG file.
 Point at a node to see only its connections:
 
 ```@example visualization

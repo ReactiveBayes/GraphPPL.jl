@@ -27,7 +27,12 @@ const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
 const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
 const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(home.w/20,v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
 const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
-const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()}};
+// The saved file is always the complete picture, without the zoom and the highlight of the window
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save};
 root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
 svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
 svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
@@ -47,6 +52,7 @@ function Base.show(io::IO, ::MIME"text/html", view::ModelView)
     print(io, "<div class=\"gppl-view\" id=\"", id, "\"><style>", HTML_VIEW_STYLE, "</style>")
     show(io, MIME"image/svg+xml"(), view)
     print(io, "<div class=\"gppl-tools\"><button data-act=\"in\" title=\"Zoom in (Ctrl or ⌘ and scroll)\" aria-label=\"Zoom in\">+</button>")
-    print(io, "<button data-act=\"out\" title=\"Zoom out\" aria-label=\"Zoom out\">−</button><button data-act=\"fit\" title=\"Show the complete model\">Fit</button></div>")
+    print(io, "<button data-act=\"out\" title=\"Zoom out\" aria-label=\"Zoom out\">−</button><button data-act=\"fit\" title=\"Show the complete model\">Fit</button>")
+    print(io, "<button data-act=\"save\" title=\"Download the complete picture as an SVG file\" aria-label=\"Download as SVG\">↓ SVG</button></div>")
     print(io, "<script>", replace(HTML_VIEW_SCRIPT, "ID" => id), "</script></div>")
 end

@@ -6,10 +6,10 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 
 | Item | State |
 |---|---|
-| Pull request #336 (Wouter, `interface_disentanglement`) | Open. The points of the review are addressed. It conflicts with `main` (4.10). |
-| Branch `experiment/graphppl-5-usability` | Local. Pull request #336 with 4.10 merged in, `warnings_enabled` ported. We work here, so that we do not disturb the branch of the pull request. |
-| Integration workflow | Shows a warning when the RxInfer tests did not run, and fails if that occurs on `graphppl-5`. Not yet run on GitHub. |
-| RxInfer port | Branch `graphppl-5` of RxInfer.jl, local, on top of 6.3.0 (`82e5b71f`). Wouter has no port of his own. |
+| Pull request #336 (Wouter, `interface_disentanglement`) | Draft. It has the refactor of Wouter, 4.10, and all the work of this page. We push to this branch. |
+| Integration workflow | Uses the branch `graphppl-5` of RxInfer.jl. It fails if the tests of RxInfer do not run. |
+| RxInfer port | Draft pull request ReactiveBayes/RxInfer.jl#717, branch `graphppl-5`, on top of 6.3.0. `[sources]` points to the branch of #336. Remove it before the merge. |
+| RxInferExamples.jl | Local branch `model-structure`, not pushed. |
 | Counters and storage | Done (0021). |
 | Visualization | First version done (0019). |
 
@@ -31,7 +31,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 |---|---|---|---|
 | 1 | Port RxInfer to 5.0. Compare results and `infer` timings with 6.3.0. | 0005 | Ported. The comparison of the timings is open. |
 | 2 | Lean storage with separate counters, and `filter_variables`, `filter_factors`, `filter_nodes` | 0021 | Done |
-| 3 | The model view with SVG, interactive HTML, Mermaid, and text | 0019 | First version done |
+| 3 | The model view with SVG, interactive HTML, Mermaid, and text | 0019 | Done. The window can zoom and download the picture. Arrays show their size, or a short text such as `zeros(1000)`. |
 | 4 | Typed errors with the location from `StatementInfo`, the short error of `infer`, the banner by kind of error | 0017 | In RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, and the banner are written. In GraphPPL: `ModelError` (`src/core/model_errors.jl`), with the line of the user. |
 | 5 | `check(model)` and `check_loops(model)` in RxInfer, with a page in the documentation | 0017 | Written (`src/check/`), the complete test suite of RxInfer passes, except one wrong test that is now corrected |
 | 5a | `visualize`, `add_link!`, and `add_mark!` in GraphPPL, for the information of other packages in a picture | 0019 | Written |
@@ -41,23 +41,22 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 
 ### RxInferExamples.jl (step 8)
 
-The repository has 49 notebooks with 87 `@model` definitions (state of `fee58d2`). Only "Bayesian Networks" draws its models, with GraphViz.
+`infer` shows only its summary. The structure has its own functions:
 
-1. Run each notebook with the local GraphPPL and RxInfer, in a copy of the repository, and draw each model that it makes. Record errors, empty pictures, and models over the limit of the display.
-2. Add a cell with `result.model` or `RxInfer.create_model(...)` after the first use of each model.
-3. Replace GraphViz in "Bayesian Networks", and remove it from its `Project.toml`.
+- `visualize(model | data)`, without inference
+- `visualize(model | data, autoupdates)`, with an arrow for each automatic update
+- `result.model.structure`, after inference
+- `visualize(engine)`, after streaming inference, with the automatic updates
 
-Result of point 1 (2026-12-23, RxInfer `graphppl-5`): 48 of the 49 notebooks were run ("Compiling RxInfer with Reactant" needs its own environment).
-Each model that was made has a picture. No model was over the limit of the display.
+The repository has 63 notebooks (state of `fee58d2`). One of them says only that the example moved. The branch `model-structure` adds a cell with the picture for each model of the other 62, and replaces GraphViz in "Bayesian Networks".
+Weave shows a picture as a static SVG. `examples/make.jl` now writes the interactive HTML in the page.
 
-- "Learning Dynamics with VAEs" stopped before it made a model: the shared environment has MLDatasets 0.5, where `MNIST` is a module.
-- `Litter Model/Project.toml` has a wrong UUID for CSV (`...-4ca0-...`, the correct one is `...-5ca0-...`).
+Findings of the first run of the notebooks (2026-12-23):
+
+- `Litter Model/Project.toml` had a wrong UUID for CSV (`...-4ca0-...`, the correct one is `...-5ca0-...`). The branch corrects it.
 - The pictures had empty space at the left, up to 78 percent of the width. This is corrected.
 - `conditional_regression` (Contextual Bandits) had 49 copies of `latent_context[n] ~ past_contexts[n]`, because each step has a different distribution object. This is corrected: it is one node now.
 - `LVAR` stays very wide. It calls a submodel recursively, so each level is a different statement.
-
-The site is built with Weave, which prefers `image/svg+xml` to `text/html`. Thus the pictures on the site are static, not interactive.
-The build option `--environment` accepts an environment with both local packages. "Compiling RxInfer with Reactant" needs its own environment.
 
 Not in this work, each in its own pull request:
 
@@ -94,5 +93,6 @@ From RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experiments/`](exper
 
 ## Open questions
 
+- Can `@model` show a sketch of the structure immediately, from its statements and without data? The number of nodes and the branches of an `if` depend on the data, so it is only a sketch.
 - Is an option of `@model` necessary to disable the picture, or is the environment variable sufficient?
 - When does the version of GraphPPL change to 5.0.0? RxInfer `graphppl-5` needs it for its `[compat]` entry.

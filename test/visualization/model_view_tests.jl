@@ -334,3 +334,35 @@ end
     # Different types are different nodes
     @test length(factors(model_view(with_priors(priors = [Normal(0.0, 1.0), Gamma(1.0, 1.0)])))) == 2
 end
+
+@testitem "The parameters of a node are short, also for large arrays" begin
+    import GraphPPL: @model, visualize, subtitle, value_text, mermaid
+    import LinearAlgebra: Diagonal, I
+    using Distributions
+
+    @test value_text([0.0, 1.5]) == "[0.0, 1.5]"
+    @test value_text([1, 2, 3]) == "[1, 2, 3]"
+    @test value_text(rand(4)) == "4 vector"
+    @test value_text(zeros(1000)) == "zeros(1000)"
+    @test value_text([1.0 0.5; 0.5 2.0]) == "2×2 matrix"
+    @test value_text(Matrix(1.0I, 1000, 1000)) == "1000×1000 identity matrix"
+    @test value_text(Matrix(2.0I, 1000, 1000)) == "1000×1000 matrix"
+    @test value_text(Diagonal(ones(1000))) == "1000×1000 diagonal matrix"
+    @test value_text(rand(2, 2, 2)) == "2×2×2 array"
+    @test value_text(Float64[]) == "[]"
+    # The elements of these arrays are not numbers, or there are none that can be read
+    @test value_text(Any[missing, 1, 2, 3]) == "4 vector"
+    @test value_text(Matrix{Float64}[rand(2, 2)]) == "1 vector"
+
+    @model function large(y, m, C)
+        x ~ MvNormal(m, C)
+        y ~ MvNormal(x, C)
+    end
+    C = rand(1000, 1000)
+    view = visualize(large(m = rand(1000), C = C); y = rand(1000))
+    @test "μ = 1000 vector, Σ = 1000×1000 matrix" in map(subtitle, view.nodes)
+    @test occursin("data-act=\"save\"", repr(MIME"text/html"(), view)) # the button to download the picture
+    for text in (repr(MIME"image/svg+xml"(), view), repr(MIME"text/html"(), view), repr(MIME"text/plain"(), view), mermaid(view))
+        @test length(text) < 10_000
+    end
+end
