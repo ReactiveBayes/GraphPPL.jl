@@ -276,8 +276,11 @@ function collect_names!(names, context::Context; children = true)
         union!(names, keys(variables))
     end
     children && foreach(child -> collect_names!(names, child), values(context.children))
-    return filter!(name -> !startswith(string(name), "anonymous"), names)
+    return filter!(is_name_in_code, names)
 end
+
+# The context also has keys that are not in the code of the model: `anonymous_...`, `constvar_1`, and `x#1` for `local x`
+is_name_in_code(name) = !occursin(r"^anonymous|^constvar_\d+$|#", string(name))
 
 # The module in which Julia did not find the name. Julia 1.10 does not record it, so there it is the module of the model.
 function undefined_name_scope(error::UndefVarError, model)

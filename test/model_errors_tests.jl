@@ -403,3 +403,19 @@ end
     @test !occursin("0.123456", sprint(showerror, error)) && !occursin("0.123456", repr(error))
     @test occursin("10000-element", sprint(showerror, error))
 end
+
+@testitem "The names of a context are the names in the code" begin
+    using Distributions
+    import GraphPPL: @model, create_model, get_context, collect_names!
+
+    @model function names_of(n)
+        local x
+        for i in 1:n
+            local z ~ Normal(0, 1)
+            x[i] ~ Normal(z, 1)
+        end
+        s := x[1] + 1
+        y ~ Normal(exp(s), 1)
+    end
+    @test collect_names!(Set{Symbol}(), get_context(create_model(names_of(n = 2)))) == Set([:x, :s, :y])
+end
