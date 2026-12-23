@@ -11,6 +11,7 @@ const HTML_VIEW_STYLE = """
 .gppl-view.gppl-drag svg{cursor:grabbing}
 .gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
 .gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
 .gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
 .gppl-view .gppl-tools button:hover{background:#eaeef2}
 .gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
@@ -48,6 +49,11 @@ const theme=()=>{const c=getComputedStyle(root.parentElement).color,k=c.startsWi
 const later=()=>{theme();setTimeout(theme,300)};
 theme();addEventListener("load",later);matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later);
 [document.documentElement,document.body].forEach(e=>new MutationObserver(later).observe(e,{attributes:true}));
+// The buttons get a row of their own if they would cover a part of the picture.
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar);
 const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
 const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(home.w/20,v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
 const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});

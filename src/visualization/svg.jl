@@ -32,8 +32,20 @@ const SVG_LINK_COLOR = "#1a7f37"
 const SVG_MARK_COLOR = (error = "#cf222e", warning = "#bf8700", info = "#0969da")
 
 # The path of each link. It leaves the picture on the side with fewer nodes in the way. Links between the same rows share a
-# side, so their turns and their texts have different positions: one line of text for each link, the outer link lowest.
+# side, so their turns have different positions. `svg_link_texts` gives each text its own line.
 # Links with the same start and the same text share the text.
+# The height of each text: next to the middle of its link, and at least one line from the other texts of its side
+function svg_link_texts(links)
+    heights = Float64[link.middle for link in links]
+    for side in (-1, 1)
+        previous = -Inf
+        for k in sort([k for k in eachindex(links) if links[k].side == side && !isempty(links[k].text)]; by = k -> heights[k])
+            previous = heights[k] = max(heights[k], previous + 15)
+        end
+    end
+    return heights
+end
+
 function svg_links(view::ModelView, plan::ViewLayout, left, right)
     x, y, sizes = plan.x, plan.y, plan.sizes
     blocked(i, side) = count(j -> j != i && side * (x[j] - x[i]) > 0 && abs(y[j] - y[i]) < (sizes[i][2] + sizes[j][2]) / 2, eachindex(x))
@@ -60,7 +72,7 @@ function svg_links(view::ModelView, plan::ViewLayout, left, right)
         path = string("M", n(xa), ",", n(ya), "H", n(turn - side * r), "Q", n(turn), ",", n(ya), " ", n(turn), ",", n(ya - sign(ya - top) * r),
             "V", n(top + sign(ya - top) * r), "Q", n(turn), ",", n(top), " ", n(turn - side * r), ",", n(top), "H", n(above ? xb + side * r : xb),
             above ? string("Q", n(xb), ",", n(top), " ", n(xb), ",", n(top + r), "V", n(yb)) : "")
-        (; link, side, text, turn, top, middle = (ya + top) / 2 + 15 * (used[side] - 1), path)
+        (; link, side, text, turn, top, middle = (ya + top) / 2, path)
     end
 end
 
@@ -122,6 +134,7 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     left, right = isempty(lefts) ? (0.0, 0.0) : (minimum(lefts) - 12, maximum(rights) + 14)
     top, bottom = isempty(tops) ? (0.0, 0.0) : (minimum(tops) - 12, maximum(bottoms) + 12)
     links = svg_links(view, plan, left, right)
+    heights = svg_link_texts(links)
     # The texts are outside all the links of their side
     outside = Dict(side => side * maximum((side * link.turn for link in links if link.side == side); init = -Inf) for side in (-1, 1))
     for link in links
@@ -129,6 +142,7 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
         left, right = min(left, reach), max(right, reach)
         top = min(top, link.top - 12)
     end
+    bottom = max(bottom, maximum(heights; init = -Inf) + 12)
     width, height = n(right - left), n(bottom - top)
     print(io, """<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height" viewBox="$(n(left)) $(n(top)) $width $height" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">""")
     print(io, """<rect x="$(n(left))" y="$(n(top))" width="$width" height="$height" fill="#ffffff"/>""")
@@ -152,9 +166,9 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     end
     boxed = Set(i for (_, box) in plan.boxes for i in box)
     foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed), enumerate(view.nodes))
-    for link in links
+    for (link, height) in zip(links, heights)
         print(io, """<path data-from="$(link.link.from)" data-to="$(link.link.to)" d="$(link.path)" fill="none" stroke="$SVG_LINK_COLOR" stroke-width="1.4" stroke-dasharray="7 3" marker-end="url(#gppl-link)"/>""")
-        isempty(link.text) || svg_text(io, outside[link.side] + 6 * link.side, link.middle + 3, link.text, 10.5, SVG_LINK_COLOR; anchor = link.side == 1 ? "start" : "end", halo = true)
+        isempty(link.text) || svg_text(io, outside[link.side] + 6 * link.side, height + 3, link.text, 10.5, SVG_LINK_COLOR; anchor = link.side == 1 ? "start" : "end", halo = true)
     end
     for i in unique(first.(view.marks))
         marks = [last(mark) for mark in view.marks if first(mark) == i]

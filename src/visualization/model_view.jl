@@ -344,7 +344,7 @@ function index_text(indices)
 end
 
 value_text(::DifferentValues) = "…"
-value_text(x::Union{Number, Symbol, AbstractString}) = first(sprint(print, x; context = :compact => true), 12)
+value_text(x::Union{Number, Symbol, AbstractString}) = shorten(sprint(print, x; context = :compact => true), 16)
 value_text(x::AbstractArray) = something(short_array_text(x), string(join(size(x), "×"), " ", ndims(x) == 1 ? "vector" : ndims(x) == 2 ? "matrix" : "array"))
 
 # A text that says more than the size: the numbers of a short vector, zeros, or an identity matrix.
@@ -357,7 +357,12 @@ function short_array_text(x::Array{<:Union{Base.IEEEFloat, Base.BitInteger}})
     return nothing
 end
 value_text(x::Function) = string(nameof(x))
-value_text(x) = string(nameof(typeof(x)))
+function value_text(x)
+    name = nameof(typeof(x))
+    # `I` and `2.0 * I` of LinearAlgebra, which is not a dependency
+    name === :UniformScaling && return isone(x.λ) ? "I" : string(value_text(x.λ), " * I")
+    return string(name)
+end
 
 has_loop_label(node::ViewNode) = node.kind in (:random, :data) && endswith(node.label, "]")
 title(node::ViewNode) = node.kind in (:factor, :earlier) || has_loop_label(node) ? node.label : string(node.label, index_text(node.indices))

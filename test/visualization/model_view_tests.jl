@@ -376,3 +376,35 @@ end
         @test occursin("=\"$color\"]", HTML_VIEW_STYLE)
     end
 end
+
+@testitem "The parameter `I` and a long text are readable" begin
+    import GraphPPL: value_text
+    using LinearAlgebra
+    @test value_text(I) == "I"
+    @test value_text(2.0 * I) == "2.0 * I"
+    @test value_text("a short text") == "a short text"
+    @test value_text("a text that is too long") == "a text that is …"
+    @test value_text(-1.5) == "-1.5"
+end
+
+@testitem "The texts of links do not overlap" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: @model, visualize, add_link!, layout, svg_node_size, svg_links, svg_link_texts
+
+    @model function streaming(y, m, v)
+        x ~ Normal(m, v)
+        z ~ Normal(x, 1.0)
+        y ~ Normal(z, 1.0)
+    end
+
+    view = visualize(streaming(); y = 1.0, m = 0.0, v = 1.0)
+    add_link!(view, :z, :m, "mean(q(z))")
+    add_link!(view, :z, :v, "var(q(z))")
+    add_link!(view, :x, :v, "std(q(x))")
+    links = svg_links(view, layout(view, svg_node_size), 0.0, 300.0)
+    heights = svg_link_texts(links)
+    for side in (-1, 1)
+        used = sort([h for (link, h) in zip(links, heights) if link.side == side])
+        @test all(>=(15), diff(used))
+    end
+end
