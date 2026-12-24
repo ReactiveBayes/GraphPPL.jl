@@ -13,12 +13,19 @@ on:
 # `main` is exempt: its runs are the record of what actually passed on the release branch.
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+permissions:
+    contents: read
 
 jobs:
     test:
         name: ${{ matrix.package.repo }}
         runs-on: ${{ matrix.os }}
+        timeout-minutes: 120
+        permissions:
+            actions: write
+            contents: read
         strategy:
             fail-fast: false
             matrix:
@@ -31,11 +38,12 @@ jobs:
                     - { user: ReactiveBayes, repo: RxInfer.jl, ref: graphppl-5 }
 
         steps:
-            - uses: actions/checkout@v5
-            - uses: julia-actions/setup-julia@v2
+            - uses: actions/checkout@v7
+            - uses: julia-actions/setup-julia@v3
               with:
                   version: ${{ matrix.julia-version }}
                   arch: x64
+            - uses: julia-actions/cache@v3
             - uses: julia-actions/julia-buildpkg@v1
             - name: Choose the downstream branch
               id: downstream_ref
@@ -49,7 +57,7 @@ jobs:
                     echo "ref=" >> "$GITHUB_OUTPUT"
                   fi
             - name: Clone Downstream
-              uses: actions/checkout@v5
+              uses: actions/checkout@v7
               with:
                   repository: ${{ matrix.package.user }}/${{ matrix.package.repo }}
                   ref: ${{ steps.downstream_ref.outputs.ref }}

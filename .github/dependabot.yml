@@ -1,0 +1,10 @@
+# New versions of the GitHub Actions, in one pull request each month. CompatHelper does the Julia packages.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
