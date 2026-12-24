@@ -21,11 +21,17 @@ function add_meta_construction(e::Expr)
     c_body_string = string(MacroTools.unblock(MacroTools.prewalk(MacroTools.rmlines, e)))
     c_body_string_symbol = gensym(:meta_source_code)
 
-    if @capture(e, (function m_name_(m_args__; m_kwargs__)
-        c_body_
-    end) | (function m_name_(m_args__)
-        c_body_
-    end))
+    if @capture(
+            e, (
+                function m_name_(m_args__; m_kwargs__)
+                    c_body_
+                end
+            ) | (
+                function m_name_(m_args__)
+                    c_body_
+                end
+            )
+        )
         m_kwargs = m_kwargs === nothing ? [] : m_kwargs
         return quote
             $(c_body_string_symbol)::String = $(c_body_string)
@@ -36,12 +42,16 @@ function add_meta_construction(e::Expr)
             end
         end
     elseif @capture(
-        e, (function m_name_(m_args__; m_kwargs__) where {m_where_args__}
-            c_body_
-        end) | (function m_name_(m_args__) where {m_where_args__}
-            c_body_
-        end)
-    )
+            e, (
+                function m_name_(m_args__; m_kwargs__) where {m_where_args__}
+                    c_body_
+                end
+            ) | (
+                function m_name_(m_args__) where {m_where_args__}
+                    c_body_
+                end
+            )
+        )
         m_kwargs = m_kwargs === nothing ? [] : m_kwargs
         return quote
             $(c_body_string_symbol)::String = $(c_body_string)
@@ -63,11 +73,13 @@ function add_meta_construction(e::Expr)
 end
 
 function create_submodel_meta(e::Expr)
-    if @capture(e, (
-        for meta in submodel_
-            body__
-        end
-    ))
+    if @capture(
+            e, (
+                for meta in submodel_
+                    body__
+                end
+            )
+        )
         if @capture(submodel, (name_, index_))
             submodel_constructor = :(GraphPPL.SpecificSubModelMeta(GraphPPL.FactorID($name, $index)))
         else

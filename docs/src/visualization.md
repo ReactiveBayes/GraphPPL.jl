@@ -1,131 +1,209 @@
 # [Visualization](@id visualization)
 
-`GraphPPL.jl` ships with two optional visualization extensions that let you inspect the factor graph of a model. Both are loaded automatically through Julia's package extension mechanism — no explicit `using GraphPPL.Ext...` call is needed. Simply load the relevant packages alongside `GraphPPL`.
-
-## GraphViz extension
-
-The `GraphPPLGraphVizExt` extension is activated when `GraphViz.jl` is loaded alongside `GraphPPL`. It renders the model as a [DOT](https://graphviz.org/doc/info/lang.html)-format graph using GraphViz's layout engines, producing high-quality SVG output that displays inline in notebooks and IDEs.
-
-### Basic usage
-
-```@example visualization-graphviz
-using GraphPPL, GraphViz, Distributions
-import GraphPPL: @model
-
-@model function coin_toss(x)
-    θ ~ Beta(1, 1)
-    x .~ Bernoulli(θ)
-end
-
-model = GraphPPL.create_model(coin_toss()) do model, context
-    return (;
-        x = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
-    )
-end
-
-GraphViz.load(model; strategy = :simple)
-```
-
-The return value is a `GraphVizGraphWrapper`. It renders as SVG in any environment that supports it. The underlying objects are accessible via:
-- `viz.graph` — the raw `GraphViz.Graph` object
-- `viz.dot_string` — the generated DOT source string
-
-### Saving to a file
-
-To write the visualization to disk as an SVG file, pass a path to `save_to`:
-
-```julia
-GraphViz.load(model; strategy = :simple, save_to = "model.svg")
-```
-
-### Traversal strategies
-
-The `strategy` keyword controls the order in which nodes and edges are written into the DOT source, which influences how the layout engine positions them.
-
-- **`:simple`** — iterates directly over all vertices and edges. Fast and sufficient for most models.
-- **`:bfs`** — traverses the graph breadth-first starting from the first created node. Tends to produce more structured layouts for models with a natural sequential or hierarchical order.
-
-### Visual encoding
-
-The extension distinguishes node types visually:
-
-| Node type     | Shape    | Fill              | Text  |
-|:------------- |:-------- |:----------------- |:----- |
-| Factor node   | square   | blue (`#4A90D9`)  | white |
-| Variable node | circle   | white             | black |
-
-Variable labels are rendered depending on their kind:
-- **Constants** — shown as their quoted value (e.g. `"1.0"`)
-- **Indexed variables** — rendered with an HTML subscript (e.g. `x₁`)
-- **Plain variables** — shown as their quoted name (e.g. `"x"`)
-
-Factor node labels use `GraphPPL.prettyname` on the node's properties.
-
-### Configuration options
-
-| Keyword       | Type                  | Default    | Description                                               |
-|:------------- |:--------------------- |:---------- |:--------------------------------------------------------- |
-| `strategy`    | `Symbol`              | (required) | Traversal order: `:simple` or `:bfs`                     |
-| `layout`      | `String`              | `"dot"`    | GraphViz layout engine (`"dot"`, `"neato"`, `"fdp"`, …)  |
-| `font_size`   | `Int`                 | `12`       | Font size for node labels                                 |
-| `edge_length` | `Float64`             | `1.0`      | Visual length of edges (interpreted by the layout engine) |
-| `overlap`     | `Bool`                | `false`    | Whether nodes are allowed to overlap                      |
-| `width`       | `Float64`             | `10.0`     | Canvas width in inches                                    |
-| `height`      | `Float64`             | `10.0`     | Canvas height in inches                                   |
-| `save_to`     | `String` or `Nothing` | `nothing`  | If set, writes the SVG to this file path                  |
-
-!!! tip
-    For dense or large models, try `layout = "fdp"` or `layout = "dot"` combined with `overlap = false` to reduce visual clutter.
-
-## GraphPlot extension
-
-The `GraphPPLPlottingExt` extension activates when both `GraphPlot` and `Cairo` are loaded. It is a lighter-weight alternative that renders the graph through GraphPlot and saves the result as a PNG.
-
-### Basic usage
-
-```@example visualization
-using GraphPPL, GraphPlot, Cairo
-import GraphPPL: @model
-using Distributions
-
-@model function coin_toss(x)
-    θ ~ Beta(1, 1)
-    x .~ Bernoulli(θ)
-end
-
-model = GraphPPL.create_model(coin_toss()) do model, context
-    return (;
-        x = GraphPPL.datalabel(model, context, GraphPPL.NodeCreationOptions(kind = GraphPPL.VariableKindData), :x, [1.0, 0.0, 1.0])
-    )
-end
-
-GraphPlot.gplot(model)
-```
-
-The plot is saved to `tmp.png` in the current directory and the plot object is returned.
-
-### Local subgraph visualization
-
-For large models it is often more useful to visualize only the neighborhood around a specific node. Pass a `NodeLabel` (or a vector of `NodeLabel`s) and a `depth` to expand the local neighborhood by that many hops:
-
-```julia
-# show all nodes within 2 hops of `my_node`
-GraphPlot.gplot(model, my_node; depth = 2)
-```
-
-This extracts the induced subgraph over the expanded node set and plots only that portion of the factor graph.
-
-| Keyword     | Default     | Description                                    |
-|:----------- |:----------- |:---------------------------------------------- |
-| `depth`     | `1`         | Number of hops to expand from the seed node(s) |
-| `file_name` | `"tmp.png"` | Output PNG file path                           |
+Pluto, Jupyter, and documentation pages display a model as an interactive picture. The terminal displays it as text.
+No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. The button "↓ SVG" downloads the complete picture as an SVG file. The picture follows the light or dark mode of the page, and the file has the colors of the light mode.
 
 !!! note
-    The GraphPlot extension does not distinguish factor nodes from variable nodes visually — all nodes are rendered as circles with their label as the name. Use the GraphViz extension for richer visual encoding.
+    Documenter shows an output of an `@example` block that is larger than 8 KiB as a static image. Set `example_size_threshold` in `Documenter.HTML` to a larger value, for example `200 * 1024`, to keep the pictures of large models interactive. A page with many pictures can also need a larger `size_threshold`.
 
-## Choosing an extension
+Point at a node to see only its connections:
 
-The two extensions serve different purposes:
+```@example visualization
+using GraphPPL, Distributions
+import GraphPPL: @model, visualize
 
-- Use the **GraphViz extension** when you want publication-quality SVG output, need control over the layout engine, or want nodes color- and shape-coded by type.
-- Use the **GraphPlot extension** when you want a quick PNG render or need to zoom into a local neighborhood of the graph using the `depth` parameter.
+@model function state_space(y)
+    τ ~ Gamma(1.0, 1.0)
+    x[1] ~ Normal(0.0, 100.0)
+    y[1] ~ Normal(x[1], τ)
+    for t in 2:length(y)
+        x[t] ~ Normal(x[t - 1], 1.0)
+        y[t] ~ Normal(x[t], τ)
+    end
+end
+
+visualize(state_space(); y = rand(100))
+```
+
+`visualize(generator; data...)` makes the model with this data and does not run inference. RxInfer shows the same picture for its models.
+
+- A blue box is a factor. Its constants are in the box. A large array shows only its size, for example `1000×1000 matrix`.
+- A white node is a random variable, and a gray node is data. A small circle is the result of a nested call.
+- A purple box is a loop. It shows one step of the loop, so the picture has the same size for 100 and for 100 000 steps.
+- A dashed node is a variable of an earlier step. The dashed arrows show where it comes from: the first step, or the step before.
+  Time goes from the left to the right.
+
+## A submodel
+
+The nodes of a submodel have the name of the submodel in their description. Point at a node to see it:
+
+```@example visualization
+@model function noisy(out, in)
+    σ ~ Gamma(1.0, 1.0)
+    out ~ Normal(in, σ)
+end
+
+@model function sensors(y)
+    x ~ Normal(0.0, 1.0)
+    for i in eachindex(y)
+        y[i] ~ noisy(in = x)
+    end
+end
+
+visualize(sensors(); y = rand(10))
+```
+
+## A model from `create_model`
+
+The result of [`GraphPPL.create_model`](@ref) shows the same picture. The [`GraphPPL.NodeStatementPlugin`](@ref) keeps the statement and the loops of each factor node.
+Without this plugin the picture has no loop boxes. [`GraphPPL.with_statements`](@ref) adds it to a generator:
+
+```@example visualization
+@model function coin(a, b)
+    θ ~ Beta(a, b)
+end
+
+GraphPPL.create_model(GraphPPL.with_statements(coin(a = 1, b = 2)))
+```
+
+## [Constraints](@id visualization-constraints)
+
+With `constraints`, the picture also shows which variables stay joint. Here the states `x` stay together, and `τ` is apart:
+
+```@example visualization
+import GraphPPL: @constraints
+
+@model function random_walk(y)
+    τ ~ Gamma(1.0, 1.0)
+    x[1] ~ Normal(0.0, 100.0)
+    y[1] ~ Normal(x[1], 1.0)
+    for t in 2:length(y)
+        x[t] ~ Normal(x[t - 1], τ)
+        y[t] ~ Normal(x[t], 1.0)
+    end
+end
+
+structured = @constraints begin
+    q(x, τ) = q(x)q(τ)
+end
+
+visualize(random_walk(); constraints = structured, y = rand(100))
+```
+
+- A colored area holds the variables that stay joint. Areas of the same variable have the same color.
+- A dashed arrow with a cut goes to a variable that is alone in its cluster, while the factor has other clusters.
+- The button "Clusters" cuts each factor into its clusters. "Areas" goes back.
+
+With `MeanField()`, also the states are apart from each other:
+
+```@example visualization
+visualize(random_walk(); constraints = MeanField(), y = rand(100))
+```
+
+The text lists the clusters under each statement:
+
+```@example visualization
+show(stdout, MIME"text/plain"(), visualize(random_walk(); constraints = structured, y = rand(100)))
+```
+
+A model from `create_model` shows its constraints if it has the [`GraphPPL.VariationalConstraintsPlugin`](@ref). If the constraints separate nothing, the picture is the plain structure.
+
+One box stands for all steps of a loop, so the picture has areas only if the clusters are the same in each step. Otherwise it marks the statement and draws no areas for its variables, and the text lists each case with its steps:
+
+```@example visualization
+halves = @constraints begin
+    q(x, τ) = q(x[1:50])q(x[51:100])q(τ)
+end
+
+view = visualize(random_walk(); constraints = halves, y = rand(100))
+show(stdout, MIME"text/plain"(), view)
+```
+
+A form constraint is a tag next to its variable:
+
+```@example visualization
+struct PointEstimate end # an inference package defines the forms
+
+forms = @constraints begin
+    q(x, τ) = q(x)q(τ)
+    q(τ) :: PointEstimate()
+end
+
+visualize(random_walk(); constraints = forms, y = rand(100))
+```
+
+If only some steps of a loop have the form constraint, the tag says how many. The Mermaid export shows the form constraints, but not the clusters.
+
+## Options
+
+- The keyword `constraints` of `visualize` is not a data argument. For a model with an argument of this name, use `create_model`.
+
+- The picture is shown only for a model with at most 1 000 000 edges and 80 groups of nodes. `GraphPPL.visualize(model)` has no limit.
+- Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.
+
+## [Add information to a picture](@id visualization-extend)
+
+An inference package can add its own information to a view. [`GraphPPL.add_link!`](@ref) adds an arrow that is not an edge of the graph,
+[`GraphPPL.add_mark!`](@ref) marks a node and gives it a text, and [`GraphPPL.add_note!`](@ref) puts a tag next to a node. The layout keeps space for the tags. All formats show them:
+
+```@example visualization
+import GraphPPL: add_link!, add_mark!, add_note!
+
+@model function streaming_coin(y, a, b)
+    θ ~ Beta(a, b)
+    y ~ Bernoulli(θ)
+end
+
+view = visualize(streaming_coin(); y = 1, a = 1.0, b = 1.0)
+add_link!(view, :θ, :a, "params(q(θ))")
+add_link!(view, :θ, :b, "params(q(θ))")
+add_note!(view, :θ, "Beta"; name = "family")
+add_mark!(view, :θ, "The posterior is the next prior"; severity = :info)
+```
+
+A package can define its own function that starts from [`GraphPPL.visualize`](@ref), adds its information, and returns the view:
+
+```julia
+function visualize_model(model::MyModel, updates::MyUpdates)
+    view = GraphPPL.visualize(model.graph)
+    for update in updates
+        GraphPPL.add_link!(view, update.from, update.to, update.text)
+    end
+    return view
+end
+```
+
+RxInfer has such a function, `visualize_model`, for the automatic updates of a streaming model and for the algorithms of the nodes. [`GraphPPL.note_text`](@ref) gives the short text of an algorithm or a form constraint, and a package can add methods for its types.
+
+## Export
+
+`visualize` returns a [`GraphPPL.ModelView`](@ref), the data of the picture. Each format is a renderer of this data:
+
+```@example visualization
+view = visualize(state_space(); y = rand(100))
+show(stdout, MIME"text/plain"(), view)
+```
+
+```julia
+write("model.svg", repr(MIME"image/svg+xml"(), view)) # an SVG file
+write("model.html", repr(MIME"text/html"(), view))    # the interactive picture
+write("model.mmd", GraphPPL.mermaid(view))            # a Mermaid flowchart, for example for GitHub
+```
+
+```@docs
+GraphPPL.visualize
+GraphPPL.model_view
+GraphPPL.add_link!
+GraphPPL.add_mark!
+GraphPPL.add_note!
+GraphPPL.note_text
+GraphPPL.view_node
+GraphPPL.ModelView
+GraphPPL.mermaid
+GraphPPL.layout
+GraphPPL.ViewLayout
+GraphPPL.display_enabled
+GraphPPL.NodeStatementPlugin
+GraphPPL.with_statements
+GraphPPL.StatementInfo
+```

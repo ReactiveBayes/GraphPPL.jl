@@ -5,7 +5,7 @@
 In `GraphPPL`, a model is defined as a collection of random variables and their dependencies. This means that there are internal variables of the model, and variables that communicate with the outside of the model. These boundary variables are called the Markov Blanket of a model, and we have to specify them when we use a model as a submodel. To specify the Markov Blanket of a model, we include their names in the model function definition. For example, we can define the well-known Gaussian-with-Controlled-Variance model as follows:
 
 ``` @example nested-models
-using GraphPPL
+using GraphPPL, Distributions
 import GraphPPL: @model
 
 @model function gcv(κ, ω, z, x, y)
@@ -13,10 +13,12 @@ import GraphPPL: @model
     σ := exp(log_σ)
     y ~ Normal(x, σ)
 end
+
+GraphPPL.visualize(gcv(κ = 1.0, ω = 0.0); z = 1.0, x = 1.0, y = 1.0)
 ```
 Here, we see that the `κ, ω, z, x` and `y` variables define the boundary of the `gcv` submodel, with `σ` and `log_σ` as internal variables. 
 ## Invoking submodels
-If we want to chain these `gcv` submodels together into a Hierarchical Gaussian Filter, we still use the `~` operator. Here, in the arguments to `gcv`, we specify all-but-one interface. `GraphPPL` will interpolate which interface is missing and assign it to the left-hand-side:
+If we want to chain these `gcv` submodels together into a Hierarchical Gaussian Filter, we still use the `~` operator. Here, in the arguments to `gcv`, we specify all-but-one interface. `GraphPPL` finds which interface is missing and assigns it to the left-hand-side:
 
 ``` @example nested-models
 @model function hgf(κ, ω, z, prior_x, depth)
@@ -28,13 +30,15 @@ If we want to chain these `gcv` submodels together into a Hierarchical Gaussian 
         end
     end
 end
+
+GraphPPL.visualize(hgf(κ = 1.0, ω = 0.0, depth = 5); z = 1.0, prior_x = 0.0)
 ```
 
 Note that in our invocations of `gcv`, we haven't specified the `y` argument of the Markov Blanket. This is what is being recognized as the missing interface and `GraphPPL` will assign `means[i]` to `y`.
 
 ## Multi-output submodels
 
-When a submodel produces multiple outputs — multiple interfaces left unspecified on the RHS — you can bind them all on the LHS using a tuple. There are two syntaxes:
+When a submodel has multiple outputs (interfaces that are not specified on the right side), you can bind them all on the LHS using a tuple. There are two syntaxes:
 
 **Positional:** list outer variables in the same order as the unspecified interfaces appear in the submodel definition.
 
@@ -47,6 +51,8 @@ end
 @model function outer_positional(c)
     (a, b) ~ linear_gaussian(z = c)   # a → interface x, b → interface y (by position)
 end
+
+GraphPPL.visualize(outer_positional(); c = 1.0)
 ```
 
 **Named (kwarg-style):** explicitly map each outer variable to its interface name using `name = var` pairs. This is order-independent and recommended when submodel argument order may change.
@@ -56,6 +62,8 @@ end
     (y = my_y, x = my_x) ~ linear_gaussian(z = my_z)   # binds by name, regardless of order
     obs ~ Normal(my_x, my_y)
 end
+
+GraphPPL.visualize(outer_named(); my_z = 1.0)
 ```
 
 Both syntaxes work with indexed variables in loops:
@@ -66,6 +74,8 @@ Both syntaxes work with indexed variables in loops:
         (x = xs[i], y = ys[i]) ~ linear_gaussian(z = z)
     end
 end
+
+GraphPPL.visualize(chain(n = 5); z = 1.0)
 ```
 
 !!! note

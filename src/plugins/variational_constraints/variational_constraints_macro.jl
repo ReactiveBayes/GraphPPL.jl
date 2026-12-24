@@ -8,24 +8,23 @@ function check_reserved_variable_names_constraints(e::Expr)
     return e
 end
 
-function check_for_returns(e::Expr; tag = "model")
-    if e.head == :return
-        error("The $tag macro does not support return statements.")
-    end
-    return e
-end
-
 check_for_returns_constraints = (x) -> check_for_returns(x; tag = "constraints")
 
 function add_constraints_construction(e::Expr)
     c_body_string = string(MacroTools.unblock(MacroTools.prewalk(MacroTools.rmlines, e)))
     c_body_string_symbol = gensym(:constraints_source_code)
 
-    if @capture(e, (function c_name_(c_args__; c_kwargs__)
-        c_body_
-    end) | (function c_name_(c_args__)
-        c_body_
-    end))
+    if @capture(
+            e, (
+                function c_name_(c_args__; c_kwargs__)
+                    c_body_
+                end
+            ) | (
+                function c_name_(c_args__)
+                    c_body_
+                end
+            )
+        )
         c_kwargs = c_kwargs === nothing ? [] : c_kwargs
         return quote
             $(c_body_string_symbol)::String = $(c_body_string)
@@ -47,11 +46,13 @@ function add_constraints_construction(e::Expr)
 end
 
 function create_submodel_constraints(e::Expr)
-    if @capture(e, (
-        for q in submodel_
-            body__
-        end
-    ))
+    if @capture(
+            e, (
+                for q in submodel_
+                    body__
+                end
+            )
+        )
         if @capture(submodel, (name_, index_))
             submodel_constructor = :(GraphPPL.SpecificSubModelConstraints(GraphPPL.FactorID($name, $index)))
         else
@@ -92,24 +93,14 @@ function create_factorization_split(e::Expr)
     end
 end
 
-function create_factorization_combinedrange(e::Expr)
+function create_factorization_combined_range(e::Expr)
     if @capture(e, a_:b_)
         return :(GraphPPL.CombinedRange($a, $b))
     end
     return e
 end
 
-what_walk(::typeof(create_factorization_combinedrange)) = is_inside_indexing
-
-__convert_to_indexed_statement(e::Symbol) = :(GraphPPL.IndexedVariable($(QuoteNode(e)), nothing))
-function __convert_to_indexed_statement(e::Expr)
-    if @capture(e, (var_[index_]))
-        return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $index))
-    elseif @capture(e, (var_[index__]))
-        return :(GraphPPL.IndexedVariable($(QuoteNode(var)), $(Expr(:vect, index...))))
-    end
-    return e
-end
+what_walk(::typeof(create_factorization_combined_range)) = is_inside_indexing
 
 function convert_variable_statements(e::Expr)
     if @capture(e, q(vars__))
@@ -126,7 +117,7 @@ function convert_variable_statements(e::Expr)
     return e
 end
 
-function convert_functionalform_constraints(e::Expr)
+function convert_functional_form_constraints(e::Expr)
     if @capture(e, (q(vars_)::T_))
         return quote
             push!(__constraints__, GraphPPL.MarginalFormConstraint($vars, $T))
@@ -176,9 +167,9 @@ function constraints_macro_interior(cs_body::Expr)
     cs_body = apply_pipeline(cs_body, create_submodel_constraints)
     cs_body = apply_pipeline(cs_body, rewrite_stacked_constraints)
     cs_body = apply_pipeline(cs_body, create_factorization_split)
-    cs_body = apply_pipeline(cs_body, create_factorization_combinedrange)
+    cs_body = apply_pipeline(cs_body, create_factorization_combined_range)
     cs_body = apply_pipeline(cs_body, convert_variable_statements)
-    cs_body = apply_pipeline(cs_body, convert_functionalform_constraints)
+    cs_body = apply_pipeline(cs_body, convert_functional_form_constraints)
     cs_body = apply_pipeline(cs_body, convert_message_constraints)
     cs_body = apply_pipeline(cs_body, convert_factorization_constraints)
     return cs_body

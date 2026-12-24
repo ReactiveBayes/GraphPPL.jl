@@ -5,6 +5,8 @@ if get(ENV, "RUN_AQUA", "true") == "true"
 end
 
 nthreads, ncores = Hwloc.num_virtual_cores(), Hwloc.num_physical_cores()
+# Set `TEST_WORKERS` to use fewer processes, for example on a computer with little free memory
+ncores = parse(Int, get(ENV, "TEST_WORKERS", string(ncores)))
 nthreads, ncores = max(nthreads, 1), max(ncores, 1)
 nworker_threads = max(1, div(nthreads, ncores))
 memory_threshold = 1.0
@@ -29,7 +31,7 @@ else
             @info "Running selective tests from $selected_path"
             runtests(selected_path; nworkers = ncores, nworker_threads = nworker_threads, memory_threshold = memory_threshold)
         else
-            @warn "Test target not found: $arg"
+            error("Test target not found: $arg. Give a path in the folder `test`, for example `visualization/model_view_tests`.")
         end
     end
 end

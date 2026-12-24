@@ -12,7 +12,8 @@ import GraphPPL: @model #hide
 @model function model_definition_example()
     y ~ Beta(1.0, 1.0)
 end
-model_definition_example() #hide
+
+GraphPPL.visualize(model_definition_example())
 ```
 
 The model function can accept arguments
@@ -21,7 +22,8 @@ The model function can accept arguments
 @model function model_definition_example(a, b)
     y ~ Beta(a, b)
 end
-model_definition_example(a = 1, b = 2) #hide
+
+GraphPPL.visualize(model_definition_example(a = 1, b = 2))
 ```
 
 Note that all argument are converted to keyword arguments and positional arguments are not supported.
@@ -45,6 +47,8 @@ import GraphPPL: @model #hide
     p ~ Beta(10, 1)
     x ~ Bernoulli(p)
 end
+
+GraphPPL.visualize(tilde_operator_example(); x = 1.0)
 ```
 
 ## The `:=` operator
@@ -56,8 +60,10 @@ import GraphPPL: @model #hide
 
 @model function colon_equal_operator_example(x)
     p ~ Normal(0, 1)
-    x := p + p
+    x := p + 1
 end
+
+GraphPPL.visualize(colon_equal_operator_example(); x = 1.0)
 ```
 ## Broadcasting with the `~` operator
 The `~` operator supports broadcasting. This means that we can define multiple random variables at once. For example, we can write `x .~ Normal(μ, σ)` with `μ` and `σ` being vectors of random variables to define multiple random variables at once and store them in the vector `x`. The following example demonstrates the use of broadcasting with the `~` operator:
@@ -73,6 +79,8 @@ import GraphPPL: @model #hide
     end
     y .~ Bernoulli(p)
 end
+
+GraphPPL.visualize(broadcasting_example())
 ```
 In this example, we define 10 random variables `p` with a `Beta(1, 1)` prior and then define a vector of random variables `y` with a `Bernoulli` distribution with the entries of `p` as parameters.
 
@@ -83,17 +91,19 @@ GraphPPL makes an explicit distinction between random variables and parameters, 
 using GraphPPL, Distributions, Test #hide
 import GraphPPL: @model #hide
 
-@model function recursive_model(depth, y)
+@model function recursive_model(depth, x, y)
     if depth == 0
-        y ~ Normal(0, 1)
+        y ~ Normal(x, 1)
     else
-        x ~ Normal(0, 1)
-        y ~ recursive_model(depth = depth - 1)
+        z ~ Normal(x, 1)
+        y ~ recursive_model(depth = depth - 1, x = z)
     end
 end
+
+GraphPPL.visualize(recursive_model(depth = 2, x = 0); y = 1.0)
 ```
 
-Here, we use `depth` as a parameter: It defines the control flow of the model construction, and defines the amount of `recursive_model` submodels we create. `y` is a random variable: It is present in the factor graph and is not known during model construction. Therefore, we can never use statements like `if y > 0` in the model definition, since `y` is not known during model construction. Conversely, we cannot infer a distribution over `depth`, since it is a parameter and not a random variable.
+Here, we use `depth` as a parameter: It defines the control flow of the model construction, and defines the amount of `recursive_model` submodels we create. With `depth = 2`, two of the levels create a `z`, which is the `x` of the next level, and the last level creates the statement for `y`. `y` is a random variable: It is present in the factor graph and is not known during model construction. Therefore, we can never use statements like `if y > 0` in the model definition, since `y` is not known during model construction. Conversely, we cannot infer a distribution over `depth`, since it is a parameter and not a random variable.
 
 ## `local` keyword
 As is customary in Julia, a `for` loop opens a local scope. This means that variables defined inside the `for` loop are not accessible outside of the loop. This can be problematic when defining random variables inside a loop. In similar fashion to Julia, we can define a variable with the `local` keyword and make it accessible outside of the loop, while setting priors inside the loop. The following example demonstrates the use of the `local` keyword:
@@ -109,7 +119,25 @@ import GraphPPL: @model #hide
     end
     y .~ Bernoulli(p)
 end
+
+GraphPPL.visualize(local_keyword_example())
 ```
+
+A `local` in front of `~` or `.~` does the opposite: the statement creates new variables each time it runs. Here each `y[i]` has its own `x` and its own two weights `w`, and none of them exist after the loop:
+
+```@example local_keyword
+@model function local_statement_example(y)
+    for i in eachindex(y)
+        local x ~ Normal(0, 1)
+        local w .~ Normal(zeros(2), 1)
+        y[i] ~ Normal(x, w[1] + w[2])
+    end
+end
+
+GraphPPL.visualize(local_statement_example(); y = rand(3))
+```
+
+A variable with the same name outside of the loop is another variable, and the loop does not change it. The left side of `local x .~ ...` is a name without an index.
 
 ## The `new` function
 GraphPPL explicitly handles the `~` operator with a single random variable on the left hand side, and predefined random variables as arguments on the right hand side. However, sometimes we want to simultaneously create multiple random variables from the same submodel. One of the situations in which this occurs is in state-space models, where we want to create a datapoint as well as the state of the system at the next timestep as new random variables when invoking a time-slice of the model as a submodel. For this purpose, we introduce the `new` function. The `new` function can wrap random variables on the right hand side of the `~` operator to indicate to `GraphPPL` that the random variable should be created anew. The following example demonstrates the use of the `new` function:
@@ -129,6 +157,8 @@ end
         y[i] ~ time_slice_ssm(x_prev = x[i], x_new = new(x[i + 1]))
     end
 end
+
+GraphPPL.visualize(ssm(); y = rand(10))
 ```
 
 !!! note
@@ -155,14 +185,18 @@ model = GraphPPL.create_model(
     )
 )
 
-ctx   = GraphPPL.getcontext(model)
-node  = model[ctx[Beta, 1]]
-
-@test GraphPPL.getextra(node, :meta) == "Hello, world!" #hide
-GraphPPL.getextra(node, :meta)
+model
 ```
 
-Other plugins can hook into the `where { ... }` block with the [`GraphPPL.preprocess_plugin`](@ref).
+```@example where_syntax
+ctx   = GraphPPL.get_context(model)
+node  = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
+
+@test GraphPPL.get_extra(node, :meta) == "Hello, world!" #hide
+GraphPPL.get_extra(node, :meta)
+```
+
+Other plugins can read the options of the `where { ... }` block in the [`GraphPPL.on_factor!`](@ref) hook.
 
 ## Tracking the `created_by` field
 
@@ -185,21 +219,25 @@ model = GraphPPL.create_model(
         GraphPPL.PluginsCollection(GraphPPL.NodeCreatedByPlugin())
     )
 )
-ctx    = GraphPPL.getcontext(model)
-node_1 = model[ctx[Beta, 1]]
-node_2 = model[ctx[Beta, 2]]
+model
+```
+
+```@example created_by_syntax
+ctx    = GraphPPL.get_context(model)
+node_1 = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
+node_2 = GraphPPL.get_factor_data(model, GraphPPL.get_factor_node(ctx, Beta, 2))
 
 nothing #hide
 ```
 
 ```@example created_by_syntax
-@test repr(GraphPPL.getextra(node_1, :created_by)) == "x ~ Beta(a, b)" #hide
-GraphPPL.getextra(node_1, :created_by)
+@test repr(GraphPPL.get_extra(node_1, :created_by)) == "x ~ Beta(a, b)" #hide
+GraphPPL.get_extra(node_1, :created_by)
 ```
 
 ```@example created_by_syntax
-@test repr(GraphPPL.getextra(node_2, :created_by)) == "y ~ Beta(x, 1)" #hide
-GraphPPL.getextra(node_2, :created_by)
+@test repr(GraphPPL.get_extra(node_2, :created_by)) == "y ~ Beta(x, 1)" #hide
+GraphPPL.get_extra(node_2, :created_by)
 ```
 
 More information about [`GraphPPL.NodeCreatedByPlugin`](@ref) can be found [here](@ref plugins-node-created-by).
@@ -220,9 +258,12 @@ import GraphPPL: @model #hide
 end
 
 model = GraphPPL.create_model(some_model(a = 1, b = 2))
-ctx   = GraphPPL.getcontext(model)
-@test GraphPPL.returnval(ctx) == "Hello, world!" #hide
-GraphPPL.returnval(ctx)
+```
+
+```@example return_syntax
+ctx   = GraphPPL.get_context(model)
+@test GraphPPL.get_return_value(ctx) == "Hello, world!" #hide
+GraphPPL.get_return_value(ctx)
 ```
 
 ## Nested models
@@ -243,6 +284,8 @@ import GraphPPL: @model #hide
         x[i] ~ Normal(0, 1)
     end
 end
+
+GraphPPL.visualize(scope_example())
 ```
 Instead of creating 20 random variables, this model will create 10 random variables and then reuse them in the second loop. This is because of the way `GraphPPL` handles variable creation. If you want to create 20 distinct random variables, you should use different names for the variables in the two loops.
 
@@ -253,11 +296,16 @@ As you can see in the previous examples, arrays in `GraphPPL` behave slightly di
 using GraphPPL, Distributions, Test #hide
 import GraphPPL: @model #hide
 
+@model function some_submodel(out, in)
+    out ~ Normal(in[1], in[2])
+end
+
 @model function array_example()
     x1 ~ Normal(0, 1)
-    x2 ~ Normal(0, 1)
-    x3 ~ Normal(0, 1)
-    x = GraphPPL.ResizableArray([x1, x2, x3])
+    x2 ~ Gamma(1, 1)
+    x = GraphPPL.ResizableArray([x1, x2])
     y ~ some_submodel(in = x)
 end
+
+GraphPPL.visualize(array_example())
 ```
