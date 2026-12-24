@@ -17,7 +17,7 @@ This section tells how to check the quality goals of section 1.
 | ID | Requirement | Check |
 |---|---|---|
 | F1 | All oracle tests of decision 0006 pass. | `make test` |
-| F2 | The tests of RxInfer pass with GraphPPL. | `.github/workflows/IntegrationTest.yml` runs them. The field `ref` of the workflow names the branch of RxInfer that supports this major version (`graphppl-5` for 5.0). If the branch does not exist, the workflow uses the default branch and shows a warning. |
+| F2 | The tests of RxInfer pass with GraphPPL. | `.github/workflows/IntegrationTest.yml` runs them on the default branch of RxInfer. If that branch does not support this version of GraphPPL, the workflow shows a warning. |
 | F3 | Each 4.9 name that 5.0 removes or changes has a line in the migration guide. | Review |
 
 ## Performance

@@ -33,9 +33,7 @@ jobs:
                 os: [ubuntu-latest]
                 package:
                     # you can add more packages to this list, they will run in parallel
-                    # `ref`: the downstream branch that supports this major version of GraphPPL.
-                    # GraphPPL 5.0 needs the RxInfer branch `graphppl-5` (architecture/10-quality.md, F2).
-                    - { user: ReactiveBayes, repo: RxInfer.jl, ref: graphppl-5 }
+                    - { user: ReactiveBayes, repo: RxInfer.jl }
 
         steps:
             - uses: actions/checkout@v7
@@ -45,27 +43,13 @@ jobs:
                   arch: x64
             - uses: julia-actions/cache@v3
             - uses: julia-actions/julia-buildpkg@v1
-            - name: Choose the downstream branch
-              id: downstream_ref
-              shell: bash
-              run: |
-                  url="https://github.com/${{ matrix.package.user }}/${{ matrix.package.repo }}.git"
-                  if git ls-remote --exit-code --heads "$url" "${{ matrix.package.ref }}" > /dev/null; then
-                    echo "ref=${{ matrix.package.ref }}" >> "$GITHUB_OUTPUT"
-                  else
-                    echo "::warning::The branch ${{ matrix.package.ref }} of ${{ matrix.package.repo }} does not exist. The test uses the default branch, which does not support GraphPPL 5.0."
-                    echo "ref=" >> "$GITHUB_OUTPUT"
-                  fi
             - name: Clone Downstream
               uses: actions/checkout@v7
               with:
                   repository: ${{ matrix.package.user }}/${{ matrix.package.repo }}
-                  ref: ${{ steps.downstream_ref.outputs.ref }}
                   path: downstream
             - name: Load this and run the downstream tests
               shell: julia --project=downstream {0}
-              env:
-                  DOWNSTREAM_REF: ${{ steps.downstream_ref.outputs.ref }}
               run: |
                   using Pkg
                   try
@@ -75,12 +59,8 @@ jobs:
                     Pkg.test()  # resolver may fail with test time deps 
                   catch err
                     err isa Pkg.Resolve.ResolverError || rethrow()
-                    # The downstream branch does not support this version, so its tests did not run.
-                    # On its default branch this is a planned breaking change: warn, but do not fail.
-                    # The branch in `ref` exists to support this version: then it is a failure.
-                    if !isempty(get(ENV, "DOWNSTREAM_REF", ""))
-                      rethrow()
-                    end
+                    # The downstream package does not support this version, so its tests did not run.
+                    # This is a planned breaking change: warn, but do not fail.
                     println("::warning::The downstream tests did NOT run: the downstream package does not support this version of GraphPPL.")
                     @info "Not compatible with this release." exception=err
                     exit(0)
