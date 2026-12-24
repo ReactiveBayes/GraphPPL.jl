@@ -21,15 +21,18 @@ GraphPPLDistributionsExt = "Distributions"
 GraphPPLJLD2Ext = "JLD2"
 
 [compat]
+Aqua = "0.8.12"
 Base64 = "1"
 BitSetTuples = "1.1"
 Dictionaries = "0.4"
 Distributions = "0.25"
 Documenter = "1.0"
 Graphs = "1.12"
+Hwloc = "3"
 JLD2 = "0.5.13"
 MacroTools = "0.5"
 PrecompileTools = "1.2"
+ReTestItems = "1.30"
 Static = "0.8, 1"
 julia = "1.10"
 

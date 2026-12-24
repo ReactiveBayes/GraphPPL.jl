@@ -114,12 +114,15 @@ end
     sourcesym = gensym(:source)
     output = quote
         $(sourcesym)::String = $(source)
+        # The macro generates `(;)`, which Runic changes to `()`
+        # runic: off
         function some_constraints(;)
             __constraints__ = GraphPPL.Constraints($(sourcesym))
             q(x, y) = q(x)q(y)
             q(x)::PointMass
             return __constraints__
         end
+        # runic: on
     end
     TestUtils.@test_expression_generating add_constraints_construction(input) output
 
@@ -134,12 +137,14 @@ end
     sourcesym = gensym(:source)
     output = quote
         $(sourcesym)::String = $(source)
+        # runic: off
         function some_constraints(x, y;)
             __constraints__ = GraphPPL.Constraints($(sourcesym))
             q(x, y) = q(x)q(y)
             q(x)::PointMass
             return __constraints__
         end
+        # runic: on
     end
     TestUtils.@test_expression_generating add_constraints_construction(input) output
 

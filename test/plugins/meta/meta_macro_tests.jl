@@ -70,6 +70,8 @@ end
     sourcesym = gensym(:source)
     output = quote
         $(sourcesym)::String = $(source)
+        # The macro generates `(;)`, which Runic changes to `()`
+        # runic: off
         function somemeta(;)
             __meta__ = GraphPPL.MetaSpecification($(sourcesym))
             GCV(x, k, w) -> GCVMetadata(GaussHermiteCubature(20))
@@ -77,6 +79,7 @@ end
             x -> MySecondCustomMetaObject(arg3)
             return __meta__
         end
+        # runic: on
     end
     TestUtils.@test_expression_generating add_meta_construction(input) output
 
@@ -92,6 +95,7 @@ end
     sourcesym = gensym(:source)
     output = quote
         $(sourcesym)::String = $(source)
+        # runic: off
         function somemeta(x, y;)
             __meta__ = GraphPPL.MetaSpecification($(sourcesym))
             GCV(x, k, w) -> GCVMetadata(GaussHermiteCubature(20))
@@ -99,6 +103,7 @@ end
             x -> MySecondCustomMetaObject(arg3)
             return __meta__
         end
+        # runic: on
     end
     TestUtils.@test_expression_generating add_meta_construction(input) output
 
