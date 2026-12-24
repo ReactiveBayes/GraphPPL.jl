@@ -159,7 +159,7 @@ end
 
 ## Visualizing the model
 
-A model shows itself as a picture, as above. To see the picture without the call to [`GraphPPL.create_model`](@ref), give the data to [`GraphPPL.visualize`](@ref):
+To see the picture without the call to [`GraphPPL.create_model`](@ref), give the data to [`GraphPPL.visualize`](@ref):
 
 ```@example getting-started
 GraphPPL.visualize(coin_toss(); x = data_for_x)

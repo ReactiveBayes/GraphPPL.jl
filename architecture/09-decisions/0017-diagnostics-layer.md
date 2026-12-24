@@ -67,7 +67,7 @@ They take the keyword arguments of `infer`, because the constraints, the data, a
 
 - `check_model(model = ..., data = ...)` gives a short list of issues, by the three barriers. Each issue has a kind, a severity, the nodes, the statement, a message, and advice. An assignment can test the list in code.
 - `check_loops(model = ..., data = ...)` gives the loops of the dependencies (see below), the variables of each loop, and which variables can start it, with an example of `@initialization`.
-- The result shows itself as the picture of the model with the nodes of the issues or the loops marked, and as text in the terminal.
+- The result is displayed as the picture of the model with the nodes of the issues or the loops marked, and as text in the terminal.
 - An error about initialization names `check_loops`.
 
 #### What a loop is

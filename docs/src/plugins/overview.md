@@ -1,6 +1,6 @@
 # Plugin system
 
-While `GraphPPL` is strategy agnostic, specific inference packages might require additional functionality or data saved in nodes. To accommodate these needs, `GraphPPL` exposes a plugin system that allows users to extend the functionality of the package. Plugins allow the core package to remain lightweight, as well as allowing package-specific functionality. For example, a node does not need to know by which line of code it was originally created. As an example, for debugging purposes, it might be useful to save this information in the node. `GraphPPL` [implements](@ref plugins-node-created-by) a plugin that, when enabled on a model, saves this information in every node. This allows for useful debugging, while switching this functionality off when not needed saves the memory footprint of the model.
+An inference package can need extra data in the nodes. A plugin adds this data while `GraphPPL` creates the model. For example, the [`created_by` plugin](@ref plugins-node-created-by) saves in each factor node the statement that created it, which helps with debugging. A model without the plugin does not use memory for it.
 
 ## Creating a plugin
 

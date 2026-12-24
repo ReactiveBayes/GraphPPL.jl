@@ -12,7 +12,7 @@ lists each change with the file and line in RxInfer. The contracts of the 5.x AP
 
 - `savegraph` and `loadgraph` are in a package extension: load JLD2 first (`using JLD2`). In 4.x, GraphPPL loaded JLD2 itself.
 - A mistake in a model gives a `GraphPPL.ModelError`, see [Errors in a model](@ref migration-4-to-5-errors).
-- The packages GraphViz and GraphPlot are not used anymore. A model shows itself as a picture, see [Visualization](@ref visualization).
+- The packages GraphViz and GraphPlot are not used anymore. `GraphPPL` draws the pictures itself, see [Visualization](@ref visualization).
 - The constructor of the variable node data accepts only the kinds `:random`, `:data`, `:constant`, and `:unknown`.
 - `get_variables`, `get_factors`, `variable_neighbors`, and `factor_neighbors` return read-only views. Use `collect` for a vector that you can change.
 - A strategy (the 4.x backend) does not have to define the pretty name of a node: the default is `string(fform)`.
@@ -152,7 +152,7 @@ See the [plugin overview](plugins/overview.md) for an example.
 
 ## Removed functions
 
-- `GraphViz.load(model)` and `GraphPlot.gplot(model)`: removed with their extensions. A model shows itself as a picture, see [Visualization](@ref visualization).
+- `GraphViz.load(model)` and `GraphPlot.gplot(model)`: removed with their extensions. Use `GraphPPL.visualize`, see [Visualization](@ref visualization).
 - `prune!`: removed.
 - `add_composite_factor_node!`, `copy_markov_blanket_to_child_context`, `generate_nodelabel`: internal functions, removed.
 - `generate_factor_nodelabel`, `add_vertex!`, `neighbor_data`, `add_constant_node!`: internal functions, removed. To read the data of the neighbors, use `get_variable_data` with each label of `variable_neighbors(model, factor)`.

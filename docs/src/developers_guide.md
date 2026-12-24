@@ -2,7 +2,7 @@
 
 The [architecture documents](https://github.com/ReactiveBayes/GraphPPL.jl/tree/main/architecture) describe the design of `GraphPPL`: its scope, the contract of each part, the reasons for the decisions, and the known limitations. They change together with the code. If a change of the code affects the design, update the document in the same pull request.
 
-This page is aimed at developers of inference packages who aim to integrate `GraphPPL` into their packages. `GraphPPL` stores a factor graph model in a graph storage, see [`GraphPPL.AbstractGraphStorage`](@ref). In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
+This page is for developers of inference packages that use `GraphPPL`. `GraphPPL` stores a factor graph model in a graph storage, see [`GraphPPL.AbstractGraphStorage`](@ref). In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
 
 ## Model Creation
 A model in `GraphPPL` is represented by the `GraphPPL.Model` structure.
@@ -45,7 +45,7 @@ GraphPPL.get_link
     The representation of a `GraphPPL.Model` is a bipartite graph where both variables and factor functions are represented as nodes. The internal representation is therefore not a Forney-style factor graph.
 
 ## Contexts, Submodels and retrieving node labels
-After creating a `GraphPPL.Model` structure, it is important to know about the attached `Context`. The `Context` structure contains all variable and factor nodes in the scope of the model, and contains a `Context` structure for all submodels. The context of a model can be accessed by the `GraphPPL.get_context()` function:
+Each `GraphPPL.Model` has a `Context`. The `Context` structure contains all variable and factor nodes in the scope of the model, and contains a `Context` structure for all submodels. The context of a model can be accessed by the `GraphPPL.get_context()` function:
 ```@docs
 GraphPPL.get_context
 ```
@@ -136,7 +136,7 @@ model = GraphPPL.create_model(GraphPPL.with_plugins(gcv(), GraphPPL.PluginsColle
 end
 ```
 
-Now we have a fully materialized model that can be passed to an inference engine. Factorization constraints are saved in two ways: as a tuple of lists of indices of interfaces that represent the individual clusters (e.g. `([1], [2, 3])`) and as a [BoundedBitSetTuple](http://github.com/wouterwln/BitSetTuples.jl). The `BoundedBitSetTuple` is a more efficient way to store the factorization constraints, which stores a `BitMatrix` under the hood representing the factorization clusters. Both can be accessed by the `GraphPPL.get_extra` function:
+Now we have a fully materialized model that can be passed to an inference engine. Factorization constraints are saved in two ways: as a tuple of lists of indices of interfaces that represent the individual clusters (e.g. `([1], [2, 3])`) and as a [BoundedBitSetTuple](http://github.com/wouterwln/BitSetTuples.jl). The `BoundedBitSetTuple` is a more efficient way to store the factorization constraints, which stores a `BitMatrix` representing the factorization clusters. Both can be accessed by the `GraphPPL.get_extra` function:
 
 ```@example dev-guide
 context = GraphPPL.get_context(model)

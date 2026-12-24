@@ -1,6 +1,6 @@
 # [Visualization](@id visualization)
 
-A model shows itself as an interactive picture in Pluto, in Jupyter, and on a documentation page, and as text in the terminal.
+Pluto, Jupyter, and documentation pages display a model as an interactive picture. The terminal displays it as text.
 No other package is necessary. Drag the picture to move it, and zoom with the buttons, with a double click, or with Ctrl (⌘ on a Mac) and the scroll wheel. The button "↓ SVG" downloads the complete picture as an SVG file. The picture follows the light or dark mode of the page, and the file has the colors of the light mode.
 
 !!! note

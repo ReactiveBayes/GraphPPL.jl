@@ -18,7 +18,7 @@ GraphPPL.visualize(gcv(κ = 1.0, ω = 0.0); z = 1.0, x = 1.0, y = 1.0)
 ```
 Here, we see that the `κ, ω, z, x` and `y` variables define the boundary of the `gcv` submodel, with `σ` and `log_σ` as internal variables. 
 ## Invoking submodels
-If we want to chain these `gcv` submodels together into a Hierarchical Gaussian Filter, we still use the `~` operator. Here, in the arguments to `gcv`, we specify all-but-one interface. `GraphPPL` finds which interface is missing and assign it to the left-hand-side:
+If we want to chain these `gcv` submodels together into a Hierarchical Gaussian Filter, we still use the `~` operator. Here, in the arguments to `gcv`, we specify all-but-one interface. `GraphPPL` finds which interface is missing and assigns it to the left-hand-side:
 
 ``` @example nested-models
 @model function hgf(κ, ω, z, prior_x, depth)

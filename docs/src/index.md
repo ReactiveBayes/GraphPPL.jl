@@ -1,8 +1,8 @@
 # GraphPPL.jl Documentation
 
-Welcome to the documentation of `GraphPPL.jl`, a **P**robabilistic **P**rogramming **L**anguage for Julia for specifying probabilistic models in a form of a factor graph. `GraphPPL` is a high-level backend-agnostic PPL that supports nested graphical models, allowing hierarchical modeling and model specification. `GraphPPL` materializes your probabilistic models as a factor graph. Additionally, it supports a plugin system that adds information for inference for different methods, e.g. variational inference. `GraphPPL` is designed to be a flexible and extensible PPL, and supports user-defined nodes and transformations. 
+Welcome to the documentation of `GraphPPL.jl`, a **P**robabilistic **P**rogramming **L**anguage for Julia for models in the form of a factor graph. A model can contain other models, and `GraphPPL` does not depend on an inference package. Plugins add information for inference to the nodes, for example the constraints of variational inference. A package can define its own nodes and transformations of the syntax.
 
-It is important to note that `GraphPPL.jl` is not an inference package and does not run inference in the specified models.
+`GraphPPL.jl` is not an inference package and does not run inference.
 For inference, you may need a `GraphPPL.jl` compatible package, for example [`RxInfer.jl`](https://rxinfer.ml).
 
 ## Table of Contents

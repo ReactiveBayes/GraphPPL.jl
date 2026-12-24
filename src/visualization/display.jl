@@ -1,4 +1,4 @@
-# How a `Model` shows itself: an interactive picture where HTML can be shown (Pluto, Jupyter, Documenter), a plain SVG picture
+# How a `Model` is displayed: an interactive picture where HTML can be shown (Pluto, Jupyter, Documenter), a plain SVG picture
 # in other places that show images, and text in the terminal.
 
 """

@@ -6,7 +6,7 @@ GraphPPL provides a built-in plugin to mark factor nodes and variable nodes with
 GraphPPL.NodeIdPlugin
 ```
 
-The plugin sets a field in the node data of every factor node and every variable node that acts as a unique identifier. Here how it works:
+The plugin sets a field in the node data of every factor node and every variable node that acts as a unique identifier. For example:
 
 ```@example plugin-node-id
 using GraphPPL, Distributions, Test #hide
