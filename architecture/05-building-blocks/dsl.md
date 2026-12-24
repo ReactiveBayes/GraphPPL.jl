@@ -33,7 +33,7 @@ end
 4. Convert the body:
    - add the option `__statement__ = StatementInfo(...)` to each statement (`annotate_statements`, `src/core/statement.jl`);
    - get the passes, `model_macro_interior_pipelines(instantiate(strategy_type))`, and apply them in sequence (`apply_pipeline_collection`);
-   - keep only the line numbers of the user's files (`keep_lines_of`).
+   - give the generated code the line numbers of the statement in the file of the user (`keep_lines_of`).
 5. Make the methods of the model function (`get_make_node_function`):
    - three `make_node!(::Composite, model, parent_context, options, ::typeof(name), lhs, rhs::NamedTuple, ::StaticInt{N})` methods, for a single left side, a `Tuple` left side, and a `NamedTuple` left side;
    - `add_terminated_submodel!(model, context, options, ::typeof(name), interfaces, ::StaticInt{N})`, which reads each interface from `__interfaces__` and runs the converted body;

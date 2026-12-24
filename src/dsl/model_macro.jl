@@ -956,17 +956,20 @@ with_lines_of(line, e) = e
 with_lines_of(line::LineNumberNode, e::LineNumberNode) = e.file === Symbol(@__FILE__) ? line : e
 with_lines_of(line::LineNumberNode, e::Expr) = Expr(e.head, Any[with_lines_of(line, arg) for arg in e.args]...)
 
-# The generated code has line numbers of the files that generate it. Without them, an error in a statement has the line of the
-# statement in the file of the user, also inside a loop.
+# The generated code has line numbers of the files that generate it. They get the line of the statement in the file of the user, so
+# that an error in a statement has this line, also inside a loop. Julia 1.14 needs a line number in each block of the generated code.
 source_files(e) = Set{Any}()
 source_files(line::LineNumberNode) = Set{Any}((line.file,))
 source_files(e::Expr) = mapreduce(source_files, union!, e.args; init = Set{Any}())
 
-keep_lines_of(e, files) = e
-function keep_lines_of(e::Expr, files)
+keep_lines_of(e, files, line = Ref{Any}(nothing)) = e
+function keep_lines_of(e::LineNumberNode, files, line = Ref{Any}(nothing))
+    e.file in files && (line[] = e)
+    return something(line[], e)
+end
+function keep_lines_of(e::Expr, files, line = Ref{Any}(nothing))
     e.head in (:quote, :inert) && return e
-    args = e.head === :block ? filter(arg -> !(arg isa LineNumberNode) || arg.file in files, e.args) : e.args
-    return Expr(e.head, Any[keep_lines_of(arg, files) for arg in args]...)
+    return Expr(e.head, Any[keep_lines_of(arg, files, line) for arg in e.args]...)
 end
 
 # The pipelines use `created_by = () -> :(...)`. A function for each statement has its own type, so Julia compiles the functions that

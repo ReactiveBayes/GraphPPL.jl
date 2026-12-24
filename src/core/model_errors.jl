@@ -117,7 +117,8 @@ function error_location(backtrace, model)
     location = nothing
     for frame in stacktrace(backtrace)
         file, body = String(frame.file), frame.func === :add_terminated_submodel!
-        if (body || frame.func === Symbol("macro expansion")) && !startswith(file, source)
+        # From Julia 1.14, the frame of the body has the line of the model, and a "macro expansion" before it has the statement
+        if (body ? VERSION < v"1.14-" || isnothing(location) : frame.func === Symbol("macro expansion")) && !startswith(file, source)
             location = (file, Int(frame.line))
         end
         body && return string(get_functional_form(unfinished_context(get_context(model)))), location
