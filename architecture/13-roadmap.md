@@ -39,7 +39,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 
 ## Before the release
 
-1. Make `resolve_dependencies` public in ReactiveMP.
+1. Make `resolve_dependencies` public in ReactiveMP ([#696](https://github.com/ReactiveBayes/ReactiveMP.jl/pull/696), draft).
 2. Change the version to 5.0.0. Then RxInfer changes its `[compat]` entry to `"5"` and removes `[sources]`. RxInfer does not precompile with 4.10 any more.
 3. Decide about this folder. The migration guide in `docs/src/` links to it.
 4. Merge and release GraphPPL, then RxInfer, then RxInferExamples.jl.
@@ -98,6 +98,7 @@ The behavior of RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experimen
 
 ## Open questions
 
-- `==(::VariableRef, ::Any)` explains a mistake such as `x == 1`, but it invalidates code of Base: the first tab completion after `using GraphPPL` takes about 0.45 s, against 0.02 s. With a limit to numbers, text, and arrays the delay is gone, but `x == nothing` gives `false` without an error.
+- `==(::VariableRef, ::Any)` explains a mistake such as `x == 1`, but it invalidates about 1,080 compiled methods of Base and the standard library, of about 3,170 for `using GraphPPL`. An earlier version of this page gave a delay of 0.45 s for the first tab completion. That did not reproduce: it takes 0.01 s with and without GraphPPL (Julia 1.13, three runs). With a limit to numbers, text, and arrays these invalidations are gone, but `x == nothing` gives `false` without an error. A check in `@model` can cover that case.
+- `visualize` is a common name, and other packages export it too (Oscar, PDBTools). RxInfer can use a more specific name, or declare it public without an export.
 - Can `@model` show a sketch of the structure immediately, from its statements and without data? The number of nodes and the branches of an `if` depend on the data, so it is only a sketch.
 - Is an option of `@model` necessary to disable the picture, or is the environment variable sufficient?
