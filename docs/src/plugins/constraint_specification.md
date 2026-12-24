@@ -38,6 +38,8 @@ We can write this in the constraints macro using the following code:
     q(x) :: Normal
 end
 ```
+
+A functional form constraint is for one variable: `q(x)` for all elements of `x`, or `q(x[1])` for one element. A range (`q(x[1:2]) :: Normal`) and more than one variable (`q(x, y) :: Normal`) are not supported yet, and the error says what to write.
 We can reference variables in the constraints macro with their corresponding name in the model specification. Naturally, this raises the question on how we can specify constraints over variables in submodels, as these variables are not available in the scope of the model specification. To this extent, we can nest our constraints in the same way in which we have nested our models, and use the `for q in submodel` block to specify constraints over submodels. For example, suppose we have the following model:
 ```@example constraints
 @model function toy_model(x, y, z)

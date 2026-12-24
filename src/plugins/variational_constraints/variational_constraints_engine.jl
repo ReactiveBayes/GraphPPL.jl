@@ -947,10 +947,40 @@ function apply_factorization_constraint!(bitset::BoundedBitSetTuple, neighbors, 
     return nothing
 end
 
-function apply_constraints!(
-    model::Model, context::Context, marginal_constraint::MarginalFormConstraint{T, F} where {T <: IndexedVariable, F}
-)
-    applicable_nodes = unroll_no_create(get_variable(context, get_variables(marginal_constraint)))
+const FormConstraint = Union{MarginalFormConstraint, MessageFormConstraint}
+form_constraint_symbol(::MarginalFormConstraint) = "q"
+form_constraint_symbol(::MessageFormConstraint) = "μ"
+
+# The variables of a form constraint, or an error that says what to write in place of a form that is not supported
+form_constraint_nodes(context::Context, constraint::FormConstraint) = form_constraint_nodes(context, constraint, get_variables(constraint))
+
+function form_constraint_nodes(context::Context, constraint::FormConstraint, variable::IndexedVariable)
+    q, name, index = form_constraint_symbol(constraint), get_name(variable), get_index(variable)
+    if any(i -> i isa Union{CombinedRange, SplittedRange, AbstractRange}, index isa Tuple ? index : (index,))
+        one = join((i isa Union{Integer, FunctionalIndex} ? i : 1 for i in (index isa Tuple ? index : (index,))), ", ")
+        throw(
+            NotImplementedError(
+                "The form constraint `$q($variable) :: ...` uses a range of indices, which is not supported yet. Write `$q($name) :: ...` for all elements of `$name`, or one constraint for each element, such as `$q($name[$one]) :: ...`."
+            )
+        )
+    end
+    has_variable(context, name) || throw(
+        ArgumentError("The form constraint `$q($variable) :: ...` is for a variable that is not in the model: $(rstrip(absent_names_text(context, (variable,))))")
+    )
+    return unroll_no_create(get_variable(context, variable))
+end
+
+function form_constraint_nodes(::Context, constraint::FormConstraint, variables)
+    q = form_constraint_symbol(constraint)
+    throw(
+        NotImplementedError(
+            "The form constraint `$q($(join(variables, ", "))) :: ...` is for more than one variable, which is not supported yet. Write one constraint for each variable: $(join(("`$q($variable) :: ...`" for variable in variables), ", "))."
+        )
+    )
+end
+
+function apply_constraints!(model::Model, context::Context, marginal_constraint::MarginalFormConstraint)
+    applicable_nodes = form_constraint_nodes(context, marginal_constraint)
     for node in applicable_nodes
         data = get_variable_data(model, node)
         if has_extra(data, VariationalConstraintsMarginalFormConstraintKey)
@@ -963,12 +993,8 @@ function apply_constraints!(
     end
 end
 
-function apply_constraints!(model::Model, context::Context, marginal_constraint::MarginalFormConstraint{T, F} where {T <: AbstractArray, F})
-    throw("Not implemented")
-end
-
 function apply_constraints!(model::Model, context::Context, message_constraint::MessageFormConstraint)
-    applicable_nodes = unroll_no_create(get_variable(context, get_variables(message_constraint)))
+    applicable_nodes = form_constraint_nodes(context, message_constraint)
     for node in applicable_nodes
         data = get_variable_data(model, node)
         if has_extra(data, VariationalConstraintsMessagesFormConstraintKey)

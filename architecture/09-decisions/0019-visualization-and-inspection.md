@@ -43,7 +43,7 @@ A renderer knows nothing about `Model`. Thus another renderer, for example a Gra
 - A model without data, for example `coin()`, has no graph. Can it show a sketch of its statements only?
 - A submodel is in the tooltip and the text. It has no box that opens and closes.
 - A filter predicate, or the neighborhood of a node, could select a part of the model.
-- A form constraint on a range, `q(x[1:2]) :: …`, gives an error in GraphPPL, also without a picture.
+- A form constraint on a range (`q(x[1:2]) :: …`) or on more than one variable (`q(x, y) :: …`) is not supported. The error gives the alternative.
 - A statement whose clusters differ between the steps of a loop has a mark and a list in the text, but no areas.
 - Text for the inspection of a model: `summary(model)` with the tree of the submodels, and a function that gives all extras of a node (4.x has `getextra(nodedata)`).
 - An option of `@model` to disable the picture.
