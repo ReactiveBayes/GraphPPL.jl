@@ -1,4 +1,7 @@
-# GraphPPL
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/biglogo-dark.svg">
+  <img alt="GraphPPL.jl" src="docs/src/assets/biglogo.svg" height="110">
+</picture>
 
 | **Documentation**                                                         | **Build Status**                 | **Coverage**                       |
 |:-------------------------------------------------------------------------:|:--------------------------------:|:----------------------------------:|
@@ -10,7 +13,7 @@
 [docs-stable-img]: https://img.shields.io/badge/docs-stable-blue.svg
 [docs-stable-url]: https://reactivebayes.github.io/GraphPPL.jl/stable
 
-[ci-img]: https://github.com/reactivebayes/GraphPPL.jl/actions/workflows/ci.yml/badge.svg?branch=main
+[ci-img]: https://github.com/reactivebayes/GraphPPL.jl/actions/workflows/CI.yml/badge.svg?branch=main
 [ci-url]: https://github.com/reactivebayes/GraphPPL.jl/actions
 
 [codecov-img]: https://codecov.io/gh/ReactiveBayes/GraphPPL.jl/graph/badge.svg?token=JESDYZVU9N
