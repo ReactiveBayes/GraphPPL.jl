@@ -367,7 +367,7 @@ end
     @test "μ = 1000 vector, Σ = 1000×1000 matrix" in map(subtitle, view.nodes)
     @test occursin("\"save\"", repr(MIME"text/html"(), view)) # the button to download the picture
     for text in (repr(MIME"image/svg+xml"(), view), repr(MIME"text/html"(), view), repr(MIME"text/plain"(), view), mermaid(view))
-        @test length(text) < 14_000
+        @test length(text) < 15_000
     end
 end
 

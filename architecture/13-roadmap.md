@@ -27,7 +27,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 |---|---|
 | Storage with separate counters, and `filter_variables`, `filter_factors`, `filter_nodes` | 0021 |
 | Pictures: interactive HTML with a dark mode and a download button, SVG, Mermaid, and text. The GraphViz and GraphPlot extensions are removed. | 0019 |
-| `visualize`, `add_link!`, and `add_mark!` for other packages. RxInfer draws its automatic updates with them. | 0019 |
+| `visualize`, `add_link!`, `add_mark!`, and `add_note!` for other packages. RxInfer draws its automatic updates and its algorithms with them. Form constraints have a tag. | 0019 |
 | `ModelError` for mistakes in the code of a model | 0017 |
 | RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, `check_model`, `check_loops` | 0017 |
 | The port of RxInfer to 5.0 | 0005 |
@@ -59,7 +59,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 `infer` shows only its summary. The structure has its own functions:
 
 - `visualize_model(model | data)`, without inference
-- `visualize_model(model | data; constraints, autoupdates)`, with an arrow for each automatic update
+- `visualize_model(model | data; constraints, algorithm, autoupdates)`, with tags for the algorithms and the form constraints, and with an arrow for each automatic update
 - `result.model.structure`, after inference
 - `visualize_model(engine)`, after streaming inference, with the automatic updates
 

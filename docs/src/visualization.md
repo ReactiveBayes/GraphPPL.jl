@@ -119,7 +119,20 @@ view = visualize(random_walk(); constraints = halves, y = rand(100))
 show(stdout, MIME"text/plain"(), view)
 ```
 
-The Mermaid export does not show constraints.
+A form constraint is a tag next to its variable:
+
+```@example visualization
+struct PointEstimate end # an inference package defines the forms
+
+forms = @constraints begin
+    q(x, τ) = q(x)q(τ)
+    q(τ) :: PointEstimate()
+end
+
+visualize(random_walk(); constraints = forms, y = rand(100))
+```
+
+If only some steps of a loop have the form constraint, the tag says how many. The Mermaid export shows the form constraints, but not the clusters.
 
 ## Options
 
@@ -131,10 +144,10 @@ The Mermaid export does not show constraints.
 ## [Add information to a picture](@id visualization-extend)
 
 An inference package can add its own information to a view. [`GraphPPL.add_link!`](@ref) adds an arrow that is not an edge of the graph,
-and [`GraphPPL.add_mark!`](@ref) marks a node and gives it a text. All formats show both:
+[`GraphPPL.add_mark!`](@ref) marks a node and gives it a text, and [`GraphPPL.add_note!`](@ref) puts a tag next to a node. The layout keeps space for the tags. All formats show them:
 
 ```@example visualization
-import GraphPPL: add_link!, add_mark!
+import GraphPPL: add_link!, add_mark!, add_note!
 
 @model function streaming_coin(y, a, b)
     θ ~ Beta(a, b)
@@ -144,6 +157,7 @@ end
 view = visualize(streaming_coin(); y = 1, a = 1.0, b = 1.0)
 add_link!(view, :θ, :a, "params(q(θ))")
 add_link!(view, :θ, :b, "params(q(θ))")
+add_note!(view, :θ, "Beta"; name = "family")
 add_mark!(view, :θ, "The posterior is the next prior"; severity = :info)
 ```
 
@@ -159,7 +173,7 @@ function visualize_model(model::MyModel, updates::MyUpdates)
 end
 ```
 
-RxInfer has such a function, `visualize_model`, for the automatic updates of a streaming model.
+RxInfer has such a function, `visualize_model`, for the automatic updates of a streaming model and for the algorithms of the nodes. [`GraphPPL.note_text`](@ref) gives the short text of an algorithm or a form constraint, and a package can add methods for its types.
 
 ## Export
 
@@ -181,6 +195,8 @@ GraphPPL.visualize
 GraphPPL.model_view
 GraphPPL.add_link!
 GraphPPL.add_mark!
+GraphPPL.add_note!
+GraphPPL.note_text
 GraphPPL.view_node
 GraphPPL.ModelView
 GraphPPL.mermaid

@@ -158,7 +158,7 @@ Source: `src/visualization/`, `ext/GraphPPLJLD2Ext.jl`.
 |---|---|---|
 | `show` of a `Model` or a `ModelView` | - | An interactive picture (HTML), an SVG picture, or text. The names of the factor nodes come from `get_pretty_name(model, fform)`. |
 | `visualize(model)`, `visualize(generator; data...)` | - | The picture of a model. It is declared `public`, and not exported, because the name is common. RxInfer has its own function, `visualize_model`, that starts from this picture. |
-| `add_link!`, `add_mark!`, `view_node` | - | Add an arrow or a mark to a picture |
+| `add_link!`, `add_mark!`, `add_note!`, `note_text`, `view_node` | - | Add an arrow, a mark, or a tag to a picture, and choose the text of a tag |
 | `ModelView`, `model_view`, `mermaid(view)` | - | The data of the picture, and a Mermaid flowchart. `visualize` calls `model_view`. |
 | `StatementInfo` | - | The code, the line, and the loops of a statement |
 | `savegraph(file, model)`, `loadgraph(file, Model)` | `using JLD2` | Save and load the complete model (decision 0008) |

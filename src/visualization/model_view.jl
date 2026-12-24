@@ -5,6 +5,14 @@
 # variable of an earlier step, the view has a node for it, `x[t - 1]`, with a dashed edge from `x[t]`. Thus the view has no
 # hidden recursion.
 
+# A short text about how a node is used, for example its algorithm or its form constraint
+mutable struct ViewNote
+    const name::String          # what the text is, for example "algorithm", or empty
+    const text::String
+    const detail::String        # the complete text
+    count::Int                  # the number of nodes of the group that have the note
+end
+
 mutable struct ViewNode
     const kind::Symbol          # :random, :data, :anonymous, :factor, or :earlier (a variable of an earlier step of the loop)
     label::String
@@ -14,7 +22,9 @@ mutable struct ViewNode
     count::Int
     const indices::Vector{Any}
     const constants::Vector{Pair{Symbol, Any}}
+    const notes::Vector{ViewNote}
 end
+ViewNode(kind, label, submodel, loops, code, count, indices, constants) = ViewNode(kind, label, submodel, loops, code, count, indices, constants, ViewNote[])
 
 struct ViewEdge
     from::Int
@@ -110,7 +120,7 @@ end
     ModelView
 
 A summary of a model for drawing. Repeated nodes are one node with a count, and constants are part of the factor that uses them.
-Make it with [`model_view`](@ref). An inference package can add its own information with [`add_link!`](@ref) and [`add_mark!`](@ref).
+Make it with [`model_view`](@ref). An inference package can add its own information with [`add_link!`](@ref), [`add_mark!`](@ref), and [`add_note!`](@ref).
 """
 struct ModelView
     nodes::Vector{ViewNode}
@@ -152,6 +162,60 @@ function add_mark!(view::ModelView, node, text; severity::Symbol = :error)
     severity in (:error, :warning, :info) || throw(ArgumentError("the severity of a mark is `:error`, `:warning`, or `:info`, not `:$severity`"))
     mark = node_index(view, node) => ViewMark(severity, string(text))
     mark in view.marks || push!(view.marks, mark)
+    return view
+end
+
+"""
+    add_note!(view::ModelView, node, text; name = "", detail = text)
+
+Puts a tag with a short text next to a node, for example the algorithm of a factor. The tag has its own place in the picture. `node` is a label of the model, the name of a variable, or a number from [`view_node`](@ref). `name` is the heading of the tag, for example `"algorithm"`, and `detail` is the complete text for the tooltip.
+
+One node of the picture stands for all steps of a loop. With a label, the note is for this node of the model only. If not all steps have the note, the picture says how many have it. Returns `view`.
+"""
+function add_note!(view::ModelView, node, text; name = "", detail = text)
+    shown = view.nodes[node_index(view, node)]
+    added = node isa Union{VariableNodeLabel, FactorNodeLabel} ? 1 : shown.count
+    at = findfirst(note -> note.name == name && note.text == text && note.detail == detail, shown.notes)
+    isnothing(at) && (push!(shown.notes, ViewNote(name, text, detail, 0)); at = length(shown.notes))
+    shown.notes[at].count = min(shown.notes[at].count + added, shown.count)
+    return view
+end
+
+"""
+    note_text(x)
+
+The short text for an algorithm or a form constraint in a picture, or `nothing` if the picture does not show it. The default is the text of `x` without type parameters and module names, and only the name of its type if that is too long. An inference package can add a method for its types.
+"""
+function note_text(x)
+    text = note_detail(x)
+    textwidth(text) <= MAX_NOTE_WIDTH && return text
+    return x isa Union{Type, Function} ? shorten(text, MAX_NOTE_WIDTH) : string(nameof(typeof(x)), "(…)")
+end
+note_text(forms::Tuple) = join(Iterators.filter(!isnothing, map(note_text, forms)), " :: ") # `q(x) :: A() :: B()`
+const MAX_NOTE_WIDTH = 44
+
+note_detail(forms::Tuple) = join(map(note_detail, forms), " :: ")
+function note_detail(x)
+    text = replace(repr(x; context = (:compact => true, :limit => true)), r"\s+" => " ")
+    while occursin(r"\{[^{}]*\}", text)
+        text = replace(text, r"\{[^{}]*\}" => "")
+    end
+    text = replace(text, r"(?:var\"#[^\"]*\"|#\d+(?:#\d+)*)(?:\(\))?" => "f", r"\b(?:[A-Za-z_]\w*\.)+(?=[A-Z])" => "")
+    return shorten(text, 400)
+end
+
+# The form constraints of the variables, `q(x) :: …` and `μ(x) :: …`
+function add_form_constraints!(view::ModelView, model::Model)
+    texts = IdDict{Any, Any}() # the same object is often the constraint of many variables
+    for variable in get_variables(model)
+        data = get_variable_data(model, variable)
+        for (symbol, key) in (("q", VariationalConstraintsMarginalFormConstraintKey), ("μ", VariationalConstraintsMessagesFormConstraintKey))
+            has_extra(data, key) || continue
+            form = get_extra(data, key)
+            text, detail = get!(() -> (note_text(form), note_detail(form)), texts, form)
+            isnothing(text) || isnothing(view_node(view, variable)) || add_note!(view, variable, string(symbol, "(", get_name(data), ") :: ", text); name = "form constraint", detail = string(symbol, "(", get_name(data), ") :: ", detail))
+        end
+    end
     return view
 end
 
@@ -514,7 +578,7 @@ function model_view(model::Model)
     end
     any(is_cut, values(clusters)) || empty!(clusters)
     marks = Pair{Int, ViewMark}[g => ViewMark(:info, MIXED_CLUSTERS_TEXT) for g in sort!(collect(keys(clusters))) if is_mixed(clusters[g])]
-    return ModelView(nodes, edges, ViewLink[], marks, variable_group, factor_group, clusters)
+    return add_form_constraints!(ModelView(nodes, edges, ViewLink[], marks, variable_group, factor_group, clusters), model)
 end
 
 is_data_call(data) = is_anonymous(data) && is_data(data) && get_value(data) isa Tuple{Any, Any}
@@ -586,6 +650,20 @@ function view_lines(node::ViewNode, boxed::Bool)
     boxed || isempty(caption(node)) || push!(lines, (shorten(caption(node), 40), :loop)) # the box of a loop has the caption
     return lines
 end
+# The notes of a node. A note that not all steps have says how many have it.
+# The heading and the short text of each note. Notes with different details can have the same text, and the picture shows it one time.
+function short_notes(node::ViewNode)
+    return map(unique((note.name, note.text) for note in node.notes)) do (name, text)
+        count = sum(note.count for note in node.notes if note.name == name && note.text == text)
+        return (name, count >= node.count ? text : string(text, " (", count, " of ", node.count, ")"))
+    end
+end
+function note_lines(node::ViewNode)
+    lines = String[line for (_, line) in short_notes(node)]
+    return length(lines) <= 3 ? lines : push!(lines[1:2], string("… ", length(lines) - 2, " more"))
+end
+note_heading(node::ViewNode) = join(unique(note.name for note in node.notes if !isempty(note.name)), ", ")
+note_tooltip(node::ViewNode) = join((isempty(note.name) ? note.detail : string(note.name, ": ", note.detail) for note in Iterators.take(node.notes, 10)), "\n")
 shorten(s, n) = length(s) > n ? string(first(s, n - 1), "…") : s
 
 # The nodes of each loop, for the renderers that draw a box around a loop

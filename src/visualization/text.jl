@@ -3,7 +3,7 @@
 function Base.show(io::IO, ::MIME"text/plain", view::ModelView)
     for node in view.nodes
         node.kind in (:random, :data) || continue
-        println(io, "  ", rpad(has_loop_label(node) ? subtitle(node) : title(node), 18), node.kind === :data ? "observed" : "random", isempty(node.submodel) ? "" : string("   in ", node.submodel))
+        println(io, "  ", rpad(has_loop_label(node) ? subtitle(node) : title(node), 18), node.kind === :data ? "observed" : "random", isempty(node.submodel) ? "" : string("   in ", node.submodel), (string("   ", line) for (_, line) in short_notes(node))...)
     end
     shown = Set{Tuple{String, String, Vector{String}}}()
     for (i, node) in enumerate(view.nodes)
@@ -16,6 +16,9 @@ function Base.show(io::IO, ::MIME"text/plain", view::ModelView)
         same = isempty(node.code) ? [i] : [j for (j, other) in enumerate(view.nodes) if other.kind === :factor && (other.submodel, other.code, other.loops) == (node.submodel, node.code, node.loops)]
         lines = [(j, line) for j in same for line in cluster_lines(view, j)]
         several = length(unique(first.(lines))) > 1
+        for j in same, (name, line) in short_notes(view.nodes[j])
+            println(io, "      ", length(same) > 1 ? string(title(view.nodes[j]), ": ") : "", isempty(name) ? "" : string(name, ": "), line)
+        end
         foreach(((j, line),) -> println(io, "      ", several ? string(title(view.nodes[j]), ": ") : "", line), lines)
     end
     for link in view.links

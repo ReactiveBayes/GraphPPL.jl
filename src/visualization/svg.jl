@@ -15,6 +15,8 @@ const SVG_NODE_STYLE = (
     earlier = ("#ffffff", "#8250df", "5 4")
 )
 # The style of each kind of text: size and color
+# The tag of a factor (its algorithm) and of a variable (its form constraints): fill, stroke, and the radius of the corners
+const SVG_TAG_STYLE = (factor = ("#fff1e5", "#bc4c00", 3), variable = ("#ffeff7", "#bf3989", 11))
 const SVG_TEXT_STYLE = (title = (12.0, "#1f2328"), constants = (10.5, "#57606a"), range = (10.5, "#57606a"), loop = (10.0, "#8250df"))
 
 function svg_node_size(node::ViewNode, boxed::Bool)
@@ -22,6 +24,28 @@ function svg_node_size(node::ViewNode, boxed::Bool)
     lines = view_lines(node, boxed)
     width = maximum(textwidth(text) * SVG_TEXT_STYLE[role][1] * 0.61 for (text, role) in lines) + 24
     return (max(width, 44.0), 16.0 + 14.0 * length(lines))
+end
+
+# The tag has its heading in the first line
+function svg_tag_size(node::ViewNode)
+    lines = note_lines(node)
+    width = max(maximum(textwidth, lines) * 10.5, textwidth(note_heading(node)) * 9.0) * 0.61 + 20
+    return (width, 9.0 + 13.0 * length(lines) + (isempty(note_heading(node)) ? 0 : 11))
+end
+
+function svg_tag(io, node::ViewNode, (width, height), x, y, (tx, ty, w, h))
+    w == 0 && return nothing
+    fill, color, radius = SVG_TAG_STYLE[node.kind === :factor ? :factor : :variable]
+    n = svg_number
+    print(io, "<g data-tag=\"\"><title>", svg_escape(note_tooltip(node)), "</title>")
+    # A tag above the row has its line from the corner of the node
+    line = ty == y ? string("M", n(x + width / 2), ",", n(y), "H", n(tx - w / 2)) : string("M", n(x + width / 2 - 6), ",", n(y - height / 2), "Q", n(x + width / 2 - 6), ",", n(ty), " ", n(tx - w / 2), ",", n(ty))
+    print(io, """<path d="$line" fill="none" stroke="$color" stroke-dasharray="2 3"/>""")
+    print(io, """<rect x="$(n(tx - w / 2))" y="$(n(ty - h / 2))" width="$(n(w))" height="$(n(h))" rx="$radius" fill="$fill" stroke="$color" stroke-opacity="0.6"/>""")
+    baseline = ty - h / 2 + 2
+    isempty(note_heading(node)) || svg_text(io, tx, baseline += 11, note_heading(node), 9.0, "#57606a")
+    foreach(line -> svg_text(io, tx, baseline += 13, line, 10.5, color), note_lines(node))
+    print(io, "</g>")
 end
 
 function svg_text(io, x, y, text, size, color; anchor = "middle", halo = false)
@@ -54,7 +78,8 @@ end
 function svg_links(view::ModelView, plan::ViewLayout, left, right)
     x, y, sizes = plan.x, plan.y, plan.sizes
     blocked(i, side) = count(j -> j != i && side * (x[j] - x[i]) > 0 && abs(y[j] - y[i]) < (sizes[i][2] + sizes[j][2]) / 2, eachindex(x))
-    side_of(link) = (cost(side) = blocked(link.from, side) + blocked(link.to, side); cost(-1) < cost(1) ? -1 : 1)
+    tagged(i, side) = side == 1 && plan.tags[i][3] > 0 && plan.tags[i][2] == y[i]
+    side_of(link) = (cost(side) = blocked(link.from, side) + blocked(link.to, side) + tagged(link.from, side) + tagged(link.to, side); cost(-1) < cost(1) ? -1 : 1)
     sides = map(side_of, view.links)
     # The nearest target first, so that the links of one side do not cross
     order = sortperm(collect(eachindex(view.links)); by = k -> (sides[k], -sides[k] * x[view.links[k].to]))
@@ -67,14 +92,17 @@ function svg_links(view::ModelView, plan::ViewLayout, left, right)
         text = (a, link.label) in texts ? "" : link.label
         push!(texts, (a, link.label))
         # The link enters from above if another node is between the target and the side
-        above = blocked(b, side) > 0
-        xa, ya = x[a] + side * sizes[a][1] / 2, y[a]
+        above = blocked(b, side) > 0 || tagged(b, side)
+        # The link leaves at the bottom of the node, and goes under the tag, if the tag of the node is at this side
+        under = tagged(a, side)
+        xa, ya = under ? (x[a] + side * (sizes[a][1] / 2 - 8), y[a] + max(sizes[a][2], plan.tags[a][4]) / 2 + 9) : (x[a] + side * sizes[a][1] / 2, y[a])
         xb, yb = above ? (x[b], y[b] - sizes[b][2] / 2 - 2) : (x[b] + side * (sizes[b][1] / 2 + 2), y[b])
         turn = (side == 1 ? right : left) + side * 16.0 * used[side]
         top = above ? yb - 10 - 8 * used[side] : yb
         r = 8.0
         n = svg_number
-        path = string("M", n(xa), ",", n(ya), "H", n(turn - side * r), "Q", n(turn), ",", n(ya), " ", n(turn), ",", n(ya - sign(ya - top) * r),
+        start = under ? string("M", n(xa), ",", n(y[a] + sizes[a][2] / 2), "V", n(ya - 4), "Q", n(xa), ",", n(ya), " ", n(xa + side * 4), ",", n(ya)) : string("M", n(xa), ",", n(ya))
+        path = string(start, "H", n(turn - side * r), "Q", n(turn), ",", n(ya), " ", n(turn), ",", n(ya - sign(ya - top) * r),
             "V", n(top + sign(ya - top) * r), "Q", n(turn), ",", n(top), " ", n(turn - side * r), ",", n(top), "H", n(above ? xb + side * r : xb),
             above ? string("Q", n(xb), ",", n(top), " ", n(xb), ",", n(top + r), "V", n(yb)) : "")
         (; link, side, text, turn, top, middle = (ya + top) / 2, path)
@@ -128,7 +156,7 @@ function svg_edge_label(io, edge::LayoutEdge)
     svg_text(io, x, y, edge.edge.interface, 10.0, "#57606a"; halo = true)
 end
 
-function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pieces)
+function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pieces, tag)
     fill, stroke, dash = SVG_NODE_STYLE[node.kind]
     isempty(color) || (stroke = color)
     n = svg_number
@@ -153,23 +181,25 @@ function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pi
         texts(true)
         print(io, "</g>")
     end
+    svg_tag(io, node, (width, height), x, y, tag)
     print(io, "</g>")
 end
 
 function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
-    plan = layout(view, svg_node_size)
-    (; sizes, x, y) = plan
+    plan = layout(view, svg_node_size, svg_tag_size)
+    (; sizes, x, y, tags) = plan
+    extents = [tag_extent(sizes[i], x[i], y[i], tags[i]) for i in eachindex(sizes)]
     n = svg_number
     samples = map(edge_samples, plan.edges)
     area, colors = view_areas(view)
     color_of(i) = area[i] == 0 ? "" : colors[area[i]]
-    boxes = [svg_box_title(box_bounds(x, y, sizes, last(box), box_title(view, box)), box_title(view, box), samples) for box in plan.boxes]
+    boxes = [svg_box_title(box_bounds(x, y, extents, last(box), box_title(view, box)), box_title(view, box), samples) for box in plan.boxes]
     points = [p for e in plan.edges for p in e.points]
     margin = isempty(colors) ? 12 : 22
     # The picture starts at its content. An empty view has a small empty picture.
-    lefts, rights = [x .- first.(sizes) ./ 2; [b.bounds[1] for b in boxes]; first.(points)], [x .+ first.(sizes) ./ 2; [b.bounds[3] for b in boxes]; first.(points)]
-    tops = [y .- last.(sizes) ./ 2; [b.bounds[2] for b in boxes]]
-    bottoms = [y .+ last.(sizes) ./ 2; [b.bounds[4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]
+    lefts, rights = [x .- [e.left for e in extents]; [b.bounds[1] for b in boxes]; first.(points)], [x .+ [e.right for e in extents]; [b.bounds[3] for b in boxes]; first.(points)]
+    tops = [y .- [e.top for e in extents]; [b.bounds[2] for b in boxes]]
+    bottoms = [y .+ [e.bottom for e in extents]; [b.bounds[4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]
     left, right = isempty(lefts) ? (0.0, 0.0) : (minimum(lefts) - margin, maximum(rights) + margin + 2)
     top, bottom = isempty(tops) ? (0.0, 0.0) : (minimum(tops) - margin, maximum(bottoms) + margin)
     links = svg_links(view, plan, left, right)
@@ -213,7 +243,7 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
         svg_text(io, box.x, box.y, box.label, 10.0, "#8250df"; anchor = "start", halo = true)
     end
     boxed = Set(i for (_, box) in plan.boxes for i in box)
-    foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed, color_of(i), svg_pieces(view, plan, i, color_of)), enumerate(view.nodes))
+    foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed, color_of(i), svg_pieces(view, plan, i, color_of), tags[i]), enumerate(view.nodes))
     for (link, height) in zip(links, heights)
         print(io, """<path data-from="$(link.link.from)" data-to="$(link.link.to)" d="$(link.path)" fill="none" stroke="$SVG_LINK_COLOR" stroke-width="1.4" stroke-dasharray="7 3" marker-end="url(#gppl-link)"/>""")
         isempty(link.text) || svg_text(io, outside[link.side] + 6 * link.side, height + 3, link.text, 10.5, SVG_LINK_COLOR; anchor = link.side == 1 ? "start" : "end", halo = true)

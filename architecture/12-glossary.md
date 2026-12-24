@@ -216,3 +216,7 @@ The code names are in `code` font. They are the 5.0 names (see decisions 0009 an
 
 **Mark**
 : A sign on a node of a view, with a severity and a text. `add_mark!` makes it. `check_model` in RxInfer uses marks to show problems.
+
+**Note** (in a view)
+: A text about a node, in a tag beside it. The tag has its own space in the layout. `add_note!` makes it. A note on a variable is its form
+  constraint. RxInfer adds a note with the algorithm of a factor node.

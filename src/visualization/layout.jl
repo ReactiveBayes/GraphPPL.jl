@@ -8,6 +8,7 @@ const VIEW_NODE_GAP = 26.0
 const VIEW_ROW_GAP = 40.0
 const VIEW_ARC = 34.0
 const VIEW_BOX_PAD = 14.0
+const VIEW_TAG_GAP = 20.0
 
 struct LayoutEdge
     edge::ViewEdge
@@ -18,7 +19,7 @@ end
 """
     ViewLayout
 
-The positions and the sizes of the nodes of a [`ModelView`](@ref), the points of its edges, and its loop boxes. Made by [`layout`](@ref).
+The positions and the sizes of the nodes of a [`ModelView`](@ref), the points of its edges, its loop boxes, and the place (x, y, width, height) of the tag of each node. A node without notes has a tag of width 0. Made by [`layout`](@ref).
 """
 struct ViewLayout
     sizes::Vector{Tuple{Float64, Float64}}
@@ -26,7 +27,23 @@ struct ViewLayout
     y::Vector{Float64}
     edges::Vector{LayoutEdge}
     boxes::Vector{Pair{Vector{String}, Vector{Int}}}
+    tags::Vector{NTuple{4, Float64}}
 end
+
+# The distances from the center of a node to the left, top, right, and bottom end of the node with its tag
+const NodeExtent = @NamedTuple{left::Float64, top::Float64, right::Float64, bottom::Float64}
+
+# The tag is at the right of its node. In a row, the arrow to the next node is there, and the tag is above the arrow.
+function node_extent((width, height), (w, h), raised)
+    w == 0 && return NodeExtent((width / 2, height / 2, width / 2, height / 2))
+    raised && return NodeExtent((width / 2, max(height / 2, VIEW_TAG_GAP + h), width / 2 + VIEW_TAG_GAP + w + 12 - VIEW_ROW_GAP, height / 2))
+    return NodeExtent((width / 2, max(height, h) / 2, width / 2 + VIEW_TAG_GAP + w, max(height, h) / 2))
+end
+function tag_extent((width, height), x, y, (tx, ty, w, h))
+    w == 0 && return NodeExtent((width / 2, height / 2, width / 2, height / 2))
+    return NodeExtent((width / 2, max(height / 2, y - ty + h / 2), tx + w / 2 - x, max(height / 2, ty + h / 2 - y)))
+end
+tag_place(x, y, (width, _), (w, h), raised) = (x + width / 2 + VIEW_TAG_GAP + w / 2, raised ? y - VIEW_TAG_GAP - h / 2 : y, w, h)
 
 # The rows of time: `[x[1], x[t - 1], ..., x[t]]`
 function time_rows(view::ModelView)
@@ -94,26 +111,26 @@ function acyclic_links(n, links, order)
 end
 
 # The bounds (left, top, right, bottom) of the box of a loop
-function box_bounds(x, y, sizes, box, label)
-    left = minimum(x[i] - sizes[i][1] / 2 for i in box) - VIEW_BOX_PAD
-    right = maximum(x[i] + sizes[i][1] / 2 for i in box) + VIEW_BOX_PAD
-    top = minimum(y[i] - sizes[i][2] / 2 for i in box) - 42
-    bottom = maximum(y[i] + sizes[i][2] / 2 for i in box) + 14
+function box_bounds(x, y, extents, box, label)
+    left = minimum(x[i] - extents[i].left for i in box) - VIEW_BOX_PAD
+    right = maximum(x[i] + extents[i].right for i in box) + VIEW_BOX_PAD
+    top = minimum(y[i] - extents[i].top for i in box) - 42
+    bottom = maximum(y[i] + extents[i].bottom for i in box) + 14
     return (left, top, max(right, left + 6.4 * length(label) + 16), bottom)
 end
 
 """
-    layout(view::ModelView, node_size)
+    layout(view::ModelView, node_size, tag_size = node -> (0.0, 0.0))
 
 The [`ViewLayout`](@ref) of the view. `node_size(node, boxed)` gives the width and the height of a node. A node is `boxed` if it is
-in the box of a loop.
+in the box of a loop. `tag_size(node)` gives the size of the tag with the notes of a node, and the layout keeps this space free.
 """
-function layout(view::ModelView, node_size)
+function layout(view::ModelView, node_size, tag_size = node -> (0.0, 0.0))
     rows = time_rows(view)
     # A box is kept only if no other node is in it. Without its box, a node has more text, so make the layout again.
     boxes = loop_boxes(view)
     while true
-        result = layout(view, node_size, rows, boxes)
+        result = layout(view, node_size, tag_size, rows, boxes)
         length(result.boxes) == length(boxes) && return result
         boxes = result.boxes
     end
@@ -122,7 +139,7 @@ end
 # The width that the name of an input needs next to the names of the other inputs
 input_width(view, e::ViewEdge) = !e.earlier && view.nodes[e.to].kind === :factor ? 6.1 * textwidth(string(e.interface)) + 8 : 8.0
 
-function layout(view::ModelView, node_size, rows, boxes)
+function layout(view::ModelView, node_size, tag_size, rows, boxes)
     n = length(view.nodes)
     boxed = Set(i for (_, box) in boxes for i in box)
     sizes = Tuple{Float64, Float64}[node_size(node, i in boxed) for (i, node) in enumerate(view.nodes)]
@@ -132,6 +149,11 @@ function layout(view::ModelView, node_size, rows, boxes)
         needed = sum(e -> input_width(view, e), Iterators.filter(e -> e.to == i, view.edges); init = 0.0)
         sizes[i] = (max(sizes[i][1], needed + 16), sizes[i][2])
     end
+
+    tag_sizes = Tuple{Float64, Float64}[isempty(node.notes) ? (0.0, 0.0) : tag_size(node) for node in view.nodes]
+    raised = falses(n)
+    foreach(row -> raised[row[1:(end - 1)]] .= true, rows)
+    extents = NodeExtent[node_extent(sizes[i], tag_sizes[i], raised[i]) for i in 1:n]
 
     # A unit is a row or a single node. `offset` is the position of a node in its unit.
     unit, offset = zeros(Int, n), zeros(n)
@@ -143,8 +165,8 @@ function layout(view::ModelView, node_size, rows, boxes)
         at = 0.0
         for (k, v) in enumerate(members)
             k > 1 && (at += (v in boxed) != (members[k - 1] in boxed) ? VIEW_ROW_GAP + VIEW_BOX_PAD : VIEW_ROW_GAP)
-            offset[v] = at + sizes[v][1] / 2
-            at += sizes[v][1]
+            offset[v] = at + extents[v].left
+            at += extents[v].left + max(extents[v].right, sizes[v][1] / 2)
             unit[v] = length(units)
         end
         foreach(v -> offset[v] -= at / 2, members)
@@ -225,7 +247,7 @@ function layout(view::ModelView, node_size, rows, boxes)
     function sides(b)
         box = last(boxes[b])
         left = minimum(X[unit[v]] + offset[v] - sizes[v][1] / 2 for v in box)
-        right = maximum(X[unit[v]] + offset[v] + sizes[v][1] / 2 for v in box)
+        right = maximum(X[unit[v]] + offset[v] + extents[v].right for v in box)
         for d in (nunits + 1):m
             unit_box[d] == b && ((left, right) = (min(left, X[d] - 4), max(right, X[d] + 4)))
         end
@@ -244,7 +266,7 @@ function layout(view::ModelView, node_size, rows, boxes)
         left, right = sides(b)
         for v in 1:n # the first step of a row is at the left of the box
             unit_box[unit[v]] == b && !(v in last(boxes[b])) || continue
-            limit = left - 12 - sizes[v][1] / 2
+            limit = left - 12 - extents[v].right
             X[unit[v]] + offset[v] > limit && (offset[v] = limit - X[unit[v]])
         end
         near(u) = begin
@@ -254,7 +276,8 @@ function layout(view::ModelView, node_size, rows, boxes)
                 k > 1 && push!(xs, chain_x(X, offset, view.edges[crossing[c]], reversed[c], chain, k - 1))
                 k < length(chain) && push!(xs, chain_x(X, offset, view.edges[crossing[c]], reversed[c], chain, k + 1))
             end
-            isempty(xs) ? X[u] : sum(xs) / length(xs)
+            # The node, and not the node with its tag, is near its neighbors
+            isempty(xs) ? X[u] : sum(xs) / length(xs) - (u <= nunits && length(units[u]) == 1 ? offset[only(units[u])] : 0.0)
         end
         for l in first(span(b)):last(span(b))
             outside = sort!([(near(u), u) for u in layers[l] if unit_box[u] != b])
@@ -275,21 +298,25 @@ function layout(view::ModelView, node_size, rows, boxes)
     x = [X[unit[v]] + offset[v] for v in 1:n]
     y = zeros(n)
     Y = zeros(m)
+    # The top and the bottom of the layer of a unit, if the layer has a tag: an arrow is straight there
+    straight = Vector{Union{Nothing, Tuple{Float64, Float64}}}(nothing, m)
     at = 0.0
     arcs = Set(layer[unit[e.from]] for e in view.edges if is_arc(units, unit, e))
     for (l, us) in enumerate(layers)
-        height = maximum((sizes[v][2] for u in us if u <= nunits for v in units[u]); init = 0.0)
-        foreach(u -> Y[u] = at + height / 2, us)
-        at += height + VIEW_LAYER_GAP + (isempty(view.clusters) ? 0 : 20) + (l in arcs ? 20 : 0) # the areas need space
+        above = maximum((extents[v].top for u in us if u <= nunits for v in units[u]); init = 0.0)
+        below = maximum((extents[v].bottom for u in us if u <= nunits for v in units[u]); init = 0.0)
+        foreach(u -> Y[u] = at + above, us)
+        any(tag_sizes[v][1] > 0 for u in us if u <= nunits for v in units[u]) && foreach(u -> straight[u] = (at, at + above + below), us)
+        at += above + below + VIEW_LAYER_GAP + (isempty(view.clusters) ? 0 : 20) + (l in arcs ? 20 : 0) # the areas need space
     end
     foreach(v -> y[v] = Y[unit[v]], 1:n)
 
     kept = filter(eachindex(boxes)) do b
-        l, t, r, d = box_bounds(x, y, sizes, last(boxes[b]), labels[b])
-        clear(i) = i in last(boxes[b]) || x[i] + sizes[i][1] / 2 < l || x[i] - sizes[i][1] / 2 > r || y[i] + sizes[i][2] / 2 < t || y[i] - sizes[i][2] / 2 > d
+        l, t, r, d = box_bounds(x, y, extents, last(boxes[b]), labels[b])
+        clear(i) = i in last(boxes[b]) || x[i] + extents[i].right < l || x[i] - extents[i].left > r || y[i] + extents[i].bottom < t || y[i] - extents[i].top > d
         all(clear, 1:n)
     end
-    return ViewLayout(sizes, x, y, route(view, sizes, x, y, X, Y, units, unit, crossing, chains, reversed), boxes[kept])
+    return ViewLayout(sizes, x, y, route(view, sizes, x, y, X, Y, straight, units, unit, crossing, chains, reversed), boxes[kept], [tag_place(x[i], y[i], sizes[i], tag_sizes[i], raised[i]) for i in 1:n])
 end
 
 # The x of element `k` of a chain. The first and the last element are nodes, which have the current offset in their row.
@@ -302,7 +329,7 @@ end
 place_in_row(units, unit, v) = findfirst(==(v), units[unit[v]])
 is_arc(units, unit, e) = unit[e.from] == unit[e.to] && place_in_row(units, unit, e.to) != place_in_row(units, unit, e.from) + 1
 
-function route(view, sizes, x, y, X, Y, units, unit, crossing, chains, reversed)
+function route(view, sizes, x, y, X, Y, straight, units, unit, crossing, chains, reversed)
     # The ends of the edges at the top (1) and the bottom (2) of each node, in the sequence of the nodes that they go to
     ends = Dict{Tuple{Int, Int}, Vector{Tuple{Float64, Int, Int}}}()
     add!(v, side, toward, k, which) = push!(get!(() -> Tuple{Float64, Int, Int}[], ends, (v, side)), (toward, k, which))
@@ -338,8 +365,14 @@ function route(view, sizes, x, y, X, Y, units, unit, crossing, chains, reversed)
             c = chain_of[k]
             top, bottom = reversed[c] ? (e.to, e.from) : (e.from, e.to)
             points = [(port[(k, 1)], y[top] + sizes[top][2] / 2)]
-            foreach(((u, _),) -> push!(points, (X[u], Y[u])), chains[c][2:(end - 1)])
-            push!(points, (port[(k, 2)], y[bottom] - sizes[bottom][2] / 2))
+            leave, enter = straight[unit[top]], straight[unit[bottom]]
+            isnothing(leave) || leave[2] <= points[1][2] || push!(points, (port[(k, 1)], leave[2]))
+            for (u, _) in chains[c][2:(end - 1)]
+                isnothing(straight[u]) ? push!(points, (X[u], Y[u])) : append!(points, ((X[u], at) for at in straight[u]))
+            end
+            finish = (port[(k, 2)], y[bottom] - sizes[bottom][2] / 2)
+            isnothing(enter) || enter[1] >= finish[2] || push!(points, (port[(k, 2)], enter[1]))
+            push!(points, finish)
             return LayoutEdge(e, :down, reversed[c] ? reverse(points) : points)
         elseif is_arc(units, unit, e)
             return LayoutEdge(e, :arc, [(port[(k, 1)], y[e.from] + sizes[e.from][2] / 2), (port[(k, 2)], y[e.to] + sizes[e.to][2] / 2)])
