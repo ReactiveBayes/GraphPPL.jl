@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Tracking creation of nodes · GraphPPL.jl</title><meta name="title" content="Tracking creation of nodes · GraphPPL.jl"/><meta property="og:title" content="Tracking creation of nodes · GraphPPL.jl"/><meta property="twitter:title" content="Tracking creation of nodes · GraphPPL.jl"/><meta name="description" content="Documentation for GraphPPL.jl."/><meta property="og:description" content="Documentation for GraphPPL.jl."/><meta property="twitter:description" content="Documentation for GraphPPL.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script><link href="../../assets/favicon.ico" rel="icon" type="image/x-icon"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../../"><img class="docs-light-only" src="../../assets/logo.svg" alt="GraphPPL.jl logo"/><img class="docs-dark-only" src="../../assets/logo-dark.svg" alt="GraphPPL.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../../">GraphPPL.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../getting_started/">Getting Started</a></li><li><a class="tocitem" href="../../syntax_guide/">Syntax Guide</a></li><li><a class="tocitem" href="../../nested_models/">Nested Models</a></li><li><a class="tocitem" href="../../visualization/">Visualization</a></li><li><a class="tocitem" href="../../model_errors/">Errors in a model</a></li><li><span class="tocitem">Plugins</span><ul><li><a class="tocitem" href="../overview/">Overview</a></li><li><a class="tocitem" href="../constraint_specification/">Variational Inference &amp; Constraints</a></li><li><a class="tocitem" href="../meta_specification/">Attaching metadata to nodes</a></li><li class="is-active"><a class="tocitem" href>Tracking creation of nodes</a></li><li><a class="tocitem" href="../node_tag/">Setting tag of nodes</a></li><li><a class="tocitem" href="../node_id/">Setting ID of nodes</a></li></ul></li><li><a class="tocitem" href="../../migration_4_to_5/">Migration Guide (from v4 to v5)</a></li><li><a class="tocitem" href="../../migration_3_to_4/">Migration Guide (from v3 to v4)</a></li><li><a class="tocitem" href="../../developers_guide/">Developers Guide</a></li><li><a class="tocitem" href="../../custom_strategy/">Custom strategy</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Plugins</a></li><li class="is-active"><a href>Tracking creation of nodes</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Tracking creation of nodes</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ReactiveBayes/GraphPPL.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ReactiveBayes/GraphPPL.jl/blob/main/docs/src/plugins/created_by.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="plugins-node-created-by"><a class="docs-heading-anchor" href="#plugins-node-created-by">&quot;Created by&quot; plugin</a><a id="plugins-node-created-by-1"></a><a class="docs-heading-anchor-permalink" href="#plugins-node-created-by" title="Permalink"></a></h1><p>The <code>@model</code> macro is capable of saving arbitrary extra metadata information for individual factor nodes upon creation.  This feature is used by various plugins, one of which is <a href="#GraphPPL.NodeCreatedByPlugin"><code>GraphPPL.NodeCreatedByPlugin</code></a>.</p><article><details class="docstring" open="true"><summary id="GraphPPL.NodeCreatedByPlugin"><a class="docstring-binding" href="#GraphPPL.NodeCreatedByPlugin"><code>GraphPPL.NodeCreatedByPlugin</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">NodeCreatedByPlugin</code></pre><p>A plugin that adds a <code>created_by</code> property to the factor node. This field is used to track the expression that created the node.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ReactiveBayes/GraphPPL.jl/blob/99c641e23c1220ad87e852875fe73ad53561c215/src/plugins/node_created_by.jl#L1-L6">source</a></section></details></article><p>This plugin saves the expression that has been used to create a particular factor node, which can later be queried, for example, for debugging purposes.  Here&#39;s how it works:</p><pre><code class="language-julia hljs">@model function probabilistic_model()
+    x ~ Beta(1, 1)
+    for i in 1:10
+        y[i] ~ Normal(x, 1)
+    end
+end
+
+model = GraphPPL.create_model(
+    GraphPPL.with_plugins(
+        probabilistic_model(),
+        GraphPPL.PluginsCollection(GraphPPL.NodeCreatedByPlugin())
+    )
+)</code></pre><div class="gppl-view" id="gppl-view-27-e73da56f147e22c"><style>.gppl-view{position:relative;border:1px solid #d0d7de;border-radius:8px;background:#fff;overflow:hidden;max-width:100%}
+.gppl-view svg,.gppl-view img{display:block;max-width:100%;margin:0 auto}
+.gppl-view.gppl-live svg{width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.gppl-view.gppl-drag svg{cursor:grabbing}
+.gppl-view .gppl-tools{display:none;position:absolute;top:8px;right:8px;gap:4px}
+.gppl-view.gppl-live .gppl-tools{display:flex}
+.gppl-view.gppl-bar{padding-top:40px}
+.gppl-view svg:focus-visible{outline:2px solid #0969da;outline-offset:-2px}
+.gppl-view .gppl-note{display:none;position:absolute;left:8px;right:8px;bottom:8px;padding:6px 10px;font:13px/1.4 system-ui,sans-serif;white-space:pre-wrap;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px}
+.gppl-view .gppl-note.gppl-on{display:block}
+.gppl-view .gppl-tools button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;text-align:center;line-height:26px;font:14px/26px system-ui,sans-serif;color:#1f2328;background:#f6f8fa;border:1px solid #d0d7de;border-radius:6px;cursor:pointer}
+.gppl-view .gppl-tools button:hover{background:#eaeef2}
+.gppl-view .gppl-tools button:focus-visible{outline:2px solid #0969da}
+.gppl-view [data-node],.gppl-view [data-from]{transition:opacity .12s}
+.gppl-view.gppl-focus [data-node]:not(.gppl-on),.gppl-view.gppl-focus [data-from]:not(.gppl-on){opacity:.18}
+.gppl-view.gppl-dark{background:#0d1117;border-color:#30363d}
+.gppl-dark .gppl-note{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button{color:#e6edf3;background:#21262d;border-color:#30363d}
+.gppl-dark .gppl-tools button:hover{background:#30363d}
+.gppl-dark svg [fill="#ffffff"]:not(text){fill:#0d1117}
+.gppl-dark svg [stroke="#ffffff"]{stroke:#0d1117}
+.gppl-dark svg [fill="#ddf4ff"]{fill:#0c2d4a}
+.gppl-dark svg [stroke="#0969da"]{stroke:#4493f8}
+.gppl-dark svg [fill="#d0d7de"]{fill:#3d444d}
+.gppl-dark svg [stroke="#1f2328"]{stroke:#c9d1d9}
+.gppl-dark svg [fill="#1f2328"]{fill:#e6edf3}
+.gppl-dark svg [fill="#57606a"]{fill:#9198a1}
+.gppl-dark svg [stroke="#8d96a0"]{stroke:#656c76}
+.gppl-dark svg [stroke="#6e7781"]{stroke:#8b949e}
+.gppl-dark svg [fill="#6e7781"]{fill:#8b949e}
+.gppl-dark svg [stroke="#8250df"]{stroke:#ab7df8}
+.gppl-dark svg [fill="#8250df"]{fill:#ab7df8}
+.gppl-dark svg [fill="#fff1e5"]{fill:#4a2a10}
+.gppl-dark svg [fill="#bc4c00"]{fill:#ffa657}
+.gppl-dark svg [stroke="#bc4c00"]{stroke:#ffa657}
+.gppl-dark svg [fill="#ffeff7"]{fill:#42182f}
+.gppl-dark svg [fill="#bf3989"]{fill:#ff8bc7}
+.gppl-dark svg [stroke="#bf3989"]{stroke:#ff8bc7}
+.gppl-dark svg [stroke="#1a7f37"]{stroke:#3fb950}
+.gppl-dark svg [fill="#1a7f37"]{fill:#3fb950}
+.gppl-dark svg [fill="#0a5cff"]{fill:#5b93ff}
+.gppl-dark svg [stroke="#0a5cff"]{stroke:#5b93ff}
+.gppl-dark svg [fill="#e6261f"]{fill:#ff6a61}
+.gppl-dark svg [stroke="#e6261f"]{stroke:#ff6a61}
+.gppl-dark svg [fill="#00915a"]{fill:#35c488}
+.gppl-dark svg [stroke="#00915a"]{stroke:#35c488}
+.gppl-dark svg [fill="#c47f00"]{fill:#ffb400}
+.gppl-dark svg [stroke="#c47f00"]{stroke:#ffb400}
+.gppl-dark svg [fill="#8a3ffc"]{fill:#b58cff}
+.gppl-dark svg [stroke="#8a3ffc"]{stroke:#b58cff}
+.gppl-dark svg [fill="#00889e"]{fill:#3cc7dd}
+.gppl-dark svg [stroke="#00889e"]{stroke:#3cc7dd}
+</style><img alt="The structure of the model" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjYuOSIgaGVpZ2h0PSIzNjYuMCIgdmlld0JveD0iLTEyLjAgLTEyLjAgMTI2LjkgMzY2LjAiIGZvbnQtZmFtaWx5PSJ1aS1tb25vc3BhY2UsU0ZNb25vLVJlZ3VsYXIsTWVubG8sbW9ub3NwYWNlIj48cmVjdCB4PSItMTIuMCIgeT0iLTEyLjAiIHdpZHRoPSIxMjYuOSIgaGVpZ2h0PSIzNjYuMCIgZmlsbD0iI2ZmZmZmZiIvPjxkZWZzPjxtYXJrZXIgaWQ9ImdwcGwtYXJyb3ciIHZpZXdCb3g9IjAgMCA4IDgiIHJlZlg9IjciIHJlZlk9IjQiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTTAsMEw4LDRMMCw4eiIgZmlsbD0iIzZlNzc4MSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImdwcGwtZWFybGllciIgdmlld0JveD0iMCAwIDggOCIgcmVmWD0iNyIgcmVmWT0iNCIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCwwTDgsNEwwLDh6IiBmaWxsPSIjODI1MGRmIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iZ3BwbC1saW5rIiB2aWV3Qm94PSIwIDAgOCA4IiByZWZYPSI3IiByZWZZPSI0IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0wLDBMOCw0TDAsOHoiIGZpbGw9IiMxYTdmMzciLz48L21hcmtlcj48L2RlZnM+PHBhdGggZGF0YS1mcm9tPSIxIiBkYXRhLXRvPSIzIiBkPSJNNTAuNCw0NC4wQzUwLjQsNzQuMCA1MC40LDc0LjAgNTAuNCwxMDQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIyIiBkYXRhLXRvPSI0IiBkPSJNNTAuNCwyNTIuMEM1MC40LDI4Mi4wIDUwLjQsMjgyLjAgNTAuNCwzMTIuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHBhdGggZGF0YS1mcm9tPSIzIiBkYXRhLXRvPSIyIiBkPSJNNTAuNCwxMzQuMEM1MC40LDE2NC4wIDUwLjQsMTY0LjAgNTAuNCwxOTQuMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNmU3NzgxIiBtYXJrZXItZW5kPSJ1cmwoI2dwcGwtYXJyb3cpIi8+PHRleHQgeD0iNTAuNCIgeT0iMTgzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuMCIgZmlsbD0iIzU3NjA2YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHBhaW50LW9yZGVyPSJzdHJva2UiPs68PC90ZXh0PjxnIGRhdGEtbm9kZT0iMSI+PHRpdGxlPkJldGE8L3RpdGxlPjxyZWN0IHg9IjAuMCIgeT0iMC4wIiB3aWR0aD0iMTAwLjkiIGhlaWdodD0iNDQuMCIgcng9IjQuMCIgZmlsbD0iI2RkZjRmZiIgc3Ryb2tlPSIjMDk2OWRhIiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTAuNCIgeT0iMTkuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5CZXRhPC90ZXh0Pjx0ZXh0IHg9IjUwLjQiIHk9IjMzLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuNSIgZmlsbD0iIzU3NjA2YSI+zrEgPSAxLCDOsiA9IDE8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iMiI+PHRpdGxlPk5vcm1hbDwvdGl0bGU+PHJlY3QgeD0iMjEuNSIgeT0iMTg5LjAiIHdpZHRoPSI2Ny45IiBoZWlnaHQ9IjU4LjAiIHJ4PSI0LjAiIGZpbGw9IiNkZGY0ZmYiIHN0cm9rZT0iIzA5NjlkYSIgb3BhY2l0eT0iMC40NSIvPjxyZWN0IHg9IjE5LjAiIHk9IjE5MS41IiB3aWR0aD0iNjcuOSIgaGVpZ2h0PSI1OC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjE2LjUiIHk9IjE5NC4wIiB3aWR0aD0iNjcuOSIgaGVpZ2h0PSI1OC4wIiByeD0iNC4wIiBmaWxsPSIjZGRmNGZmIiBzdHJva2U9IiMwOTY5ZGEiIG9wYWNpdHk9IjEiLz48dGV4dCB4PSI1MC40IiB5PSIyMTMuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMi4wIiBmaWxsPSIjMWYyMzI4Ij5Ob3JtYWw8L3RleHQ+PHRleHQgeD0iNTAuNCIgeT0iMjI3LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTAuNSIgZmlsbD0iIzU3NjA2YSI+z4MgPSAxPC90ZXh0Pjx0ZXh0IHg9IjUwLjQiIHk9IjI0MS4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEwLjAiIGZpbGw9IiM4MjUwZGYiPsOXIDEwPC90ZXh0PjwvZz48ZyBkYXRhLW5vZGU9IjMiPjx0aXRsZT54PC90aXRsZT48cmVjdCB4PSIyOC40IiB5PSIxMDQuMCIgd2lkdGg9IjQ0LjAiIGhlaWdodD0iMzAuMCIgcng9IjE1LjAiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzFmMjMyOCIgb3BhY2l0eT0iMSIvPjx0ZXh0IHg9IjUwLjQiIHk9IjEyMy4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjEyLjAiIGZpbGw9IiMxZjIzMjgiPng8L3RleHQ+PC9nPjxnIGRhdGEtbm9kZT0iNCI+PHRpdGxlPnlbMToxMF08L3RpdGxlPjxyZWN0IHg9IjE3LjgiIHk9IjMwNy4wIiB3aWR0aD0iNzUuMiIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIwLjQ1Ii8+PHJlY3QgeD0iMTUuMyIgeT0iMzA5LjUiIHdpZHRoPSI3NS4yIiBoZWlnaHQ9IjMwLjAiIHJ4PSIxNS4wIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMxZjIzMjgiIG9wYWNpdHk9IjAuNyIvPjxyZWN0IHg9IjEyLjgiIHk9IjMxMi4wIiB3aWR0aD0iNzUuMiIgaGVpZ2h0PSIzMC4wIiByeD0iMTUuMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWYyMzI4IiBvcGFjaXR5PSIxIi8+PHRleHQgeD0iNTAuNCIgeT0iMzMxLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIuMCIgZmlsbD0iIzFmMjMyOCI+eVsxOjEwXTwvdGV4dD48L2c+PC9zdmc+"><script>(function(){
+const root=document.getElementById("gppl-view-27-e73da56f147e22c");if(!root||root.classList.contains("gppl-live"))return;
+const img=root.querySelector("img");const code=new TextDecoder().decode(Uint8Array.from(atob(img.src.split(",")[1]),c=>c.charCodeAt(0)));
+const parsed=new DOMParser().parseFromString(code,"image/svg+xml");if(parsed.querySelector("parsererror"))return;
+const svg=document.importNode(parsed.documentElement,true);
+svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-gppl-view-27-e73da56f147e22c";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
+svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
+img.replaceWith(svg);
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
+const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
+const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
+const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
+const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
+const draw=()=>svg.setAttribute("viewBox",[v.x,v.y,v.w,v.h].join(" "));
+const paint=document.createElement("canvas").getContext("2d",{willReadFrequently:true});const page=new AbortController(),watch=[];
+const theme=()=>{if(!root.isConnected){page.abort();watch.forEach(o=>o.disconnect());return}
+paint.fillStyle=getComputedStyle(root.parentElement).color;paint.fillRect(0,0,1,1);const [r,g,b]=paint.getImageData(0,0,1,1).data;root.classList.toggle("gppl-dark",.299*r+.587*g+.114*b>140)};
+const later=()=>{theme();setTimeout(theme,300)};
+theme();addEventListener("load",later,{signal:page.signal});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",later,{signal:page.signal});
+[document.documentElement,document.body].forEach(e=>{const o=new MutationObserver(later);o.observe(e,{attributes:true});watch.push(o)});
+const bar=()=>{root.classList.remove("gppl-bar");const t=root.querySelector(".gppl-tools").getBoundingClientRect();if(!t.width)return;const hit=(l,o,r,b)=>r>t.left-6&&l<t.right+6&&b>t.top-6&&o<t.bottom+6;
+const covered=e=>{if(!e.dataset.from){const r=e.getBoundingClientRect();return hit(r.left,r.top,r.right,r.bottom)}const m=e.getScreenCTM(),n=e.getTotalLength();for(let i=0;i<=60;i++){const p=e.getPointAtLength(n*i/60).matrixTransform(m);if(hit(p.x,p.y,p.x,p.y))return true}return false};
+if([...svg.querySelectorAll("g[data-node],text,path[data-from]")].some(covered))root.classList.add("gppl-bar")};
+bar();addEventListener("load",bar,{signal:page.signal});
+const width=root.clientWidth,scale=0.7;if(width&&Math.min(width/home.w,height/home.h)<0.45){v={w:width/scale,h:height/scale,x:0,y:home.y};v.x=home.w<v.w?home.x+(home.w-v.w)/2:home.x;draw()}
+const point=(x,y)=>{const m=svg.getScreenCTM().inverse();return{x:x*m.a+m.e,y:y*m.d+m.f}};
+const zoom=(k,p)=>{const w=Math.min(home.w*4,Math.max(Math.min(home.w/20,(root.clientWidth||home.w)/3),v.w*k));k=w/v.w;v={x:p.x-(p.x-v.x)*k,y:p.y-(p.y-v.y)*k,w:w,h:v.h*k};draw()};
+const center=()=>({x:v.x+v.w/2,y:v.y+v.h/2});
+const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,home.y,home.w,home.h].join(" "));s.setAttribute("width",home.w);s.setAttribute("height",home.h);
+s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
+const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
+const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
+root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
+svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
+svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});
+const fingers=new Map();let dragged=false;
+svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);dragged=true;root.classList.add("gppl-drag")});
+svg.addEventListener("pointermove",e=>{const last=fingers.get(e.pointerId);if(!last)return;const now={x:e.clientX,y:e.clientY};
+if(fingers.size===1){const s=svg.getScreenCTM().a;v.x-=(now.x-last.x)/s;v.y-=(now.y-last.y)/s;draw()}
+else{const other=[...fingers].find(([id])=>id!==e.pointerId)[1],far=p=>Math.hypot(p.x-other.x,p.y-other.y);if(far(now)>0)zoom(far(last)/far(now),point((now.x+other.x)/2,(now.y+other.y)/2))}
+fingers.set(e.pointerId,now)});
+const stop=e=>{fingers.delete(e.pointerId);if(!fingers.size){dragged=false;root.classList.remove("gppl-drag")}};svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+const move=(x,y)=>()=>{v.x+=x*v.w/10;v.y+=y*v.h/10;draw()};
+const keys={ArrowLeft:move(-1,0),ArrowRight:move(1,0),ArrowUp:move(0,-1),ArrowDown:move(0,1),"+":act.in,"=":act.in,"-":act.out,"0":act.fit};
+svg.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||!keys[e.key])return;e.preventDefault();e.stopPropagation();keys[e.key]()});
+const note=document.createElement("div");note.className="gppl-note";note.setAttribute("role","status");root.appendChild(note);
+const tell=text=>{note.textContent=text;note.classList.toggle("gppl-on",!!text)};
+svg.querySelectorAll("[data-mark]").forEach(m=>{const text=m.querySelector("title").textContent;m.setAttribute("tabindex","0");m.setAttribute("role","note");m.setAttribute("aria-label",text);
+m.addEventListener("focus",()=>tell(text));m.addEventListener("blur",()=>tell(""));m.addEventListener("pointerup",()=>tell(text))});
+const nodes=svg.querySelectorAll("[data-node]"),edges=svg.querySelectorAll("[data-from]");
+nodes.forEach(n=>{const i=n.dataset.node;
+n.addEventListener("mouseenter",()=>{if(dragged)return;const on=new Set([i]);edges.forEach(e=>{const t=e.dataset.from===i||e.dataset.to===i;e.classList.toggle("gppl-on",t);if(t){on.add(e.dataset.from);on.add(e.dataset.to)}});nodes.forEach(m=>m.classList.toggle("gppl-on",on.has(m.dataset.node)));root.classList.add("gppl-focus")});
+n.addEventListener("mouseleave",()=>root.classList.remove("gppl-focus"))});
+})();
+</script></div><p>We can now read the <code>:created_by</code> extra field for each individual node to see the expression that has created it. To do that we need to call <a href="../../developers_guide/#GraphPPL.get_extra"><code>GraphPPL.get_extra</code></a> on the <a href="../../developers_guide/#GraphPPL.FactorNodeData"><code>GraphPPL.FactorNodeData</code></a> of a node with the <code>:created_by</code> as the key.</p><pre><code class="language-julia hljs">for label in GraphPPL.get_factors(model)
+    nodedata = GraphPPL.get_factor_data(model, label)
+    println(&quot;Node &quot;, label, &quot; has been created by &quot;, GraphPPL.get_extra(nodedata, :created_by))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Node GraphPPL.FactorNodeLabel(1) has been created by x ~ Beta(1, 1)
+Node GraphPPL.FactorNodeLabel(2) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(3) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(4) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(5) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(6) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(7) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(8) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(9) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(10) has been created by y[i] ~ Normal(x, 1)
+Node GraphPPL.FactorNodeLabel(11) has been created by y[i] ~ Normal(x, 1)</code></pre><p>The nodes correctly identify the expressions, which have created them.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../meta_specification/">« Attaching metadata to nodes</a><a class="docs-footer-nextpage" href="../node_tag/">Setting tag of nodes »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 18:12">Thursday 24 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
