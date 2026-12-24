@@ -21,7 +21,7 @@ function mermaid(view::ModelView)
         println(io, "  n", i, left, isempty(text) ? "·" : text, right, ":::", node.kind)
         isempty(node.notes) && return nothing
         println(io, "  t", i, "[\"", join(map(mermaid_escape, filter(!isempty, [note_heading(node); note_lines(node)])), "<br/>"), "\"]:::", node.kind === :factor ? "factortag" : "variabletag")
-        println(io, "  n", i, " -.- t", i)
+        return println(io, "  n", i, " -.- t", i)
     end
     foreach(i -> i in boxed || write_node(i), eachindex(view.nodes))
     for (k, box) in enumerate(boxes)

@@ -138,5 +138,5 @@ function Base.show(io::IO, ::MIME"text/html", view::ModelView)
     id = string("gppl-view-", Threads.atomic_add!(HTML_VIEW_COUNTER, 1), "-", string(hash(view.nodes), base = 16))
     print(io, "<div class=\"gppl-view\" id=\"", id, "\"><style>", HTML_VIEW_STYLE, "</style>")
     print(io, "<img alt=\"The structure of the model\" src=\"data:image/svg+xml;base64,", Base64.base64encode(show, MIME"image/svg+xml"(), view), "\">")
-    print(io, "<script>", replace(HTML_VIEW_CODE, "ID" => id), "</script></div>")
+    return print(io, "<script>", replace(HTML_VIEW_CODE, "ID" => id), "</script></div>")
 end

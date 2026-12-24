@@ -238,7 +238,7 @@ end
     end
 
     models = [
-        simple_model_4_withlength
+        simple_model_4_withlength,
         # simple_model_4_witheachindex,
         # simple_model_4_withsize,
         # simple_model_4_with_firstindex_lastindex,
@@ -755,9 +755,9 @@ end
 
     model =
         create_model(multivariate_lgssm_model_with_several_submodels(mean0 = mean0, cov0 = cov0, A = A, B = B, Q = Q, P = P)) do model, ctx
-            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
-            return (y = y,)
-        end
+        y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, ydata)
+        return (y = y,)
+    end
 
     @test length(collect(GraphPPL.filter_factors(as_node(MvNormal), model))) === 21
     @test length(collect(GraphPPL.filter_factors(as_node(prod), model))) === 20
@@ -941,7 +941,7 @@ end
     using GraphPPL, MacroTools, Static, Distributions
 
     # We use `@isdefined` macro inside the macro generator code to check if the variable is defined
-    # The idea of this test is to double check that `@model` parser and Julia in particular 
+    # The idea of this test is to double check that `@model` parser and Julia in particular
     # does not confuse the undefined `y` variable with the `y` variable defined in the model
     @model function tricky_model_1()
         b ~ Normal(0.0, 1.0)
@@ -968,9 +968,9 @@ end
 
     @model function tricky_model_3()
         yy ~ Normal(0.0, 1.0)
-        # This is technically not allowed in real models 
-        # However we want the `@model` macro to instantiate a different `yy` variable 
-        # and not confuse it with the global `yy`. We "override" `yy` but since its a local 
+        # This is technically not allowed in real models
+        # However we want the `@model` macro to instantiate a different `yy` variable
+        # and not confuse it with the global `yy`. We "override" `yy` but since its a local
         # random variable it should not override the global `yy` which is tested below
         yy = 2
     end
@@ -1096,7 +1096,7 @@ end
     model = create_model(linear_regression_broadcasted()) do model, ctx
         return (
             x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),
-            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, ydata)
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, ydata),
         )
     end
 
@@ -1111,7 +1111,7 @@ end
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
         return (
             x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, MissingCollection()),
-            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, ydata)
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, ydata),
         )
     end
 
@@ -1119,7 +1119,7 @@ end
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
         return (
             x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),
-            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection())
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection()),
         )
     end
 
@@ -1127,7 +1127,7 @@ end
     @test_throws "lazy node label without data attached" create_model(linear_regression_broadcasted()) do model, ctx
         return (
             x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, MissingCollection()),
-            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection())
+            y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :y, MissingCollection()),
         )
     end
 
@@ -1139,7 +1139,7 @@ end
     xdata = [1.0, 0.0, 1.0, 0.0]
 
     model = create_model(beta_bernoulli_broadcasted()) do model, ctx
-        return (; x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata),)
+        return (; x = data_label(model, ctx, VariableNodeCreationOptions(kind = :data, factorized = true), :x, xdata))
     end
 
     @test length(collect(GraphPPL.filter_factors(as_node(Bernoulli), model))) == 4
@@ -1245,8 +1245,8 @@ end
     end
 
     @testset "Test case 2" for modelfn in [
-        complex_ranges_with_begin_end_2, complex_ranges_with_begin_end_3, complex_ranges_with_begin_end_4, complex_ranges_with_begin_end_5
-    ]
+            complex_ranges_with_begin_end_2, complex_ranges_with_begin_end_3, complex_ranges_with_begin_end_4, complex_ranges_with_begin_end_5,
+        ]
         model = create_model(modelfn())
 
         @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 2
@@ -1642,13 +1642,13 @@ end
     end
 
     for modelfn in [
-        simple_model_duplicate_1,
-        simple_model_duplicate_2,
-        simple_model_duplicate_3,
-        simple_model_duplicate_4,
-        simple_model_duplicate_5,
-        simple_model_duplicate_6
-    ]
+            simple_model_duplicate_1,
+            simple_model_duplicate_2,
+            simple_model_duplicate_3,
+            simple_model_duplicate_4,
+            simple_model_duplicate_5,
+            simple_model_duplicate_6,
+        ]
         @test_throws r"Trying to create duplicate edge.*Make sure that all the arguments to the `~` operator are unique.*" create_model(
             modelfn()
         )
@@ -1681,7 +1681,7 @@ end
         end
         accum_C = x[1]
         for i in 2:N
-            # Here `next_C` will be used twice on the second iteration 
+            # Here `next_C` will be used twice on the second iteration
             next_C ~ accum_C + x[i]
             accum_C = next_C
         end

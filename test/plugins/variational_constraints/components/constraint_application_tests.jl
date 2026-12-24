@@ -171,7 +171,7 @@ end
             ResolvedConstraintLHS((ResolvedIndexedVariable(:w, 2:3, context),)),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 2, context),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 3, context),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 3, context),)),
             )
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -182,7 +182,7 @@ end
             ResolvedConstraintLHS((ResolvedIndexedVariable(:w, 4:5, context),)),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 4, context),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 5, context),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 5, context),)),
             )
         )
         @test !GraphPPL.is_applicable(neighbors, constraint)
@@ -200,7 +200,7 @@ end
             ResolvedConstraintLHS((ResolvedIndexedVariable(:w, 2:3, context), ResolvedIndexedVariable(:y, nothing, context))),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, SplittedRange(2, 3), context),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, nothing, context),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, nothing, context),)),
             )
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -211,9 +211,11 @@ end
             ResolvedConstraintLHS((ResolvedIndexedVariable(:w, 2:3, context), ResolvedIndexedVariable(:y, nothing, context))),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, 2, context),)),
-                ResolvedFactorizationConstraintEntry((
-                    ResolvedIndexedVariable(:w, 3, context), ResolvedIndexedVariable(:y, nothing, context)
-                ))
+                ResolvedFactorizationConstraintEntry(
+                    (
+                        ResolvedIndexedVariable(:w, 3, context), ResolvedIndexedVariable(:y, nothing, context),
+                    )
+                ),
             )
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -224,7 +226,7 @@ end
             ResolvedConstraintLHS((ResolvedIndexedVariable(:w, 2:3, context), ResolvedIndexedVariable(:y, nothing, context))),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, CombinedRange(2, 3), context),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, nothing, context),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, nothing, context),)),
             )
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -237,7 +239,7 @@ end
     neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
 
     let constraint = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:x, nothing, context),),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:x, nothing, context),)),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:x, SplittedRange(1, 9), context),)),)
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -250,7 +252,7 @@ end
     neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
 
     let constraint = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:x, nothing, context),),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:x, nothing, context),)),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:x, CombinedRange(1, 9), context),)),)
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -266,7 +268,7 @@ end
     normal_node = GraphPPL.get_factor_node(context, TestUtils.NormalMeanVariance, 6)
     neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),)),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, SplittedRange(1, 10), context),)),)
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -280,7 +282,7 @@ end
     normal_node = GraphPPL.get_factor_node(context, TestUtils.NormalMeanVariance, 6)
     neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),)),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, SplittedRange(1, 10), context),)),)
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -297,7 +299,7 @@ end
     normal_node = last(GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.NormalMeanVariance), model))
     neighbors = GraphPPL.factor_neighbor_data(model, normal_node)
     let constraint = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, context),)),
             (ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, SplittedRange(1, 10), context),)),)
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
@@ -314,32 +316,36 @@ end
     mixture_node = first(GraphPPL.filter_factors(GraphPPL.as_node(TestUtils.Mixture), model))
     neighbors = GraphPPL.factor_neighbor_data(model, mixture_node)
     let constraint = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((
-                ResolvedIndexedVariable(:m1, nothing, context),
-                ResolvedIndexedVariable(:m2, nothing, context),
-                ResolvedIndexedVariable(:m3, nothing, context),
-                ResolvedIndexedVariable(:m4, nothing, context)
-            ),),
+            ResolvedConstraintLHS(
+                (
+                    ResolvedIndexedVariable(:m1, nothing, context),
+                    ResolvedIndexedVariable(:m2, nothing, context),
+                    ResolvedIndexedVariable(:m3, nothing, context),
+                    ResolvedIndexedVariable(:m4, nothing, context),
+                ),
+            ),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:m1, nothing, context),)),
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:m2, nothing, context),)),
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:m3, nothing, context),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:m4, nothing, context),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:m4, nothing, context),)),
             )
         )
         @test GraphPPL.is_applicable(neighbors, constraint)
         @test tupled_contents(GraphPPL.convert_to_bitsets(model, mixture_node, neighbors, constraint)) == tupled_contents(
-            BitSetTuple([
-                collect(1:9),
-                [1, 2, 6, 7, 8, 9],
-                [1, 3, 6, 7, 8, 9],
-                [1, 4, 6, 7, 8, 9],
-                [1, 5, 6, 7, 8, 9],
-                collect(1:9),
-                collect(1:9),
-                collect(1:9),
-                collect(1:9)
-            ])
+            BitSetTuple(
+                [
+                    collect(1:9),
+                    [1, 2, 6, 7, 8, 9],
+                    [1, 3, 6, 7, 8, 9],
+                    [1, 4, 6, 7, 8, 9],
+                    [1, 5, 6, 7, 8, 9],
+                    collect(1:9),
+                    collect(1:9),
+                    collect(1:9),
+                    collect(1:9),
+                ]
+            )
         )
     end
 end
@@ -464,7 +470,7 @@ end
 
     node = GraphPPL.get_factor_node(ctx, TestUtils.NormalMeanVariance, 1)
     constraint_bitset = get_extra(TestUtils.node_data(model, node), VariationalConstraintsFactorizationBitSetKey)
-    # Here it is the mean field because the original model has `x ~ Normal(0, 1)` and `0` and `1` are constants 
+    # Here it is the mean field because the original model has `x ~ Normal(0, 1)` and `0` and `1` are constants
     @test tupled_contents(intersect!(constraint_bitset, mean_field_constraint!(BoundedBitSetTuple(3), 1))) == ((1,), (2,), (3,))
 end
 
@@ -785,17 +791,17 @@ end
             if case === 1
                 return (
                     a = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.35), :a, nothing),
-                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.54), :b, nothing)
+                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.54), :b, nothing),
                 )
             elseif case === 2
                 return (
                     a = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing),
-                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.54), :b, nothing)
+                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :constant, value = 0.54), :b, nothing),
                 )
             elseif case === 3
                 return (
                     a = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :a, nothing),
-                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing)
+                    b = get_or_create!(model, ctx, GraphPPL.VariableNodeCreationOptions(kind = :data, factorized = true), :b, nothing),
                 )
             end
         end

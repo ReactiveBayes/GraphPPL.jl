@@ -28,21 +28,21 @@ edge_data_type(::AbstractGraphStorage{V, F, E}) where {V, F, E} = E
 
 # The functions below have no default. Each storage must implement all of them.
 for (f, args) in (
-    (:add_variable!, (:data,)),
-    (:add_factor!, (:data,)),
-    (:add_edge!, (:variable, :factor, :data)),
-    (:has_edge, (:variable, :factor)),
-    (:get_variable_data, (:label,)),
-    (:get_factor_data, (:label,)),
-    (:get_edge_data, (:variable, :factor)),
-    (:get_variables, ()),
-    (:get_factors, ()),
-    (:variable_neighbors, (:label,)),
-    (:factor_neighbors, (:label,)),
-    (:num_variables, ()),
-    (:num_factors, ()),
-    (:num_edges, ())
-)
+        (:add_variable!, (:data,)),
+        (:add_factor!, (:data,)),
+        (:add_edge!, (:variable, :factor, :data)),
+        (:has_edge, (:variable, :factor)),
+        (:get_variable_data, (:label,)),
+        (:get_factor_data, (:label,)),
+        (:get_edge_data, (:variable, :factor)),
+        (:get_variables, ()),
+        (:get_factors, ()),
+        (:variable_neighbors, (:label,)),
+        (:factor_neighbors, (:label,)),
+        (:num_variables, ()),
+        (:num_factors, ()),
+        (:num_edges, ()),
+    )
     @eval function $f(storage::S, $(args...)) where {S <: AbstractGraphStorage}
         throw(GraphPPLInterfaceNotImplemented($f, S, AbstractGraphStorage))
     end

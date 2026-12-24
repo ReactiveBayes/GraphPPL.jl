@@ -145,8 +145,8 @@ explain_cause(::StackOverflowError, model) = explain_dot()
 
 function explain_dot()
     return :random_variable,
-    "`dot` is ordinary Julia code here, but one of its arguments is a variable of the model and has no value yet.",
-    ["make the result a part of the model with `:=`, for example `z := dot(x, θ)`", "use the expression directly in a statement with `~`"]
+        "`dot` is ordinary Julia code here, but one of its arguments is a variable of the model and has no value yet.",
+        ["make the result a part of the model with `:=`, for example `z := dot(x, θ)`", "use the expression directly in a statement with `~`"]
 end
 
 is_model_variable(x) = x isa Union{VariableRef, VariableNodeLabel, ProxyLabel} || x isa AbstractArray{<:VariableNodeLabel}
@@ -170,30 +170,30 @@ function explain_cause(error::MethodError, model)
         "`", call, "` is ordinary Julia code, but ", subject, " of the model and ", length(names) == 1 ? "has" : "have", " no value yet."
     )
     return :random_variable,
-    message,
-    [
-        string("make the result a part of the model with `:=`, for example `z := ", call, "`"),
-        "use the expression directly in a statement with `~`"
-    ]
+        message,
+        [
+            string("make the result a part of the model with `:=`, for example `z := ", call, "`"),
+            "use the expression directly in a statement with `~`",
+        ]
 end
 
 # Syntax of Julia that calls a function which the code does not show
 explain_syntax(_, texts, names) = nothing
 explain_syntax(::Union{Colon, Type{Colon}}, texts, names) = :random_variable,
-"`$(join(texts, ":"))` is a range, but `$(first(names))` is a variable of the model and has no value yet.",
-["the size of a model cannot be random: use a number, or the size of the data, for example `1:length(y)`"]
+    "`$(join(texts, ":"))` is a range, but `$(first(names))` is a variable of the model and has no value yet.",
+    ["the size of a model cannot be random: use a number, or the size of the data, for example `1:length(y)`"]
 explain_syntax(::typeof(convert), texts, names) = :random_variable,
-"`$(first(names))` is a variable of the model, and an array of numbers cannot store it.",
-["collect the variables in a new array, for example `[$(first(names)), …]`", "or make the elements variables of the model with `~` or `:=`"]
+    "`$(first(names))` is a variable of the model, and an array of numbers cannot store it.",
+    ["collect the variables in a new array, for example `[$(first(names)), …]`", "or make the elements variables of the model with `~` or `:=`"]
 explain_syntax(::typeof(getindex), texts, names) = :random_variable,
-"`$(first(texts))[$(join(texts[2:end], ", "))]` does not exist, because `$(first(texts))` is a single variable.",
-["remove the index, or create the variable with an index, for example `$(first(texts))[1] ~ …`"]
+    "`$(first(texts))[$(join(texts[2:end], ", "))]` does not exist, because `$(first(texts))` is a single variable.",
+    ["remove the index, or create the variable with an index, for example `$(first(texts))[1] ~ …`"]
 
 function explain_cause(error::TypeError, model)
     error.expected === Bool && is_model_variable(error.got) || return nothing
     name = argument_text(model, error.got)
     return :random_variable, "`$name` is used as a condition, but it is a variable of the model and has no value yet.",
-    ["use a constant or an argument of the model in the condition"]
+        ["use a constant or an argument of the model in the condition"]
 end
 
 function call_text(f, arguments)
@@ -234,11 +234,11 @@ function explain_cause(error::BoundsError, model)
         has_first = n > 0 && !isempty(factor_neighbors(model, first(error.a)))
         has_first && return :index, message, ["start the loop later, so that each index is 1 or more", "write separate statements for the elements before that"]
         return :index,
-        message,
-        [
-            "write the statement for the first element before the loop, for example `$name[1] ~ …`",
-            "start the loop at the second element, for example `for t in 2:n`"
-        ]
+            message,
+            [
+                "write the statement for the first element before the loop, for example `$name[1] ~ …`",
+                "start the loop at the second element, for example `for t in 2:n`",
+            ]
     end
     message = string("`", element, "` does not exist yet. At this statement, `", name, "` has ", n == 1 ? "1 element" : "$n elements", ".")
     return :index, message, ["a statement that creates `$element`, for example `$element ~ …`, must come before this statement"]
@@ -391,7 +391,7 @@ function absent_names_text(context::Context, variables)
     known = collect_names!(Set{Symbol}(), context)
     near = [
         string("Did you mean `", nearest_name(name, known), "` in place of `", name, "`?") for
-        name in absent if !isnothing(nearest_name(name, known))
+            name in absent if !isnothing(nearest_name(name, known))
     ]
     return string(join(("`$name`" for name in absent), ", "), ". ", join(near, " "))
 end

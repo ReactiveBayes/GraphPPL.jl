@@ -56,7 +56,7 @@ end
 function test_graph_storage_conformance(S)
     V, F, E = ConformanceVariableData, ConformanceFactorData, ConformanceEdgeData
 
-    @testset "graph storage conformance: $(S)" begin
+    return @testset "graph storage conformance: $(S)" begin
         @testset "S1: empty start" begin
             s = conformance_storage(S)
             @test s isa AbstractGraphStorage

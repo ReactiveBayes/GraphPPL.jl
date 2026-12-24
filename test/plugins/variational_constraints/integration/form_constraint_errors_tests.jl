@@ -30,46 +30,116 @@
     end
 
     # A range of indices
-    range = message(() -> draw(@constraints(begin
-        q(x[1:2]) :: Form()
-    end)), NotImplementedError)
+    range = message(
+        () -> draw(
+            @constraints(
+                begin
+                    q(x[1:2])::Form()
+                end
+            )
+        ), NotImplementedError
+    )
     @test occursin("`q(x[1:2]) :: ...` uses a range of indices, which is not supported yet", range)
     @test occursin("`q(x) :: ...`", range) && occursin("`q(x[1]) :: ...`", range)
-    @test occursin("uses a range", message(() -> draw(@constraints(begin
-        q(x[begin:end]) :: Form()
-    end)), NotImplementedError))
-    @test occursin("`μ(x[1:2]) :: ...` uses a range", message(() -> draw(@constraints(begin
-        μ(x[1:2]) :: Form()
-    end)), NotImplementedError))
-    @test occursin("such as `q(x[2, 1]) :: ...`", message(() -> draw_matrix(@constraints(begin
-        q(x[2, 1:2]) :: Form()
-    end)), NotImplementedError))
+    @test occursin(
+        "uses a range", message(
+            () -> draw(
+                @constraints(
+                    begin
+                        q(x[begin:end])::Form()
+                    end
+                )
+            ), NotImplementedError
+        )
+    )
+    @test occursin(
+        "`μ(x[1:2]) :: ...` uses a range", message(
+            () -> draw(
+                @constraints(
+                    begin
+                        μ(x[1:2])::Form()
+                    end
+                )
+            ), NotImplementedError
+        )
+    )
+    @test occursin(
+        "such as `q(x[2, 1]) :: ...`", message(
+            () -> draw_matrix(
+                @constraints(
+                    begin
+                        q(x[2, 1:2])::Form()
+                    end
+                )
+            ), NotImplementedError
+        )
+    )
 
     # The alternatives of the error work
-    @test notes(draw(@constraints(begin
-        q(x) :: Form()
-    end)), "x[i]") == ["q(x) :: Form()"]
-    @test notes(draw(@constraints(begin
-        q(x[1]) :: Form()
-        q(x[2]) :: Form()
-    end)), "x[i]") == ["q(x) :: Form() (2 of 4)"]
-    @test length(notes(draw_matrix(@constraints(begin
-        q(x[2, 1]) :: Form()
-    end)), "x[i, j]")) == 1
+    @test notes(
+        draw(
+            @constraints(
+                begin
+                    q(x)::Form()
+                end
+            )
+        ), "x[i]"
+    ) == ["q(x) :: Form()"]
+    @test notes(
+        draw(
+            @constraints(
+                begin
+                    q(x[1])::Form()
+                    q(x[2])::Form()
+                end
+            )
+        ), "x[i]"
+    ) == ["q(x) :: Form() (2 of 4)"]
+    @test length(
+        notes(
+            draw_matrix(
+                @constraints(
+                    begin
+                        q(x[2, 1])::Form()
+                    end
+                )
+            ), "x[i, j]"
+        )
+    ) == 1
 
     # More than one variable
-    for text in (message(() -> draw(@constraints(begin
-            q(x, a) :: Form()
-        end)), NotImplementedError), message(() -> draw(@constraints(begin
-            μ(x, a) :: Form()
-        end)), NotImplementedError))
+    for text in (
+            message(
+                () -> draw(
+                    @constraints(
+                        begin
+                            q(x, a)::Form()
+                        end
+                    )
+                ), NotImplementedError
+            ), message(
+                () -> draw(
+                    @constraints(
+                        begin
+                            μ(x, a)::Form()
+                        end
+                    )
+                ), NotImplementedError
+            ),
+        )
         @test occursin("more than one variable, which is not supported yet", text)
         @test occursin("(x) :: ...`", text) && occursin("(a) :: ...`", text)
     end
 
     # A name that is not in the model
-    unknown = message(() -> draw(@constraints(begin
-        q(aa) :: Form()
-    end)), ArgumentError)
+    unknown = message(
+        () -> draw(
+            @constraints(
+                begin
+                    q(aa)::Form()
+                end
+            )
+        ), ArgumentError
+    )
     @test occursin("`q(aa) :: ...` is for a variable that is not in the model", unknown) && occursin("Did you mean `a`", unknown)
 end

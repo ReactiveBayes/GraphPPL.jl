@@ -68,7 +68,7 @@ function unroll(proxy_label::ProxyLabel)
 end
 
 function unroll(proxy_label::ProxyLabel, proxied::ProxyLabel, index, maycreate, liftedindex)
-    # In case of a chain of proxy-labels we should lift the index, that potentially might 
+    # In case of a chain of proxy-labels we should lift the index, that potentially might
     # be used to create a new collection of variables
     liftedindex = lift_index(maycreate, index, liftedindex)
     unrolled = unroll(proxied, proxied.proxied, proxied.index, proxied.maycreate, liftedindex)
@@ -140,4 +140,4 @@ postprocess_return_value(proxy::ProxyLabel) = postprocess_return_value(indexed_l
 function indexed_last end
 
 indexed_last(proxy::ProxyLabel) = checked_getindex(indexed_last(proxy.proxied), proxy.index, proxy.name)
-indexed_last(something)         = something
+indexed_last(something) = something

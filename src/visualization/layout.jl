@@ -104,7 +104,7 @@ function acyclic_links(n, links, order)
             w = links[k][2]
             state[w] == 1 ? (reversed[k] = true) : state[w] == 0 && visit(w)
         end
-        state[v] = 2
+        return state[v] = 2
     end
     foreach(v -> state[v] == 0 && visit(v), order)
     return [reversed[k] ? (b, a) : (a, b) for (k, (a, b)) in enumerate(links)], reversed
@@ -134,6 +134,7 @@ function layout(view::ModelView, node_size, tag_size = node -> (0.0, 0.0))
         length(result.boxes) == length(boxes) && return result
         boxes = result.boxes
     end
+    return
 end
 
 # The width that the name of an input needs next to the names of the other inputs

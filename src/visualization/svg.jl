@@ -12,7 +12,7 @@ const SVG_NODE_STYLE = (
     data = ("#d0d7de", "#1f2328", ""),
     random = ("#ffffff", "#1f2328", ""),
     anonymous = ("#ffffff", "#8d96a0", ""),
-    earlier = ("#ffffff", "#8250df", "5 4")
+    earlier = ("#ffffff", "#8250df", "5 4"),
 )
 # The style of each kind of text: size and color
 # The tag of a factor (its algorithm) and of a variable (its form constraints): fill, stroke, and the radius of the corners
@@ -45,13 +45,13 @@ function svg_tag(io, node::ViewNode, (width, height), x, y, (tx, ty, w, h))
     baseline = ty - h / 2 + 2
     isempty(note_heading(node)) || svg_text(io, tx, baseline += 11, note_heading(node), 9.0, "#57606a")
     foreach(line -> svg_text(io, tx, baseline += 13, line, 10.5, color), note_lines(node))
-    print(io, "</g>")
+    return print(io, "</g>")
 end
 
 function svg_text(io, x, y, text, size, color; anchor = "middle", halo = false)
     print(io, """<text x="$(svg_number(x))" y="$(svg_number(y))" text-anchor="$anchor" font-size="$size" fill="$color\"""")
     halo && print(io, """ stroke="#ffffff" stroke-width="4" paint-order="stroke\"""")
-    print(io, ">", svg_escape(text), "</text>")
+    return print(io, ">", svg_escape(text), "</text>")
 end
 
 # The colors of the areas of the constraints
@@ -102,9 +102,11 @@ function svg_links(view::ModelView, plan::ViewLayout, left, right)
         r = 8.0
         n = svg_number
         start = under ? string("M", n(xa), ",", n(y[a] + sizes[a][2] / 2), "V", n(ya - 4), "Q", n(xa), ",", n(ya), " ", n(xa + side * 4), ",", n(ya)) : string("M", n(xa), ",", n(ya))
-        path = string(start, "H", n(turn - side * r), "Q", n(turn), ",", n(ya), " ", n(turn), ",", n(ya - sign(ya - top) * r),
+        path = string(
+            start, "H", n(turn - side * r), "Q", n(turn), ",", n(ya), " ", n(turn), ",", n(ya - sign(ya - top) * r),
             "V", n(top + sign(ya - top) * r), "Q", n(turn), ",", n(top), " ", n(turn - side * r), ",", n(top), "H", n(above ? xb + side * r : xb),
-            above ? string("Q", n(xb), ",", n(top), " ", n(xb), ",", n(top + r), "V", n(yb)) : "")
+            above ? string("Q", n(xb), ",", n(top), " ", n(xb), ",", n(top + r), "V", n(yb)) : ""
+        )
         (; link, side, text, turn, top, middle = (ya + top) / 2, path)
     end
 end
@@ -153,7 +155,7 @@ end
 function svg_edge_label(io, edge::LayoutEdge)
     (x0, y0), (x1, y1) = edge.points[end - 1], edge.points[end]
     x, y = edge.shape === :right ? ((x0 + x1) / 2 - 2, y1 - 5) : edge.shape === :arc || y1 < y0 ? (x1, y1 + 16) : (x1, y1 - 11)
-    svg_text(io, x, y, edge.edge.interface, 10.0, "#57606a"; halo = true)
+    return svg_text(io, x, y, edge.edge.interface, 10.0, "#57606a"; halo = true)
 end
 
 function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pieces, tag)
@@ -163,7 +165,7 @@ function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pi
     radius = node.kind === :factor ? 4 : height / 2
     function shape(d, opacity)
         print(io, """<rect x="$(n(x - width / 2 + d))" y="$(n(y - height / 2 - d))" width="$(n(width))" height="$(n(height))" rx="$(n(radius))" fill="$fill" stroke="$stroke"$(isempty(color) ? "" : " stroke-width=\"2\"") opacity="$opacity\"""")
-        print(io, isempty(dash) ? "/>" : """ stroke-dasharray="$dash"/>""")
+        return print(io, isempty(dash) ? "/>" : """ stroke-dasharray="$dash"/>""")
     end
     tooltip = isempty(node.code) ? title(node) : node.code
     print(io, "<g data-node=\"", i, "\"><title>", svg_escape(isempty(node.submodel) ? tooltip : string(tooltip, " in ", node.submodel)), "</title>")
@@ -174,6 +176,7 @@ function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pi
         for (r, (text, role)) in enumerate(lines)
             svg_text(io, x, y + 4 + 14 * (r - (length(lines) + 1) / 2), text, SVG_TEXT_STYLE[role]...; halo)
         end
+        return
     end
     node.kind === :anonymous || texts(false)
     if !isempty(pieces)
@@ -182,7 +185,7 @@ function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pi
         print(io, "</g>")
     end
     svg_tag(io, node, (width, height), x, y, tag)
-    print(io, "</g>")
+    return print(io, "</g>")
 end
 
 function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
@@ -253,7 +256,7 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
         severity = first(s for s in (:error, :warning, :info) if any(mark -> mark.severity === s, marks))
         svg_mark(io, SVG_MARK_COLOR[severity], join((mark.text for mark in marks), "\n"), sizes[i], x[i], y[i], view.nodes[i].kind === :factor)
     end
-    print(io, "</svg>")
+    return print(io, "</svg>")
 end
 
 # The color of an edge with its cluster, and whether the variable is alone in its cluster while the factor has other clusters
@@ -274,7 +277,7 @@ function svg_areas(io, view::ModelView, plan::ViewLayout, area, colors)
     line(a, edge) = print(shapes[a], """<path d="$(svg_path(edge))"/>""")
     function block(a, i, pad, radius)
         (w, h) = plan.sizes[i]
-        print(shapes[a], """<rect x="$(n(plan.x[i] - w / 2 - pad))" y="$(n(plan.y[i] - h / 2 - pad))" width="$(n(w + 2pad))" height="$(n(h + 2pad))" rx="$(n(radius))" fill="$(colors[a])" stroke="none"/>""")
+        return print(shapes[a], """<rect x="$(n(plan.x[i] - w / 2 - pad))" y="$(n(plan.y[i] - h / 2 - pad))" width="$(n(w + 2pad))" height="$(n(h + 2pad))" rx="$(n(radius))" fill="$(colors[a])" stroke="none"/>""")
     end
     foreach(((i, a),) -> a == 0 || block(a, i, 10.0, min(24.0, plan.sizes[i][2] / 2 + 10)), enumerate(area))
     for (factor, c) in view.clusters, k in c.clusters
@@ -293,6 +296,7 @@ function svg_areas(io, view::ModelView, plan::ViewLayout, area, colors)
     for (color, shape) in zip(colors, shapes)
         print(io, """<g data-constraints="areas" opacity="0.2" fill="none" stroke="$color" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">""", String(take!(shape)), "</g>")
     end
+    return
 end
 
 # A short line across the arrow, near the factor: the first of `points` is at the factor
@@ -307,7 +311,7 @@ function svg_cut(io, edge::ViewEdge, points, color)
     (s, t) = (-v + 0.35u, u + 0.35v) .* 8
     path = string("M", n(x - s), ",", n(y - t), "L", n(x + s), ",", n(y + t))
     print(io, """<path data-from="$(edge.from)" data-to="$(edge.to)" d="$path" stroke="#ffffff" stroke-width="8"/>""")
-    print(io, """<path data-from="$(edge.from)" data-to="$(edge.to)" d="$path" stroke="$color" stroke-width="2.8" stroke-linecap="round"/>""")
+    return print(io, """<path data-from="$(edge.from)" data-to="$(edge.to)" d="$path" stroke="$color" stroke-width="2.8" stroke-linecap="round"/>""")
 end
 
 # A factor that is cut into its clusters. The pieces have the sequence of the arrows. If a cluster has arrows on both sides of
@@ -358,5 +362,5 @@ function svg_mark(io, color, text, (width, height), x, y, square)
     print(io, """<rect x="$(n(x - w / 2))" y="$(n(y - h / 2))" width="$(n(w))" height="$(n(h))" rx="$(square ? "7" : n(h / 2))" fill="none" stroke="$color" stroke-width="2" pointer-events="none"/>""")
     print(io, "<g data-mark=\"\"><title>", svg_escape(text), """</title><circle cx="$(n(x + w / 2 - 3))" cy="$(n(y - h / 2 + 3))" r="7.5" fill="$color"/>""")
     svg_text(io, x + w / 2 - 3, y - h / 2 + 7, "!", 11.0, "#ffffff")
-    print(io, "</g>")
+    return print(io, "</g>")
 end

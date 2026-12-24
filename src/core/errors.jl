@@ -28,7 +28,7 @@ struct GraphPPLInterfaceNotImplemented{F, T, I} <: Exception
 end
 
 function Base.showerror(io::IO, e::GraphPPLInterfaceNotImplemented{F, T, I}) where {F, T, I}
-    print(
+    return print(
         io,
         "GraphPPLInterfaceNotImplemented: The method '$(e.method_name)' is not implemented for type '$(e.concrete_type)' which should implement the '$(e.interface_type)' interface"
     )

@@ -365,7 +365,7 @@ function components(out::Vector{Vector{Int}})
             index[w] == 0 && visit(w)
             component[w] == 0 && (low[v] = min(low[v], low[w]))
         end
-        if low[v] == index[v]
+        return if low[v] == index[v]
             while true
                 w = pop!(stack)
                 component[w] = v

@@ -69,8 +69,8 @@ function get_or_create!(model::Model, context::Context, options::VariableNodeCre
 end
 
 function get_or_create!(
-    model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, i1::Integer, is::Vararg{Integer, M}
-) where {M}
+        model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, i1::Integer, is::Vararg{Integer, M}
+    ) where {M}
     throw_if_individual_variable(context, name)
     throw_if_vector_variable(context, name)
     index = (i1, is...)
@@ -124,8 +124,8 @@ The collection of variables with the name `name` (a `ResizableArray` of labels).
 - Error if any of the ranges are empty
 """
 function get_or_create!(
-    model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, r1::AbstractRange, rs::Vararg{AbstractRange}
-)
+        model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, r1::AbstractRange, rs::Vararg{AbstractRange}
+    )
     (isempty(r1) || any(isempty, rs)) && error("Empty range is not allowed in the `get_or_create!` function for variable `$(name)`")
     foreach(Iterators.product(r1, rs...)) do i
         get_or_create!(model, context, options, name, i...)

@@ -87,8 +87,8 @@ end
     end
 
     model = GraphPPL.create_model(GraphPPL.with_plugins(some_model(), GraphPPL.PluginsCollection(GraphPPL.MetaPlugin())))
-    ctx   = GraphPPL.get_context(model)
-    node  = TestUtils.node_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
+    ctx = GraphPPL.get_context(model)
+    node = TestUtils.node_data(model, GraphPPL.get_factor_node(ctx, Beta, 1))
 
     @test GraphPPL.get_extra(node, :meta) == "Hello, world!"
 end

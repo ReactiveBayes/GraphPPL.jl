@@ -35,7 +35,7 @@ Base.:(==)(left::VariableRef, right::VariableRef) =
     function Base.:(==)(left::VariableRef, right)
         error(
             "Comparing Factor Graph variable `$left` with a value. This is not possible as the value of `$left` is not known at model construction time. " *
-            "A condition such as `if $left > 0` cannot be a part of a model: use only data and constants in it, or use a mixture or a switch variable."
+                "A condition such as `if $left > 0` cannot be a part of a model: use only data and constants in it, or use a mixture or a switch variable."
         )
     end
     Base.:(==)(left, right::VariableRef) = right == left
@@ -75,14 +75,14 @@ function make_variable_ref(fform::F, model::Model, context::Context, options::Va
 end
 
 function make_variable_ref(::Atomic, model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple)
-    # In the case of `Atomic` variable reference, we always create the variable 
+    # In the case of `Atomic` variable reference, we always create the variable
     # (unless the index is empty, which may happen during broadcasting)
     internal_collection = isempty(index) ? nothing : get_or_create!(model, context, options, name, index...)
     return VariableRef(model, context, options, name, index, nothing, internal_collection)
 end
 
 function make_variable_ref(::Composite, model::Model, context::Context, options::VariableNodeCreationOptions, name::Symbol, index::Tuple)
-    # In the case of `Composite` variable reference, we create it immediatelly only when the variable is instantiated 
+    # In the case of `Composite` variable reference, we create it immediatelly only when the variable is instantiated
     # with indexing operation
     internal_collection = if !all(isnothing, index)
         get_or_create!(model, context, options, name, index...)
@@ -93,14 +93,14 @@ function make_variable_ref(::Composite, model::Model, context::Context, options:
 end
 
 function VariableRef(
-    model::Model,
-    context::Context,
-    options::VariableNodeCreationOptions,
-    name::Symbol,
-    index::Tuple,
-    external_collection = nothing,
-    internal_collection = nothing
-)
+        model::Model,
+        context::Context,
+        options::VariableNodeCreationOptions,
+        name::Symbol,
+        index::Tuple,
+        external_collection = nothing,
+        internal_collection = nothing
+    )
     M = typeof(model)
     C = typeof(context)
     O = typeof(options)
@@ -282,7 +282,7 @@ end
 
 function Base.broadcastable(ref::VariableRef)
     if !isnothing(external_collection(ref))
-        # If we have an underlying collection (e.g. data), we should instantiate all variables at the point of broadcasting 
+        # If we have an underlying collection (e.g. data), we should instantiate all variables at the point of broadcasting
         # in order to support something like `y .~ ` where `y` is a data label
         return collect(
             Iterators.map(I -> checked_getindex(get_or_create!(ref.model, ref.context, ref.options, ref.name, I.I...), I.I, ref.name), CartesianIndices(axes(ref)))

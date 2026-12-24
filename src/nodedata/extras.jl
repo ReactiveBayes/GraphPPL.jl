@@ -50,7 +50,7 @@ end
 
 function Base.showerror(io::IO, e::DuplicateExtraFieldError)
     print(io, "The plugins `", e.first_plugin, "` and `", e.second_plugin, "` both declare the extra field `", e.key, "`. ")
-    print(io, "Each extra field must be declared by one plugin only.")
+    return print(io, "Each extra field must be declared by one plugin only.")
 end
 
 # Merge the declarations of a tuple type of plugins into one schema.
@@ -94,7 +94,7 @@ end
 function Base.showerror(io::IO, e::UndeclaredExtraError)
     fields = e.record <: VariableNodeData ? "variable_fields" : e.record <: FactorNodeData ? "factor_fields" : "edge_fields"
     print(io, "The extra field `", e.key, "` is not declared for `", e.record, "`. ")
-    print(io, "Declare it in a plugin with `GraphPPL.", fields, "(::Type{<:MyPlugin}) = @NamedTuple{", e.key, "::T}`.")
+    return print(io, "Declare it in a plugin with `GraphPPL.", fields, "(::Type{<:MyPlugin}) = @NamedTuple{", e.key, "::T}`.")
 end
 
 struct ExtraAlreadySetError <: Exception
@@ -117,7 +117,7 @@ end
 
 function Base.showerror(io::IO, e::ExtraKeyTypeError)
     print(io, "The extra field `", e.key, "` is declared with the type `", e.declared, "`, ")
-    print(io, "but the key requests the type `", e.requested, "`. The declared type must be a subtype of the requested type.")
+    return print(io, "but the key requests the type `", e.requested, "`. The declared type must be a subtype of the requested type.")
 end
 
 # The slot of the field `K`. Throws `UndeclaredExtraError` if the schema does not declare `K`.

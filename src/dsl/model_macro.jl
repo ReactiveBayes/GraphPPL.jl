@@ -30,22 +30,22 @@ ERROR: Variable name in __parent_options__ ~ Normal(μ, σ) cannot be used as it
 """
 function check_reserved_variable_names_model(e::Expr)
     if any(
-        reserved_name -> MacroTools.inexpr(e, reserved_name),
-        [
-            :(__parent_options__),
-            :(__debug__),
-            :(__model__),
-            :(__context__),
-            :(__parent_context__),
-            :(__lhs_interface__),
-            :(__rhs_interfaces__),
-            :(__interfaces__),
-            :(__n_interfaces__),
-            :(__options__),
-            :(__returnval__),
-            :(__fform__)
-        ]
-    )
+            reserved_name -> MacroTools.inexpr(e, reserved_name),
+            [
+                :(__parent_options__),
+                :(__debug__),
+                :(__model__),
+                :(__context__),
+                :(__parent_context__),
+                :(__lhs_interface__),
+                :(__rhs_interfaces__),
+                :(__interfaces__),
+                :(__n_interfaces__),
+                :(__options__),
+                :(__returnval__),
+                :(__fform__),
+            ]
+        )
         error("Variable name in $(prettify(e)) cannot be used as it is a reserved variable name in the model macro.")
     end
     return e
@@ -82,9 +82,11 @@ end
 
 # For save_expression_in_tilde, we have to walk until we find the tilde syntax once, since we otherwise find tilde syntax twice in the following setting:
 # local x ~ Normal(0, 1)
-what_walk(::typeof(save_expression_in_tilde)) = walk_until_occurrence((
-    :(lhs_ ~ rhs_), :(local lhs_ ~ rhs_), :(lhs_ .~ rhs_), :(local lhs_ .~ rhs_), :(lhs_ := rhs_), :(local lhs_ := rhs_)
-))
+what_walk(::typeof(save_expression_in_tilde)) = walk_until_occurrence(
+    (
+        :(lhs_ ~ rhs_), :(local lhs_ ~ rhs_), :(lhs_ .~ rhs_), :(local lhs_ .~ rhs_), :(lhs_ := rhs_), :(local lhs_ := rhs_),
+    )
+)
 
 """
     get_created_by(options::AbstractArray)
@@ -277,7 +279,7 @@ function convert_to_kwargs_expression(e::Expr)
     end
 end
 
-# This is necessary to ensure that we don't change the `created_by` option as well. 
+# This is necessary to ensure that we don't change the `created_by` option as well.
 what_walk(::typeof(convert_to_kwargs_expression)) = not_created_by
 
 """
@@ -347,9 +349,11 @@ function convert_anonymous_variables(e::Expr)
 end
 
 # This is necessary to ensure that we don't change the `created_by` option as well.
-what_walk(::typeof(convert_anonymous_variables)) = walk_until_occurrence((
-    :(lhs_ ~ rhs_ where {options__}), :(lhs_ .~ rhs_ where {options__})
-))
+what_walk(::typeof(convert_anonymous_variables)) = walk_until_occurrence(
+    (
+        :(lhs_ ~ rhs_ where {options__}), :(lhs_ .~ rhs_ where {options__}),
+    )
+)
 
 """
     add_get_or_create_expression(e::Expr)
@@ -558,11 +562,11 @@ Combines a vector of arguments and a vector of keyword arguments into a single e
 An `Expr` with the combined arguments and keyword arguments.
 """
 combine_args(args::Vector, kwargs::Vector) =
-    if length(args) == 0
-        keyword_expressions_to_named_tuple(kwargs)
-    else
-        :(GraphPPL.MixedArguments($(Expr(:tuple, args...)), $(keyword_expressions_to_named_tuple(kwargs))))
-    end
+if length(args) == 0
+    keyword_expressions_to_named_tuple(kwargs)
+else
+    :(GraphPPL.MixedArguments($(Expr(:tuple, args...)), $(keyword_expressions_to_named_tuple(kwargs))))
+end
 
 """
     combine_args(args::Nothing, kwargs::Nothing)
@@ -642,9 +646,9 @@ GraphPPL.make_node!(
 """
 function convert_tilde_expression(e::Expr)
     if @capture(
-        e,
-        (lhs_ ~ fform_(args__; kwargs__) where {options__}) | (lhs_ ~ fform_(args__) where {options__}) | (lhs_ ~ fform_ where {options__})
-    )
+            e,
+            (lhs_ ~ fform_(args__; kwargs__) where {options__}) | (lhs_ ~ fform_(args__) where {options__}) | (lhs_ ~ fform_ where {options__})
+        )
         args = GraphPPL.proxy_args(combine_args(args, kwargs))
         options = GraphPPL.options_vector_to_named_tuple(options)
         nodesym = gensym(:node)
@@ -808,13 +812,13 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
         first_line(ms_body),
         :(
             function GraphPPL.add_terminated_submodel!(
-                __model__::GraphPPL.Model,
-                __context__::GraphPPL.Context,
-                __options__::GraphPPL.FactorNodeCreationOptions,
-                ::typeof($ms_name),
-                __interfaces__::NamedTuple,
-                ::GraphPPL.StaticInt{$(length(ms_args))}
-            )
+                    __model__::GraphPPL.Model,
+                    __context__::GraphPPL.Context,
+                    __options__::GraphPPL.FactorNodeCreationOptions,
+                    ::typeof($ms_name),
+                    __interfaces__::NamedTuple,
+                    ::GraphPPL.StaticInt{$(length(ms_args))}
+                )
                 $(init_input_arguments...)
                 $ms_body
             end
@@ -823,15 +827,15 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
 
     make_node_function = quote
         function GraphPPL.make_node!(
-            ::GraphPPL.Composite,
-            __model__::GraphPPL.Model,
-            __parent_context__::GraphPPL.Context,
-            __options__::GraphPPL.FactorNodeCreationOptions,
-            ::typeof($ms_name),
-            __lhs_interface__::Union{GraphPPL.VariableNodeLabel, GraphPPL.ProxyLabel, GraphPPL.VariableRef},
-            __rhs_interfaces__::NamedTuple,
-            __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
-        )
+                ::GraphPPL.Composite,
+                __model__::GraphPPL.Model,
+                __parent_context__::GraphPPL.Context,
+                __options__::GraphPPL.FactorNodeCreationOptions,
+                ::typeof($ms_name),
+                __lhs_interface__::Union{GraphPPL.VariableNodeLabel, GraphPPL.ProxyLabel, GraphPPL.VariableRef},
+                __rhs_interfaces__::NamedTuple,
+                __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
+            )
             all(in($(Tuple(ms_arg_names))), keys(__rhs_interfaces__)) ||
                 GraphPPL.throw_submodel_arguments_error($(QuoteNode(ms_name)), $(Tuple(ms_arg_names)), keys(__rhs_interfaces__))
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
@@ -852,15 +856,15 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
 
         # Multi-output: Tuple LHS (positional)
         function GraphPPL.make_node!(
-            ::GraphPPL.Composite,
-            __model__::GraphPPL.Model,
-            __parent_context__::GraphPPL.Context,
-            __options__::GraphPPL.FactorNodeCreationOptions,
-            ::typeof($ms_name),
-            __lhs_interface__::Tuple,
-            __rhs_interfaces__::NamedTuple,
-            __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
-        )
+                ::GraphPPL.Composite,
+                __model__::GraphPPL.Model,
+                __parent_context__::GraphPPL.Context,
+                __options__::GraphPPL.FactorNodeCreationOptions,
+                ::typeof($ms_name),
+                __lhs_interface__::Tuple,
+                __rhs_interfaces__::NamedTuple,
+                __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
+            )
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
             __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __options__, __interfaces__)
             __returnval__ = GraphPPL.add_terminated_submodel!(
@@ -872,15 +876,15 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
 
         # Named-output: NamedTuple LHS (kwarg-style)
         function GraphPPL.make_node!(
-            ::GraphPPL.Composite,
-            __model__::GraphPPL.Model,
-            __parent_context__::GraphPPL.Context,
-            __options__::GraphPPL.FactorNodeCreationOptions,
-            ::typeof($ms_name),
-            __lhs_interface__::NamedTuple,
-            __rhs_interfaces__::NamedTuple,
-            __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
-        )
+                ::GraphPPL.Composite,
+                __model__::GraphPPL.Model,
+                __parent_context__::GraphPPL.Context,
+                __options__::GraphPPL.FactorNodeCreationOptions,
+                ::typeof($ms_name),
+                __lhs_interface__::NamedTuple,
+                __rhs_interfaces__::NamedTuple,
+                __n_interfaces__::GraphPPL.StaticInt{$(length(ms_args))}
+            )
             __interfaces__ = GraphPPL.prepare_interfaces(__model__, $ms_name, __lhs_interface__, __rhs_interfaces__)
             __context__ = GraphPPL.create_child_context(__parent_context__, $ms_name, __options__, __interfaces__)
             __returnval__ = GraphPPL.add_terminated_submodel!(
@@ -893,13 +897,13 @@ function get_make_node_function(model_specification, ms_body, ms_args, ms_name)
         $body_function
 
         function GraphPPL.add_terminated_submodel!(
-            __model__::GraphPPL.Model,
-            __context__::GraphPPL.Context,
-            __options__::GraphPPL.FactorNodeCreationOptions,
-            __fform__::typeof($ms_name),
-            __interfaces__::NamedTuple,
-            any::GraphPPL.StaticInt{N}
-        ) where {N}
+                __model__::GraphPPL.Model,
+                __context__::GraphPPL.Context,
+                __options__::GraphPPL.FactorNodeCreationOptions,
+                __fform__::typeof($ms_name),
+                __interfaces__::NamedTuple,
+                any::GraphPPL.StaticInt{N}
+            ) where {N}
             GraphPPL.throw_arguments_error($(QuoteNode(ms_name)), $(Tuple(ms_arg_names)), keys(__interfaces__))
         end
 
@@ -986,11 +990,17 @@ The function that translates the `model_specification` code into a Julia compati
 This function must be used within the `@model` macro.
 """
 function model_macro_interior(strategy_type, model_specification)
-    @capture(model_specification, (function ms_name_(ms_args__; ms_kwargs__)
-        ms_body_
-    end) | (function ms_name_(ms_args__)
-        ms_body_
-    end)) || error("Model specification language requires full function definition")
+    @capture(
+        model_specification, (
+            function ms_name_(ms_args__; ms_kwargs__)
+                ms_body_
+            end
+        ) | (
+            function ms_name_(ms_args__)
+                ms_body_
+            end
+        )
+    ) || error("Model specification language requires full function definition")
 
     num_interfaces = Base.length(ms_args)
     if !isnothing(ms_kwargs) && length(ms_kwargs) > 0

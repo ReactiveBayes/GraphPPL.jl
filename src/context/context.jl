@@ -170,9 +170,9 @@ With `index` (`nothing`, an integer, or a tuple of integers): `true` if the vari
 """
 function has_variable(context::Context, name::Symbol)
     return haskey(context.individual_variables, name) ||
-           haskey(context.vector_variables, name) ||
-           haskey(context.tensor_variables, name) ||
-           haskey(context.proxies, name)
+        haskey(context.vector_variables, name) ||
+        haskey(context.tensor_variables, name) ||
+        haskey(context.proxies, name)
 end
 
 has_variable(context::Context, name::Symbol, ::Nothing) = haskey(context.individual_variables, name) || haskey(context.proxies, name)
@@ -330,7 +330,7 @@ get_child(context::Context, fform, index::Integer) = get_child(context, FactorID
 function Base.show(io::IO, mime::MIME"text/plain", context::Context)
     iscompact = get(io, :compact, false)::Bool
 
-    if iscompact
+    return if iscompact
         print(io, "Context(", get_short_name(context), " | ")
         nvariables =
             length(context.individual_variables) +

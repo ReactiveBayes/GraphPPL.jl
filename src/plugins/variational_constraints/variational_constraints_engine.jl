@@ -61,13 +61,13 @@ __factorization_specification_resolve_index(index::Any, collection::VariableNode
 __factorization_specification_resolve_index(index::Nothing, collection::VariableNodeLabel, name) = nothing
 __factorization_specification_resolve_index(index::Nothing, collection::AbstractArray{<:VariableNodeLabel}, name) = nothing
 __factorization_specification_resolve_index(index::Integer, collection::AbstractArray{<:VariableNodeLabel}, name) =
-    if (firstindex(collection) <= index <= lastindex(collection))
-        index
-    else
-        error(
-            "Index out of bounds happened during indices resolution in factorization constraints. Attempt to access collection $(collection) of variable $(name) at index [$(index)]."
-        )
-    end
+if (firstindex(collection) <= index <= lastindex(collection))
+    index
+else
+    error(
+        "Index out of bounds happened during indices resolution in factorization constraints. Attempt to access collection $(collection) of variable $(name) at index [$(index)]."
+    )
+end
 __factorization_specification_resolve_index(index::FunctionalIndex, collection::AbstractArray{<:VariableNodeLabel}, name) = __factorization_specification_resolve_index(
     index(collection)::Integer, collection, name
 )::Integer
@@ -114,10 +114,10 @@ Base.:(*)(left::FactorizationConstraintEntry, right::FactorizationConstraintEntr
 Base.:(*)(left::NTuple{N, FactorizationConstraintEntry} where {N}, right::FactorizationConstraintEntry) = (left..., right)
 Base.:(*)(left::FactorizationConstraintEntry, right::NTuple{N, FactorizationConstraintEntry} where {N}) = (left, right...)
 Base.:(*)(left::NTuple{N, FactorizationConstraintEntry} where {N}, right::NTuple{N, FactorizationConstraintEntry} where {N}) = (
-    left..., right...
+    left..., right...,
 )
 
-# Because of a parsing issue, q(x)(q(y)) is not parsed as q(x) * q(y), but as (q(x))(q(y)) (function call). So we implement the function call as multiplication. 
+# Because of a parsing issue, q(x)(q(y)) is not parsed as q(x) * q(y), but as (q(x))(q(y)) (function call). So we implement the function call as multiplication.
 (left::FactorizationConstraintEntry)(right::FactorizationConstraintEntry) = left * right
 (left::NTuple{N, FactorizationConstraintEntry} where {N})(right::FactorizationConstraintEntry) = left * right
 (left::NTuple{N, FactorizationConstraintEntry} where {N})(right::NTuple{M, FactorizationConstraintEntry} where {M}) = left * right
@@ -126,7 +126,7 @@ Base.:(*)(left::NTuple{N, FactorizationConstraintEntry} where {N}, right::NTuple
 function Base.show(io::IO, constraint_entry::FactorizationConstraintEntry)
     print(io, "q(")
     print(io, join(constraint_entry.entries, ", "))
-    print(io, ")")
+    return print(io, ")")
 end
 
 Base.iterate(e::FactorizationConstraintEntry, state::Int = 1) = iterate(e.entries, state)
@@ -164,8 +164,8 @@ function factorization_split(left::FactorizationConstraintEntry, right::NTuple{N
 end
 
 function factorization_split(
-    left::NTuple{N, FactorizationConstraintEntry} where {N}, right::NTuple{N, FactorizationConstraintEntry} where {N}
-)
+        left::NTuple{N, FactorizationConstraintEntry} where {N}, right::NTuple{N, FactorizationConstraintEntry} where {N}
+    )
     left_last = last(left)
     right_first = first(right)
     entry = factorization_split(left_last, right_first)
@@ -214,14 +214,14 @@ function Base.show(io::IO, constraint::FactorizationConstraint{V, F} where {V, F
     print(io, "q(")
     print(io, join(get_variables(constraint), ", "))
     print(io, ") = ")
-    print(io, join(get_constraint(constraint), ""))
+    return print(io, join(get_constraint(constraint), ""))
 end
 
 function Base.show(io::IO, constraint::FactorizationConstraint{V, F} where {V, F})
     print(io, "q(")
     print(io, join(get_variables(constraint), ", "))
     print(io, ") = ")
-    print(io, get_constraint(constraint))
+    return print(io, get_constraint(constraint))
 end
 
 """
@@ -296,7 +296,7 @@ end
 SpecificSubModelConstraints(submodel::FactorID) = SpecificSubModelConstraints(submodel, Constraints())
 
 function Base.show(io::IO, constraint::Union{SpecificSubModelConstraints, GeneralSubModelConstraints})
-    print(
+    return print(
         IOContext(io, (:indent => get(io, :indent, 0) + 2), (:head => false)),
         "q(",
         get_submodel(constraint),
@@ -362,6 +362,7 @@ function Base.show(io::IO, c::Constraints)
         print(io, constraint)
         print(io, "\n")
     end
+    return
 end
 
 # These methods do not specialize on the constraint: each number of variables makes a new type
@@ -392,7 +393,7 @@ function Base.push!(c::Constraints, constraint::GeneralSubModelConstraints)
             "Cannot add $(constraint) to constraint set as constraints are already specified for submodels of type $(get_submodel(constraint))."
         )
     end
-    general_submodel_constraints(c)[get_submodel(constraint)] = constraint
+    return general_submodel_constraints(c)[get_submodel(constraint)] = constraint
 end
 
 function Base.push!(c::Constraints, constraint::SpecificSubModelConstraints)
@@ -401,7 +402,7 @@ function Base.push!(c::Constraints, constraint::SpecificSubModelConstraints)
             "Cannot add $(constraint) to $(c) to constraint set as constraints are already specified for submodel $(get_submodel(constraint))."
         )
     end
-    specific_submodel_constraints(c)[get_submodel(constraint)] = constraint
+    return specific_submodel_constraints(c)[get_submodel(constraint)] = constraint
 end
 
 Base.:(==)(left::Constraints, right::Constraints) =
@@ -411,13 +412,15 @@ Base.:(==)(left::Constraints, right::Constraints) =
     left.general_submodel_constraints == right.general_submodel_constraints &&
     left.specific_submodel_constraints == right.specific_submodel_constraints
 
-get_constraints(c::Constraints) = Iterators.flatten((
-    factorization_constraints(c),
-    marginal_form_constraints(c),
-    message_form_constraints(c),
-    values(general_submodel_constraints(c)),
-    values(specific_submodel_constraints(c))
-))
+get_constraints(c::Constraints) = Iterators.flatten(
+    (
+        factorization_constraints(c),
+        marginal_form_constraints(c),
+        message_form_constraints(c),
+        values(general_submodel_constraints(c)),
+        values(specific_submodel_constraints(c)),
+    )
+)
 
 Base.push!(c_set::GeneralSubModelConstraints, c) = push!(get_constraint(c_set), c)
 Base.push!(c_set::SpecificSubModelConstraints, c) = push!(get_constraint(c_set), c)
@@ -449,7 +452,7 @@ end
 
 # Is the variable at the index `i` a part of `var`, for a variable with the name and the context of `var`?
 contains_index(::ResolvedIndexedVariable{Nothing}, i) = true
-contains_index(var::ResolvedIndexedVariable{<:Union{Int, NTuple{N, Int} where N}}, i::Union{Int, Nothing}) = get_index(var) == i
+contains_index(var::ResolvedIndexedVariable{<:Union{Int, NTuple{N, Int} where {N}}}, i::Union{Int, Nothing}) = get_index(var) == i
 contains_index(var::ResolvedIndexedVariable{<:Union{SplittedRange, CombinedRange, UnitRange}}, i::Int) = i ∈ get_index(var)
 contains_index(var::ResolvedIndexedVariable{<:Union{SplittedRange, CombinedRange, UnitRange}}, ::Nothing) = false
 contains_index(var::ResolvedIndexedVariable{<:Union{Int, Tuple, SplittedRange, CombinedRange, UnitRange}}, i::NTuple{N, Int}) where {N} =
@@ -526,7 +529,7 @@ end
 
 function Base.push!(stack::ConstraintStack, constraint::Any, context::Context)
     push!(stack.constraints, constraint)
-    if haskey(context_counts(stack), context)
+    return if haskey(context_counts(stack), context)
         context_counts(stack)[context] += 1
     else
         context_counts(stack)[context] = 1
@@ -583,6 +586,7 @@ function materialize_constraints!(model::Model)
     for node in get_factors(model)
         materialize_constraints!(model, node)
     end
+    return
 end
 
 # The node data of the variables of a factor node, in the sequence of the edges (4.9 `neighbor_data(properties)`)
@@ -805,9 +809,11 @@ function resolve(model::Model, context::Context, constraint::FactorizationConstr
     end
     lhs = map(variable -> resolve(model, context, variable), vfiltered)
     rhs = map(
-        variable -> ResolvedFactorizationConstraintEntry((
-            resolve(model, context, unroll_no_create(get_variable(context, get_name(variable))), MeanField()),
-        )),
+        variable -> ResolvedFactorizationConstraintEntry(
+            (
+                resolve(model, context, unroll_no_create(get_variable(context, get_name(variable))), MeanField()),
+            )
+        ),
         vfiltered
     )
     return ResolvedFactorizationConstraint(ResolvedConstraintLHS(lhs), rhs)
@@ -865,7 +871,7 @@ function is_decoupled_one_linked(links, unlinked::VariableNodeData, constraint::
     if allequal
         return result
     else
-        # Perhaps, this is possible to resolve automatically, but that would required 
+        # Perhaps, this is possible to resolve automatically, but that would required
         # quite some difficult graph traversal logic, so for now we just throw an error
         throw(UnresolvableFactorizationConstraintError(unnamed_expression_text(links, constraint)))
     end
@@ -904,7 +910,7 @@ function is_decoupled(var::VariableNodeData, entry::ResolvedFactorizationConstra
     return all(map(entryvar -> var ∉ entryvar || __is_splitted_range(entryvar), entry.variables))
 end
 
-# In comparison to the standard `allequal` also supports `f -> Bool` 
+# In comparison to the standard `allequal` also supports `f -> Bool`
 # and returns the result of the very first invocation
 # throws an error if the itr is empty
 function lazy_bool_all_equal(f, itr)::Tuple{Bool, Bool}
@@ -991,6 +997,7 @@ function apply_constraints!(model::Model, context::Context, marginal_constraint:
             set_extra!(data, VariationalConstraintsMarginalFormConstraintKey, get_constraint(marginal_constraint))
         end
     end
+    return
 end
 
 function apply_constraints!(model::Model, context::Context, message_constraint::MessageFormConstraint)
@@ -1005,6 +1012,7 @@ function apply_constraints!(model::Model, context::Context, message_constraint::
             set_extra!(data, VariationalConstraintsMessagesFormConstraintKey, get_constraint(message_constraint))
         end
     end
+    return
 end
 
 function apply_constraints!(model::Model, context::Context, constraints)
@@ -1018,6 +1026,7 @@ function apply_constraints!(model::Model, ::Context, ::MeanField, ::ConstraintSt
         constraint_bitset = get_extra(get_factor_data(model, node), VariationalConstraintsFactorizationBitSetKey)
         mean_field_constraint!(constraint_bitset)
     end
+    return
 end
 
 function apply_constraints!(model::Model, context::Context, constraint_set::Constraints, stack::ConstraintStack)
@@ -1046,6 +1055,7 @@ function apply_constraints!(model::Model, context::Context, constraint_set::Cons
     while pop!(stack, context)
         continue
     end
+    return
 end
 
 function apply_constraints!(model::Model, node::FactorNodeLabel, constraint::ResolvedFactorizationConstraint)

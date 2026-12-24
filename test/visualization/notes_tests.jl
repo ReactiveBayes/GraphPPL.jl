@@ -21,9 +21,9 @@
     @test !occursin("data-tag", svg(plain)) && !occursin("tag", mermaid(plain))
 
     constraints = @constraints begin
-        q(x) :: Projection(Normal)
-        q(τ) :: Projection(Gamma) :: Dirac
-        μ(τ) :: Projection(Gamma)
+        q(x)::Projection(Normal)
+        q(τ)::Projection(Gamma)::Dirac
+        μ(τ)::Projection(Gamma)
     end
     view = visualize(walk(); constraints, y = rand(5))
     @test notes(view, "x[t]") == ["q(x) :: Projection(Normal)"] == notes(view, "x[1]")
@@ -38,7 +38,7 @@
 
     # A form that only one step has
     constraints = @constraints begin
-        q(x[3]) :: Projection(Normal)
+        q(x[3])::Projection(Normal)
     end
     view = visualize(walk(); constraints, y = rand(5))
     @test notes(view, "x[t]") == ["q(x) :: Projection(Normal) (1 of 4)"]
@@ -106,12 +106,12 @@ end
         f::F
     end
     module Inner
-        struct Rule end
+    struct Rule end
     end
     @test note_text(Method(1.0, sin)) == "Method(1.0, sin)"
     @test note_text(Method(Method(1, 2), Inner.Rule())) == "Method(Method(1, 2), Rule())"
     @test note_text(Method(1, x -> x)) == "Method(1, f)"
-    @test note_text(Method("a long text " ^ 10, 1)) == "Method(…)"
+    @test note_text(Method("a long text "^10, 1)) == "Method(…)"
     @test length(note_detail(Method(rand(1000, 1000), 1))) <= 400
     @test note_text((Inner.Rule(), Method(1, 2))) == "Rule() :: Method(1, 2)"
 end

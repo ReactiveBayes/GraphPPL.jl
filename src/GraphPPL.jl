@@ -130,7 +130,7 @@ end
 include("precompile.jl")
 
 function __init__()
-    if isdefined(Base.Experimental, :register_error_hint)
+    return if isdefined(Base.Experimental, :register_error_hint)
         Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, kwargs
             if any(x -> x <: VariableRef, argtypes)
                 print(io, "\nOne of the arguments to ")
@@ -143,7 +143,7 @@ function __init__()
             end
             # Save and load are in the JLD2 extension (decision 0008)
             if (exc.f === savegraph || exc.f === loadgraph) && any(x -> x <: Model || x == Type{Model}, argtypes) &&
-                isnothing(Base.get_extension(GraphPPL, :GraphPPLJLD2Ext))
+                    isnothing(Base.get_extension(GraphPPL, :GraphPPLJLD2Ext))
                 print(io, "\nTo save or load a GraphPPL model, load JLD2 first: ")
                 printstyled(io, "`using JLD2`", color = :cyan)
                 print(io, ".")

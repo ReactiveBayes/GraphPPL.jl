@@ -4,12 +4,12 @@
     using Distributions
 
     failure(generator) =
-        try
-            create_model(generator)
-            nothing
-        catch error
-            error
-        end
+    try
+        create_model(generator)
+        nothing
+    catch error
+        error
+    end
 
     @model function arithmetic()
         μ ~ Normal(0.0, 1.0)
@@ -65,7 +65,7 @@
             "`μ + 1` is ordinary Julia code, but `μ` is a variable",
             "z := μ + 1",
             "z = μ + 1",
-            MethodError
+            MethodError,
         ),
         (ordinary_function(), :random_variable, "ordinary_function", "`exp(x[2])`", ":= exp(x[2])", "z = exp(x[2])", MethodError),
         (
@@ -75,7 +75,7 @@
             "`x[0]` does not exist, because the first index is 1",
             "x[1] ~",
             "x[i] ~ Normal(x[i - 1], 1.0)",
-            BoundsError
+            BoundsError,
         ),
         (
             not_created(),
@@ -84,7 +84,7 @@
             "`x[2]` does not exist yet. At this statement, `x` has 1 element",
             "x[2] ~",
             "w[i] ~ Normal(x[i], 1.0)",
-            BoundsError
+            BoundsError,
         ),
         (typo(), :name, "typo", "`temprature` does not exist", "`temperature`", "x ~ Normal(temprature, 1.0)", UndefVarError),
         (
@@ -94,9 +94,9 @@
             "`Bernouli` does not exist",
             "`Bernoulli`",
             "x ~ Bernouli(0.5)",
-            UndefVarError
+            UndefVarError,
         ),
-        (outer(), :random_variable, "inner", "`2 * in` is ordinary Julia code", ":= 2 * in", "w = 2 * in", MethodError)
+        (outer(), :random_variable, "inner", "`2 * in` is ordinary Julia code", ":= 2 * in", "w = 2 * in", MethodError),
     ]
     for (generator, kind, model, message, advice, line, cause) in cases
         error = failure(generator)
@@ -148,13 +148,13 @@ end
         y ~ Normal(0.0, sigma)
     end
     message(; arguments...) =
-        try
-            create_model(measurement(; arguments...))
-            ""
-        catch error
-            @test error isa ModelError && error.kind === :arguments
-            sprint(showerror, error)
-        end
+    try
+        create_model(measurement(; arguments...))
+        ""
+    catch error
+        @test error isa ModelError && error.kind === :arguments
+        sprint(showerror, error)
+    end
     text = message(sigma = 1.0, x = 2.0)
     @test occursin("`y` has no value, and there is no argument `x`", text) && occursin("use the name `y` in place of `x`", text)
     text = message(sigm = 1.0)
@@ -383,11 +383,11 @@ end
         y ~ sees_nothing(input = a)
     end
     for (model, part) in (
-        (wrong_name(), "use the name `input` in place of `inpu`"),
-        (extra(), "there is no argument `other`"),
-        (none(), "only one argument can be the variable on the left side"),
-        (parent_name(), "a submodel does not see it")
-    )
+            (wrong_name(), "use the name `input` in place of `inpu`"),
+            (extra(), "there is no argument `other`"),
+            (none(), "only one argument can be the variable on the left side"),
+            (parent_name(), "a submodel does not see it"),
+        )
         error = try
             TestUtils.with_data(model; y = 1.0)
         catch e

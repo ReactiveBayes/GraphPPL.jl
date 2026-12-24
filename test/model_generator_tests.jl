@@ -239,12 +239,12 @@ end
     end
 
     @test GraphPPL.get_source(beta_bernoulli(y = 1)) === """
-    function beta_bernoulli(y)
-        θ ~ Beta(1, 1)
-        for i = eachindex(y)
-            y[i] ~ Bernoulli(θ)
-        end
-    end"""
+        function beta_bernoulli(y)
+            θ ~ Beta(1, 1)
+            for i = eachindex(y)
+                y[i] ~ Bernoulli(θ)
+            end
+        end"""
 end
 
 @testitem "source code retrieval from ModelGenerator #2" begin
@@ -308,12 +308,12 @@ end
     end
 
     @test GraphPPL.get_source(beta_bernoulli()) === """
-    function beta_bernoulli(y)
-        θ ~ Beta(1, 1)
-        for i = eachindex(y)
-            y[i] ~ Bernoulli(θ)
-        end
-    end"""
+        function beta_bernoulli(y)
+            θ ~ Beta(1, 1)
+            for i = eachindex(y)
+                y[i] ~ Bernoulli(θ)
+            end
+        end"""
 end
 
 @testitem "with_storage: the model gets the storage kind of the generator" setup = [TestUtils] begin

@@ -247,7 +247,7 @@ end
     end
     TestUtils.@test_expression_generating apply_pipeline(input, replace_begin_end) output
 
-    # Test 4: replace_begin_end with composite index 
+    # Test 4: replace_begin_end with composite index
     input = quote
         q(x) = q(x[begin + 1])q(x[end - 1])q(x[1])q(x[end])
     end
@@ -627,7 +627,7 @@ end
             GraphPPL.FactorizationConstraint(
                 (GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing)),
                 GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:x, nothing),)) *
-                GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:y, nothing),))
+                    GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:y, nothing),))
             )
         )
     end
@@ -642,7 +642,7 @@ end
             __constraints__,
             GraphPPL.FactorizationConstraint(
                 (GraphPPL.IndexedVariable(:x, nothing),),
-                GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:x, nothing),),)
+                GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:x, nothing),))
             )
         )
     end
@@ -673,11 +673,13 @@ end
                             (
                                 GraphPPL.IndexedVariable(:w, nothing),
                                 GraphPPL.IndexedVariable(:a, nothing),
-                                GraphPPL.IndexedVariable(:b, nothing)
+                                GraphPPL.IndexedVariable(:b, nothing),
                             ),
-                            GraphPPL.FactorizationConstraintEntry((
-                                GraphPPL.IndexedVariable(:a, nothing), GraphPPL.IndexedVariable(:b, nothing)
-                            )) * GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:w, nothing),),)
+                            GraphPPL.FactorizationConstraintEntry(
+                                (
+                                    GraphPPL.IndexedVariable(:a, nothing), GraphPPL.IndexedVariable(:b, nothing),
+                                )
+                            ) * GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:w, nothing),))
                         )
                     )
                     push!(__outer_constraints__, __constraints__)
@@ -724,8 +726,8 @@ end
             (GraphPPL.IndexedVariable(:x, nothing), GraphPPL.IndexedVariable(:y, nothing), GraphPPL.IndexedVariable(:z, nothing))
         @test GraphPPL.get_constraint(c) ==
             GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:x, nothing),)) *
-              GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:y, nothing),)) *
-              GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:z, nothing),))
+            GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:y, nothing),)) *
+            GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:z, nothing),))
     end
 
     constraints = @constraints begin
@@ -737,19 +739,23 @@ end
         GraphPPL.IndexedVariable(:z, nothing),
         GraphPPL.IndexedVariable(:s, nothing),
         GraphPPL.IndexedVariable(:m, nothing),
-        GraphPPL.IndexedVariable(:p, nothing)
+        GraphPPL.IndexedVariable(:p, nothing),
     )
     @test GraphPPL.get_constraint(con) ==
         GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:z, nothing),)) *
-          GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:s, nothing),)) *
-          GraphPPL.FactorizationConstraintEntry((
-              GraphPPL.IndexedVariable(
-                  :m, GraphPPL.SplittedRange(GraphPPL.FunctionalIndex{:begin}(firstindex), GraphPPL.FunctionalIndex{:end}(lastindex))
-              ),
-          )) *
-          GraphPPL.FactorizationConstraintEntry((
-              GraphPPL.IndexedVariable(
-                  :p, GraphPPL.SplittedRange(GraphPPL.FunctionalIndex{:begin}(firstindex), GraphPPL.FunctionalIndex{:end}(lastindex))
-              ),
-          ))
+        GraphPPL.FactorizationConstraintEntry((GraphPPL.IndexedVariable(:s, nothing),)) *
+        GraphPPL.FactorizationConstraintEntry(
+        (
+            GraphPPL.IndexedVariable(
+                :m, GraphPPL.SplittedRange(GraphPPL.FunctionalIndex{:begin}(firstindex), GraphPPL.FunctionalIndex{:end}(lastindex))
+            ),
+        )
+    ) *
+        GraphPPL.FactorizationConstraintEntry(
+        (
+            GraphPPL.IndexedVariable(
+                :p, GraphPPL.SplittedRange(GraphPPL.FunctionalIndex{:begin}(firstindex), GraphPPL.FunctionalIndex{:end}(lastindex))
+            ),
+        )
+    )
 end

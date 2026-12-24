@@ -73,6 +73,7 @@ function attach_factorization_bitsets!(model::Model)
             BoundedBitSetTuple(trues(number_of_neighbours, number_of_neighbours))
         )
     end
+    return
 end
 
 # The type of the model holds the types of its plugins. With `VariationalConstraintsPlugin{Any}(constraints)`, models with

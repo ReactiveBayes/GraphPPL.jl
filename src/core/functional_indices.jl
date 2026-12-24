@@ -54,7 +54,7 @@ function Base.show(io::IO, index::FunctionalIndex{R, F}) where {R, F}
     print(io, "(")
     print(io, R)
     __functional_index_print(io, index.f)
-    print(io, ")")
+    return print(io, ")")
 end
 
 """
@@ -95,5 +95,5 @@ Base.getindex(collection::AbstractArray, range::FunctionalRange{L, R}) where {L 
     collection[range.left(collection):range.right(collection)]
 
 function Base.show(io::IO, range::FunctionalRange)
-    print(io, range.left, ":", range.right)
+    return print(io, range.left, ":", range.right)
 end

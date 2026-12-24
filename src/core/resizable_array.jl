@@ -193,7 +193,7 @@ end
 function Base.show(io::IO, array::ResizableArray{T, V, N}) where {T, V, N}
     print(io, "ResizableArray{$T,$N}(")
     show(io, array.data)
-    print(io, ")")
+    return print(io, ")")
 end
 
 function vec(array::ResizableArray{T, V, N}) where {T, V, N}
@@ -221,7 +221,7 @@ function __resizable_array_checked_getindex(array::ResizableArray, index::Cartes
 end
 
 function Base.iterate(array::ResizableArray)
-    # We want to emulate the same iteration protocol as for the `Array` structure 
+    # We want to emulate the same iteration protocol as for the `Array` structure
     # which iterates over the last dimension first
     indx = CartesianIndices(size(array))
     piterate = iterate(indx)
@@ -304,6 +304,7 @@ function Base.first(array::ResizableArray{T, V, N}) where {T, V, N}
             return array[index.I...]
         end
     end
+    return
 end
 
 function first_with_index(array::ResizableArray{T, V, N}) where {T, V, N}
@@ -312,6 +313,7 @@ function first_with_index(array::ResizableArray{T, V, N}) where {T, V, N}
             return (index, array[index.I...])
         end
     end
+    return
 end
 
 function last_with_index(array::ResizableArray{T, V, N}) where {T, V, N}
@@ -320,4 +322,5 @@ function last_with_index(array::ResizableArray{T, V, N}) where {T, V, N}
             return (CartesianIndex(reverse(index.I)), array[reverse(index.I)...])
         end
     end
+    return
 end

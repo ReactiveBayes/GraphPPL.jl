@@ -17,8 +17,8 @@ Returns:
 function add_atomic_factor_node! end
 
 function add_atomic_factor_node!(
-    model::Model, context::Context, options::FactorNodeCreationOptions, fform::F
-) where {F}
+        model::Model, context::Context, options::FactorNodeCreationOptions, fform::F
+    ) where {F}
     nodedata = new_factor_data(model, context, fform)
     label = add_factor!(model, nodedata, options)
     add_factor_node!(context, fform, label)
@@ -33,20 +33,20 @@ A collection gets one edge for each element, with the indices 1, 2, ... Each edg
 `add_edge!(model, variable, factor, data)` (invariants M1 and M4). In 4.9 this function was the `add_edge!` method with the factor first.
 """
 function connect_interface!(
-    model::Model,
-    factor_node_id::FactorNodeLabel,
-    variable_node_id::Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef},
-    interface_name::Symbol
-)
+        model::Model,
+        factor_node_id::FactorNodeLabel,
+        variable_node_id::Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef},
+        interface_name::Symbol
+    )
     return connect_interface!(model, factor_node_id, variable_node_id, interface_name, nothing)
 end
 
 function connect_interface!(
-    model::Model,
-    factor_node_id::FactorNodeLabel,
-    variable_node_id::Union{AbstractArray, Tuple, NamedTuple},
-    interface_name::Symbol
-)
+        model::Model,
+        factor_node_id::FactorNodeLabel,
+        variable_node_id::Union{AbstractArray, Tuple, NamedTuple},
+        interface_name::Symbol
+    )
     return connect_interface!(model, factor_node_id, variable_node_id, interface_name, 1)
 end
 
@@ -59,8 +59,8 @@ connect_interface!(
 ) = connect_interface!(model, factor_node_id, unroll(variable_node_id), interface_name, index)
 
 function connect_interface!(
-    model::Model, factor_node_id::FactorNodeLabel, variable_node_id::VariableNodeLabel, interface_name::Symbol, index
-)
+        model::Model, factor_node_id::FactorNodeLabel, variable_node_id::VariableNodeLabel, interface_name::Symbol, index
+    )
     edgedata = new_edge_data(model, interface_name, index)
     # The model throws an error for a duplicate edge (invariant M4).
     add_edge!(model, variable_node_id, factor_node_id, edgedata)
@@ -68,18 +68,19 @@ function connect_interface!(
 end
 
 function connect_interface!(
-    model::Model,
-    factor_node_id::FactorNodeLabel,
-    variable_nodes::Union{AbstractArray, Tuple, NamedTuple},
-    interface_name::Symbol,
-    index
-)
+        model::Model,
+        factor_node_id::FactorNodeLabel,
+        variable_nodes::Union{AbstractArray, Tuple, NamedTuple},
+        interface_name::Symbol,
+        index
+    )
     for element in variable_nodes
         # A proxy can stand for a collection, which takes one index for each of its elements
         variable_node = element isa VariableRef ? get_if_created(model, element.context, element) : unroll(element)
         connect_interface!(model, factor_node_id, variable_node, interface_name, index)
         index += increase_index(variable_node)
     end
+    return
 end
 
 increase_index(any) = 1
@@ -154,8 +155,8 @@ function missing_interfaces(model::Model, fform::F, val, known_interfaces::Named
 end
 
 function missing_interfaces(
-    ::StaticInterfaces{all_interfaces}, ::StaticInterfaces{present_interfaces}
-) where {all_interfaces, present_interfaces}
+        ::StaticInterfaces{all_interfaces}, ::StaticInterfaces{present_interfaces}
+    ) where {all_interfaces, present_interfaces}
     return StaticInterfaces(filter(interface -> interface ∉ present_interfaces, all_interfaces))
 end
 
@@ -233,8 +234,8 @@ function sort_interfaces(::StaticInterfaces{I}, defined_interfaces::NamedTuple) 
 end
 
 function materialize_factor_node!(
-    model::Model, context::Context, options::FactorNodeCreationOptions, fform::F, interfaces::NamedTuple
-) where {F}
+        model::Model, context::Context, options::FactorNodeCreationOptions, fform::F, interfaces::NamedTuple
+    ) where {F}
     factor_node_id, factor_node_data = add_atomic_factor_node!(model, context, options, fform)
     # `map` over the two tuples is unrolled, so each call has a known type of the interface
     map(keys(interfaces), values(interfaces)) do interface_name, interface
@@ -369,16 +370,16 @@ make_node!(
 ) where {F} = make_node!(True(), Atomic(), Stochastic(), model, ctx, options, fform, lhs_interface, rhs_interfaces)
 
 function make_node!(
-    materialize::True,
-    node_type::NodeType,
-    behaviour::NodeBehaviour,
-    model::Model,
-    ctx::Context,
-    options::FactorNodeCreationOptions,
-    fform::F,
-    lhs_interface::AnonymousVariable,
-    rhs_interfaces
-) where {F}
+        materialize::True,
+        node_type::NodeType,
+        behaviour::NodeBehaviour,
+        model::Model,
+        ctx::Context,
+        options::FactorNodeCreationOptions,
+        fform::F,
+        lhs_interface::AnonymousVariable,
+        rhs_interfaces
+    ) where {F}
     (noderequired, lhs_materialized) = materialize_anonymous_variable!(lhs_interface, fform, rhs_interfaces)::Tuple{Bool, VariableNodeLabel}
     node_materialized = if noderequired
         node, _ = make_node!(materialize, node_type, behaviour, model, ctx, options, fform, lhs_materialized, rhs_interfaces)
@@ -509,15 +510,15 @@ make_node!(
 # `StaticInt{N}` of any generated `make_node!` method and dispatch fails with a `MethodError` that says
 # nothing about the real problem, so this less specific fallback reports it instead.
 function make_node!(
-    ::Composite,
-    model::Model,
-    ctx::Context,
-    options::FactorNodeCreationOptions,
-    fform::F,
-    lhs_interface::Union{Tuple, NamedTuple},
-    rhs_interfaces::NamedTuple,
-    ::StaticInt{N}
-) where {F, N}
+        ::Composite,
+        model::Model,
+        ctx::Context,
+        options::FactorNodeCreationOptions,
+        fform::F,
+        lhs_interface::Union{Tuple, NamedTuple},
+        rhs_interfaces::NamedTuple,
+        ::StaticInt{N}
+    ) where {F, N}
     n = "\n"
     error(
         lazy"Node '$(fform)' cannot be called with $(length(lhs_interface)) output(s) on the left-hand side and $(length(rhs_interfaces)) interface(s) on the right-hand side, $(N) in total.$(n)$(n)The number of outputs on the left-hand side must be equal to the number of interfaces of '$(fform)' that are left unspecified on the right-hand side. Currently specified interfaces are: $(keys(rhs_interfaces)), but check the documentation to see the specification options."
@@ -539,16 +540,16 @@ the label of the new factor node (the child `Context` for a submodel, or `nothin
 - `rhs_interfaces`: The interfaces that are the arguments of fform on the rhs of the `~` operator.
 """
 function make_node!(
-    materialize::True,
-    node_type::Atomic,
-    behaviour::NodeBehaviour,
-    model::Model,
-    context::Context,
-    options::FactorNodeCreationOptions,
-    fform::F,
-    lhs_interface::Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef},
-    rhs_interfaces::NamedTuple
-) where {F}
+        materialize::True,
+        node_type::Atomic,
+        behaviour::NodeBehaviour,
+        model::Model,
+        context::Context,
+        options::FactorNodeCreationOptions,
+        fform::F,
+        lhs_interface::Union{<:VariableNodeLabel, <:ProxyLabel, <:VariableRef},
+        rhs_interfaces::NamedTuple
+    ) where {F}
     aliased_rhs_interfaces = convert(
         NamedTuple, get_interface_aliases(model, fform, StaticInterfaces(keys(rhs_interfaces))), values(rhs_interfaces)
     )
@@ -567,8 +568,8 @@ function add_terminated_submodel!(model::Model, context::Context, fform, interfa
 end
 
 function add_terminated_submodel!(
-    model::Model, context::Context, options::FactorNodeCreationOptions, fform, interfaces::NamedTuple
-)
+        model::Model, context::Context, options::FactorNodeCreationOptions, fform, interfaces::NamedTuple
+    )
     returnval = add_terminated_submodel!(model, context, options, fform, interfaces, static(length(interfaces)))
     set_return_value!(context, returnval)
     return returnval

@@ -92,8 +92,12 @@ end
     out ~ layer(in = h4, n = 5)
 end
 
-build(gen, c) = GraphPPL.create_model(GraphPPL.with_plugins(gen,
-    c === nothing ? GraphPPL.PluginsCollection() : GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(c))))
+build(gen, c) = GraphPPL.create_model(
+    GraphPPL.with_plugins(
+        gen,
+        c === nothing ? GraphPPL.PluginsCollection() : GraphPPL.PluginsCollection(GraphPPL.VariationalConstraintsPlugin(c))
+    )
+)
 
 # Time to first model (compilation included), in this fresh process
 const TTFM = @elapsed build(state_space_model(n = 10), nothing)
@@ -133,7 +137,7 @@ open(out, "w") do io
             println(stderr, "ok $name $cname $n: $v vars, $f factors, $e edges"); continue
         end
         b = @benchmark build($(gen()), $c) evals = 1 seconds = 5 samples = 200
-        @printf(io, "%s,%s,%d,%d,%d,%d,%.6f,%.6f,%d,%d,%d\n", name, cname, n, v, f, e, median(b).time / 1e9, minimum(b).time / 1e9, b.allocs, b.memory, length(b.times))
+        @printf(io, "%s,%s,%d,%d,%d,%d,%.6f,%.6f,%d,%d,%d\n", name, cname, n, v, f, e, median(b).time / 1.0e9, minimum(b).time / 1.0e9, b.allocs, b.memory, length(b.times))
         flush(io)
         println(stderr, "done $name $cname $n")
     end

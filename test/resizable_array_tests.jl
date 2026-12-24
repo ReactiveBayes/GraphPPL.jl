@@ -146,7 +146,7 @@
             GraphPPL.VariableNodeLabel(7),
             GraphPPL.VariableNodeLabel(8),
             GraphPPL.VariableNodeLabel(9),
-            GraphPPL.VariableNodeLabel(10)
+            GraphPPL.VariableNodeLabel(10),
         )
     end
 
@@ -166,7 +166,7 @@
             GraphPPL.VariableNodeLabel(7),
             GraphPPL.VariableNodeLabel(8),
             GraphPPL.VariableNodeLabel(9),
-            GraphPPL.VariableNodeLabel(10)
+            GraphPPL.VariableNodeLabel(10),
         ]
         @test GraphPPL.VariableNodeLabel(1) ∈ vec(v)
     end
@@ -217,7 +217,7 @@ end
             @test !@inferred(isassigned(s, i))
         end
 
-        # Assign some random indices 
+        # Assign some random indices
         rindex = rand(1:100, 10)
 
         for i in rindex
@@ -409,8 +409,12 @@ end
         @test size(a) === (2, 2)
         @test !isassigned(a, 2, 2)
 
-        for f in (collect, x -> map(identity, x), x -> [e for e in x], x -> (for e in x
-        end))
+        for f in (
+                collect, x -> map(identity, x), x -> [e for e in x], x -> (
+                    for e in x
+                    end
+                ),
+            )
             @test_throws "this slot is unassigned" f(a)
             @test_throws "GraphPPL.vec" f(a)
         end

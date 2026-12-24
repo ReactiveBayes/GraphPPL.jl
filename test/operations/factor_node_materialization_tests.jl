@@ -131,7 +131,7 @@ end
     edge_data2 = new_edge_data(model, :input2, 1)
     edge_added2 = connect_interface!(model, factor_label2, var_label1, :input2, 1)
 
-    # Test second edge was added successfully  
+    # Test second edge was added successfully
     @test edge_added2 == true
     @test GraphPPL.num_edges(model) == initial_edge_count + 2
     @test has_edge(model, var_label1, factor_label2)
@@ -224,7 +224,7 @@ end
     edge_data1 = get_edge_data(model, var_label1, factor_label1)
     @test edge_data1 !== nothing
 
-    # (2) Materialize factor node with multiple interfaces  
+    # (2) Materialize factor node with multiple interfaces
     fform2 = prod
     interfaces2 = (left = var_label2, right = var_label3)
 
@@ -365,7 +365,7 @@ end
     @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 3 && get_functional_form(node_data2) === sum
 
     # Test 3: Add an atomic factor node with options
-    options = FactorNodeCreationOptions((; meta = true,))
+    options = FactorNodeCreationOptions((; meta = true))
     node_id, node_data = add_atomic_factor_node!(model, ctx, options, sum)
     @test get_factor_data(model, node_id) === node_data
     @test GraphPPL.num_variables(model) + GraphPPL.num_factors(model) == 4 && get_functional_form(node_data) === sum

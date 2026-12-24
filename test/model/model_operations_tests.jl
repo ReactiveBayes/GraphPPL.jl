@@ -538,9 +538,11 @@ end
     y = get_or_create!(model, ctx, :y, 2)
     zref = get_or_create!(model, ctx, :z, 1)
     zref = get_or_create!(model, ctx, :z, 2)
-    zref = broadcast((z_, x_, y_) -> begin
-        var = make_node!(model, ctx, options, +, z_, (x_, y_))
-    end, zref, xref, y)
+    zref = broadcast(
+        (z_, x_, y_) -> begin
+            var = make_node!(model, ctx, options, +, z_, (x_, y_))
+        end, zref, xref, y
+    )
     @test size(zref) == (2,)
 
     # Test 2: Broadcast a matrix node
@@ -562,9 +564,11 @@ end
     zref = get_or_create!(model, ctx, :z, 2, 1)
     zref = get_or_create!(model, ctx, :z, 2, 2)
 
-    zref = broadcast((z_, x_, y_) -> begin
-        var = make_node!(model, ctx, options, +, z_, (x_, y_))
-    end, zref, xref, y)
+    zref = broadcast(
+        (z_, x_, y_) -> begin
+            var = make_node!(model, ctx, options, +, z_, (x_, y_))
+        end, zref, xref, y
+    )
     @test size(zref) == (2, 2)
 
     # Test 3: Broadcast a vector node with a matrix node
@@ -583,9 +587,11 @@ end
     zref = get_or_create!(model, ctx, :z, 2, 1)
     zref = get_or_create!(model, ctx, :z, 2, 2)
 
-    zref = broadcast((z_, x_, y_) -> begin
-        var = make_node!(model, ctx, options, +, z_, (x_, y_))
-    end, zref, xref, y)
+    zref = broadcast(
+        (z_, x_, y_) -> begin
+            var = make_node!(model, ctx, options, +, z_, (x_, y_))
+        end, zref, xref, y
+    )
     @test size(zref) == (2, 2)
 end
 @testitem "filter_nodes gives the variables, then the factors, each in the sequence of creation" setup = [TestUtils] begin

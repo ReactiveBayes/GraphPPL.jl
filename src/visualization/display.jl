@@ -24,5 +24,5 @@ function Base.show(io::IO, mime::MIME"text/plain", model::Model)
     (get(io, :compact, false) || num_edges(model) > MAX_DISPLAY_EDGES) && return nothing
     view = model_view(model)
     println(io, ":")
-    length(view.nodes) <= MAX_DISPLAY_GROUPS ? show(io, mime, view) : println(io, "  ", length(view.nodes), " groups of nodes, use `GraphPPL.model_view(model)`")
+    return length(view.nodes) <= MAX_DISPLAY_GROUPS ? show(io, mime, view) : println(io, "  ", length(view.nodes), " groups of nodes, use `GraphPPL.model_view(model)`")
 end

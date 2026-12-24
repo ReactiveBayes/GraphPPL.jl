@@ -66,9 +66,9 @@
 
         target = IndexedVariable(:x, nothing)
         for (form_constraint, key) in (
-            (MarginalFormConstraint, VariationalConstraintsMarginalFormConstraintKey),
-            (MessageFormConstraint, VariationalConstraintsMessagesFormConstraintKey)
-        )
+                (MarginalFormConstraint, VariationalConstraintsMarginalFormConstraintKey),
+                (MessageFormConstraint, VariationalConstraintsMessagesFormConstraintKey),
+            )
             apply_constraints!(model, context, form_constraint(target, :first))
             @test_logs min_level = Base.CoreLogging.Warn apply_constraints!(model, context, form_constraint(target, :second))
             node = first(GraphPPL.filter_variables(GraphPPL.as_variable(:x), model))

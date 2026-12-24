@@ -155,7 +155,7 @@ function create_model(@nospecialize(callback), @nospecialize(generator::ModelGen
         error("Fixed keys in the `ModelGenerator` should not intersect with the extra keyword arguments in $(extrakwargs).")
     end
 
-    # Construct the interfaces from the provided fixed keyword argument 
+    # Construct the interfaces from the provided fixed keyword argument
     # and the extra keyword arguments obtained from the callback
     interfaces = (; fixedkwargs..., extrakwargs...)
 

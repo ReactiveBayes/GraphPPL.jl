@@ -52,7 +52,7 @@ function materialize_anonymous_variable!(::Deterministic, model::Model, context:
         return (check_is_all_constant, check_is_all_constant_or_data)
     end
 
-    if !link_const && !link_const_or_data
+    return if !link_const && !link_const_or_data
         # Most likely case goes first, we need to create a new factor node and a new random variable
         (true, add_anonymous_variable_node!(model, context, VariableNodeCreationOptions(link = linked)))
     elseif link_const

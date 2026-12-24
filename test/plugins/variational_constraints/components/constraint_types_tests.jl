@@ -66,18 +66,22 @@ end
     @test FactorizationConstraint(
         (IndexedVariable(:x, nothing),),
         (
-            FactorizationConstraintEntry((
-                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-            )),
+            FactorizationConstraintEntry(
+                (
+                    IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+                )
+            ),
         )
     ) isa FactorizationConstraint
     @test_throws ErrorException FactorizationConstraint(
         (IndexedVariable(:x, nothing),),
         (
-            FactorizationConstraintEntry((
-                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-                IndexedVariable(:y, nothing)
-            )),
+            FactorizationConstraintEntry(
+                (
+                    IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+                    IndexedVariable(:y, nothing),
+                )
+            ),
         )
     )
 
@@ -85,18 +89,22 @@ end
     @test FactorizationConstraint(
         (IndexedVariable(:x, nothing),),
         (
-            FactorizationConstraintEntry((
-                IndexedVariable(:x, CombinedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-            )),
+            FactorizationConstraintEntry(
+                (
+                    IndexedVariable(:x, CombinedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+                )
+            ),
         )
     ) isa FactorizationConstraint
     @test_throws ErrorException FactorizationConstraint(
         (IndexedVariable(:x, nothing)),
         (
-            FactorizationConstraintEntry((
-                IndexedVariable(:x, CombinedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-                IndexedVariable(:y, nothing)
-            )),
+            FactorizationConstraintEntry(
+                (
+                    IndexedVariable(:x, CombinedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+                    IndexedVariable(:y, nothing),
+                )
+            ),
         )
     )
 
@@ -107,7 +115,7 @@ end
             FactorizationConstraintEntry((IndexedVariable(:x, nothing),)),
             FactorizationConstraintEntry((IndexedVariable(:x, nothing),)),
             FactorizationConstraintEntry((IndexedVariable(:y, nothing),)),
-            FactorizationConstraintEntry((IndexedVariable(:out, nothing),))
+            FactorizationConstraintEntry((IndexedVariable(:out, nothing),)),
         )
     )
 end

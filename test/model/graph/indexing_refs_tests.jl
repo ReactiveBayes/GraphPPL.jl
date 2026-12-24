@@ -274,7 +274,7 @@ end
         # `x` is not created here, but `make_variable_ref` takes into account the `Atomic/Composite`
         # we always create a variable when used with `Atomic`
         xref = make_variable_ref(Normal, model, ctx, VariableNodeCreationOptions(), :x, (nothing,))
-        # `@inferred` here is important for simple use cases like `x ~ Normal(0, 1)`, so 
+        # `@inferred` here is important for simple use cases like `x ~ Normal(0, 1)`, so
         # `x` can be inferred properly
         @test GraphPPL.get_variable(ctx, :x) === @inferred(unroll(proxy_label(:x, xref, nothing, False())))
     end

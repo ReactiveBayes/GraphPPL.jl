@@ -35,7 +35,7 @@ import Static: static
 function test_strategy_conformance(strategy, samples)
     S = typeof(strategy)
 
-    @testset "strategy conformance: $(S)" begin
+    return @testset "strategy conformance: $(S)" begin
         @testset "ST1: subtype" begin
             @test strategy isa AbstractStrategy
         end
@@ -44,14 +44,14 @@ function test_strategy_conformance(strategy, samples)
             for (fform, rhs) in samples
                 n = static(length(rhs) + 1)
                 for call in (
-                    () -> get_aliases(strategy, fform),
-                    () -> get_interfaces(strategy, fform, n),
-                    () -> get_interface_aliases(strategy, fform),
-                    () -> get_node_type(strategy, fform),
-                    () -> get_node_behaviour(strategy, fform),
-                    () -> get_factor_alias(strategy, fform, get_interfaces(strategy, fform, n)),
-                    () -> get_default_parametrization(strategy, get_node_type(strategy, fform), fform, rhs)
-                )
+                        () -> get_aliases(strategy, fform),
+                        () -> get_interfaces(strategy, fform, n),
+                        () -> get_interface_aliases(strategy, fform),
+                        () -> get_node_type(strategy, fform),
+                        () -> get_node_behaviour(strategy, fform),
+                        () -> get_factor_alias(strategy, fform, get_interfaces(strategy, fform, n)),
+                        () -> get_default_parametrization(strategy, get_node_type(strategy, fform), fform, rhs),
+                    )
                     @test try
                         call()
                         true

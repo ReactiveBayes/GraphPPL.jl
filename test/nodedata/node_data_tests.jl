@@ -314,7 +314,7 @@ end
     declared = (
         (V, (name = Symbol, index = Any, kind = Symbol, link = Any, value = Any, context = Context)),
         (F, (functional_form = Any, context = Context)),
-        (E, (name = Symbol, index = Any))
+        (E, (name = Symbol, index = Any)),
     )
     for (T, core) in declared
         @test isconcretetype(T)

@@ -13,7 +13,7 @@
     @test get_node_type(model, TestUtils.NormalMeanVariance) == Atomic()
     @test get_node_type(model, TestUtils.NormalMeanPrecision) == Atomic()
 
-    # Could test all here 
+    # Could test all here
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
         @test get_node_type(model, model_fn) == Composite()
     end
@@ -32,7 +32,7 @@ end
     @test get_node_behaviour(model, TestUtils.NormalMeanVariance) == Stochastic()
     @test get_node_behaviour(model, TestUtils.NormalMeanPrecision) == Stochastic()
 
-    # Could test all here 
+    # Could test all here
     for model_fn in TestUtils.ModelsInTheZooWithoutArguments
         @test get_node_behaviour(model, model_fn) == Stochastic()
     end
@@ -111,7 +111,7 @@ end
     # Test 1: Add default arguments to Normal call
     @test get_default_parametrization(model, Atomic(), Normal, (0, 1)) == (μ = 0, σ = 1)
 
-    # Test 2: Add :in to function call that has default behaviour 
+    # Test 2: Add :in to function call that has default behaviour
     @test get_default_parametrization(model, Atomic(), +, (1, 2)) == (in = (1, 2),)
 
     # Test 3: Add :in to function call that has default behaviour with nested interfaces

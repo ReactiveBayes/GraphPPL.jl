@@ -119,83 +119,103 @@ end
         (FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)),)),),
         (FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:end}(lastindex)),)),)
     ) == (
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-        ),),
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+            ),
+        ),
     )
 
     @test factorization_split(
         (
             FactorizationConstraintEntry((IndexedVariable(:y, nothing),)),
-            FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)),))
+            FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)),)),
         ),
         (
             FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:end}(lastindex)),)),
-            FactorizationConstraintEntry((IndexedVariable(:z, nothing),))
+            FactorizationConstraintEntry((IndexedVariable(:z, nothing),)),
         )
     ) == (
         FactorizationConstraintEntry((IndexedVariable(:y, nothing),)),
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-        )),
-        FactorizationConstraintEntry((IndexedVariable(:z, nothing),))
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+            )
+        ),
+        FactorizationConstraintEntry((IndexedVariable(:z, nothing),)),
     )
 
     @test factorization_split(
         (
-            FactorizationConstraintEntry((
-                IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)), IndexedVariable(:y, FunctionalIndex{:begin}(firstindex))
-            )),
+            FactorizationConstraintEntry(
+                (
+                    IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)), IndexedVariable(:y, FunctionalIndex{:begin}(firstindex)),
+                )
+            ),
         ),
         (
-            FactorizationConstraintEntry((
-                IndexedVariable(:x, FunctionalIndex{:end}(lastindex)), IndexedVariable(:y, FunctionalIndex{:end}(lastindex))
-            )),
+            FactorizationConstraintEntry(
+                (
+                    IndexedVariable(:x, FunctionalIndex{:end}(lastindex)), IndexedVariable(:y, FunctionalIndex{:end}(lastindex)),
+                )
+            ),
         )
     ) == (
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-            IndexedVariable(:y, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex)))
-        )),
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+                IndexedVariable(:y, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+            )
+        ),
     )
 
     # Test factorization_split with only FactorizationConstraintEntrys
     @test factorization_split(
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)), IndexedVariable(:y, FunctionalIndex{:begin}(firstindex))
-        )),
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, FunctionalIndex{:end}(lastindex)), IndexedVariable(:y, FunctionalIndex{:end}(lastindex))
-        ))
-    ) == FactorizationConstraintEntry((
-        IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-        IndexedVariable(:y, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex)))
-    ))
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)), IndexedVariable(:y, FunctionalIndex{:begin}(firstindex)),
+            )
+        ),
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, FunctionalIndex{:end}(lastindex)), IndexedVariable(:y, FunctionalIndex{:end}(lastindex)),
+            )
+        )
+    ) == FactorizationConstraintEntry(
+        (
+            IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+            IndexedVariable(:y, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+        )
+    )
 
-    # Test mixed behaviour 
+    # Test mixed behaviour
     @test factorization_split(
         (
             FactorizationConstraintEntry((IndexedVariable(:y, nothing),)),
-            FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)),))
+            FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)),)),
         ),
         FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:end}(lastindex)),))
     ) == (
         FactorizationConstraintEntry((IndexedVariable(:y, nothing),)),
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-        ))
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+            )
+        ),
     )
 
     @test factorization_split(
         FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:begin}(firstindex)),)),
         (
             FactorizationConstraintEntry((IndexedVariable(:x, FunctionalIndex{:end}(lastindex)),)),
-            FactorizationConstraintEntry((IndexedVariable(:z, nothing),),)
+            FactorizationConstraintEntry((IndexedVariable(:z, nothing),)),
         )
     ) == (
-        FactorizationConstraintEntry((
-            IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
-        )),
-        FactorizationConstraintEntry((IndexedVariable(:z, nothing),))
+        FactorizationConstraintEntry(
+            (
+                IndexedVariable(:x, SplittedRange(FunctionalIndex{:begin}(firstindex), FunctionalIndex{:end}(lastindex))),
+            )
+        ),
+        FactorizationConstraintEntry((IndexedVariable(:z, nothing),)),
     )
 end

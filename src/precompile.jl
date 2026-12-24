@@ -13,35 +13,41 @@ GraphPPL.get_node_behaviour(::GraphPPL.DefaultStrategy, ::Type{Stochastic}) = Gr
 
 @setup_workload begin
     # The macros run before the module uses them: what is compiled before the workload is not in the cache
-    model = :(@model function chain(y, a)
-        τ ~ Stochastic(shape = 1.0, rate = 1.0)
-        x[1] ~ Stochastic(0.0, a)
-        y[1] ~ Stochastic(x[1], τ) where {meta = 1}
-        local z
-        for i in 2:length(y)
-            x[i] ~ Stochastic(a * x[i - 1] + 1, 1.0)
-            z := x[i] + a
-            y[i] ~ Stochastic(mean = x[i], precision = τ)
+    model = :(
+        @model function chain(y, a)
+            τ ~ Stochastic(shape = 1.0, rate = 1.0)
+            x[1] ~ Stochastic(0.0, a)
+            y[1] ~ Stochastic(x[1], τ) where {meta = 1}
+            local z
+            for i in 2:length(y)
+                x[i] ~ Stochastic(a * x[i - 1] + 1, 1.0)
+                z := x[i] + a
+                y[i] ~ Stochastic(mean = x[i], precision = τ)
+            end
+            w .~ Stochastic(0.0, 1.0)
+            return x
         end
-        w .~ Stochastic(0.0, 1.0)
-        return x
-    end)
-    constraints = :(@constraints begin
-        q(x, τ) = q(x)q(τ)
-        q(x) = q(x[begin]) .. q(x[end])
-        q(τ)::Stochastic
-        μ(x)::Stochastic
-        for q in submodel
+    )
+    constraints = :(
+        @constraints begin
             q(x, τ) = q(x)q(τ)
+            q(x) = q(x[begin]) .. q(x[end])
+            q(τ)::Stochastic
+            μ(x)::Stochastic
+            for q in submodel
+                q(x, τ) = q(x)q(τ)
+            end
         end
-    end)
-    meta = :(@meta begin
-        Stochastic(x, τ) -> 1
-        x -> 1
-        for meta in submodel
-            Stochastic(x) -> 1
+    )
+    meta = :(
+        @meta begin
+            Stochastic(x, τ) -> 1
+            x -> 1
+            for meta in submodel
+                Stochastic(x) -> 1
+            end
         end
-    end)
+    )
     @compile_workload begin
         for expression in (model, constraints, meta)
             macroexpand(GraphPPL, expression)

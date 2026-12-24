@@ -160,10 +160,10 @@ end
             (FactorizationConstraintEntry((IndexedVariable(:α, nothing),)), FactorizationConstraintEntry((IndexedVariable(:θ, nothing),)))
         )
         result = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, ctx), ResolvedIndexedVariable(:w, CombinedRange(2, 3), ctx)),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, ctx), ResolvedIndexedVariable(:w, CombinedRange(2, 3), ctx))),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, nothing, ctx),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, CombinedRange(2, 3), ctx),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, CombinedRange(2, 3), ctx),)),
             )
         )
         @test resolve(model, inner_context, constraint) == result
@@ -176,10 +176,10 @@ end
             (FactorizationConstraintEntry((IndexedVariable(:y, nothing),)), FactorizationConstraintEntry((IndexedVariable(:w, nothing),)))
         )
         result = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, ctx), ResolvedIndexedVariable(:w, CombinedRange(1, 5), ctx)),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:y, nothing, ctx), ResolvedIndexedVariable(:w, CombinedRange(1, 5), ctx))),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, nothing, ctx),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, CombinedRange(1, 5), ctx),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:w, CombinedRange(1, 5), ctx),)),
             )
         )
         @test resolve(model, ctx, constraint) == result
@@ -192,11 +192,11 @@ end
             (
                 FactorizationConstraintEntry((IndexedVariable(:i, nothing),)),
                 FactorizationConstraintEntry((IndexedVariable(:dont, nothing),)),
-                FactorizationConstraintEntry((IndexedVariable(:apply, nothing),))
+                FactorizationConstraintEntry((IndexedVariable(:apply, nothing),)),
             )
         )
         result = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((),),
+            ResolvedConstraintLHS(()),
             (ResolvedFactorizationConstraintEntry(()), ResolvedFactorizationConstraintEntry(()), ResolvedFactorizationConstraintEntry(()))
         )
         @test resolve(model, ctx, constraint) == result
@@ -210,12 +210,14 @@ end
             (FactorizationConstraintEntry((IndexedVariable(:x, nothing),)), FactorizationConstraintEntry((IndexedVariable(:y, nothing),)))
         )
         result = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((
-                ResolvedIndexedVariable(:x, CombinedRange(1, 9), ctx), ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx)
-            ),),
+            ResolvedConstraintLHS(
+                (
+                    ResolvedIndexedVariable(:x, CombinedRange(1, 9), ctx), ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx),
+                ),
+            ),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:x, CombinedRange(1, 9), ctx),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx),)),
             )
         )
         @test resolve(model, ctx, constraint) == result
@@ -228,12 +230,14 @@ end
             (FactorizationConstraintEntry((IndexedVariable(:x, nothing),)), FactorizationConstraintEntry((IndexedVariable(:y, nothing),)))
         )
         result = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((
-                ResolvedIndexedVariable(:x, CombinedRange(1, 9), ctx), ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx)
-            ),),
+            ResolvedConstraintLHS(
+                (
+                    ResolvedIndexedVariable(:x, CombinedRange(1, 9), ctx), ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx),
+                ),
+            ),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:x, CombinedRange(1, 9), ctx),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, CombinedRange(1, 9), ctx),)),
             )
         )
         @test resolve(model, ctx, constraint) == result
@@ -260,14 +264,14 @@ end
             (IndexedVariable(:prec, (1, 3)), IndexedVariable(:y, nothing)),
             (
                 FactorizationConstraintEntry((IndexedVariable(:prec, (1, 3)),)),
-                FactorizationConstraintEntry((IndexedVariable(:y, nothing),))
+                FactorizationConstraintEntry((IndexedVariable(:y, nothing),)),
             )
         )
         result = ResolvedFactorizationConstraint(
-            ResolvedConstraintLHS((ResolvedIndexedVariable(:prec, 3, ctx), ResolvedIndexedVariable(:y, CombinedRange(1, 10), ctx)),),
+            ResolvedConstraintLHS((ResolvedIndexedVariable(:prec, 3, ctx), ResolvedIndexedVariable(:y, CombinedRange(1, 10), ctx))),
             (
                 ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:prec, 3, ctx),)),
-                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, CombinedRange(1, 10), ctx),))
+                ResolvedFactorizationConstraintEntry((ResolvedIndexedVariable(:y, CombinedRange(1, 10), ctx),)),
             )
         )
         @test resolve(model, ctx, constraint) == result

@@ -93,17 +93,17 @@ end
 
     # Each name that the generated code uses is reserved
     for name in (
-        :__model__,
-        :__context__,
-        :__parent_context__,
-        :__lhs_interface__,
-        :__rhs_interfaces__,
-        :__interfaces__,
-        :__n_interfaces__,
-        :__options__,
-        :__returnval__,
-        :__fform__
-    )
+            :__model__,
+            :__context__,
+            :__parent_context__,
+            :__lhs_interface__,
+            :__rhs_interfaces__,
+            :__interfaces__,
+            :__n_interfaces__,
+            :__options__,
+            :__returnval__,
+            :__fform__,
+        )
         input = Expr(:block, :($name = 1), :(x ~ Normal(0, 1)))
         @test_throws ErrorException apply_pipeline(input, check_reserved_variable_names_model)
     end
@@ -1097,18 +1097,20 @@ end
         y .~ Normal(a .* y .+ b, 1) where {created_by = y .~ Normal(a .* y .+ b, 1)}
     end
     output = quote
-        y .~ (Normal(
-            let var"#anon1" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                var"#anon1" .~ (
-                    (
-                        let var"#anon2" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                            var"#anon2" .~ ((a * y) where {anonymous = true, created_by = (y .~ Normal(a .* y .+ b, 1))})
-                        end + b
-                    ) where {anonymous = true, created_by = (y .~ Normal(a .* y .+ b, 1))}
-                )
-            end,
-            1
-        ) where {(created_by = (y .~ Normal(a .* y .+ b, 1)))})
+        y .~ (
+            Normal(
+                let var"#anon1" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                    var"#anon1" .~ (
+                        (
+                            let var"#anon2" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                var"#anon2" .~ ((a * y) where {anonymous = true, created_by = (y .~ Normal(a .* y .+ b, 1))})
+                            end + b
+                        ) where {anonymous = true, created_by = (y .~ Normal(a .* y .+ b, 1))}
+                    )
+                end,
+                1
+            ) where {(created_by = (y .~ Normal(a .* y .+ b, 1)))}
+        )
     end
     @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
 
@@ -1119,101 +1121,113 @@ end
     end
     output = quote
         (
-            y .~ (Normal(
-                mean = let var"#anon1" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                    var"#anon1" .~ (
-                        (
-                            let var"#anon2" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                                var"#anon2" .~ (
-                                    (
-                                        x * b
-                                    ) where {
-                                        anonymous = true,
-                                        created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)))
-                                    }
-                                )
-                            end + a
-                        ) where {
-                            anonymous = true,
-                            created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)))
-                        }
-                    )
-                end,
-                var = let var"#anon3" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                    var"#anon3" ~ (det(
-                        let var"#anon4" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                            var"#anon4" .~ (
-                                (
-                                    let var"#anon5" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                                        var"#anon5" .~ (
-                                            (
-                                                let var"#anon6" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                                                    var"#anon6" ~ (diagm(
-                                                        let var"#anon7" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                                                            var"#anon7" ~ (ones(
-                                                                2
-                                                            ) where {
-                                                                anonymous = true,
-                                                                created_by = (
-                                                                    y .~ Normal(
-                                                                        mean = x .* b .+ a,
-                                                                        var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
-                                                                    )
-                                                                )
-                                                            })
+            y .~ (
+                Normal(
+                    mean = let var"#anon1" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                        var"#anon1" .~ (
+                            (
+                                let var"#anon2" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                    var"#anon2" .~ (
+                                        (
+                                            x * b
+                                        ) where {
+                                            anonymous = true,
+                                            created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))),
+                                        }
+                                    )
+                                end + a
+                            ) where {
+                                anonymous = true,
+                                created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))),
+                            }
+                        )
+                    end,
+                    var = let var"#anon3" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                        var"#anon3" ~ (
+                            det(
+                                let var"#anon4" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                    var"#anon4" .~ (
+                                        (
+                                            let var"#anon5" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                                var"#anon5" .~ (
+                                                    (
+                                                        let var"#anon6" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                                            var"#anon6" ~ (
+                                                                diagm(
+                                                                    let var"#anon7" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                                                        var"#anon7" ~ (
+                                                                            ones(
+                                                                                2
+                                                                            ) where {
+                                                                                anonymous = true,
+                                                                                created_by = (
+                                                                                    y .~ Normal(
+                                                                                        mean = x .* b .+ a,
+                                                                                        var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
+                                                                                    )
+                                                                                ),
+                                                                            }
+                                                                        )
+                                                                    end
+                                                                ) where {
+                                                                    anonymous = true,
+                                                                    created_by = (
+                                                                        y .~ Normal(
+                                                                            mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
+                                                                        )
+                                                                    ),
+                                                                }
+                                                            )
+                                                        end + let var"#anon8" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                                            var"#anon8" ~ (
+                                                                diagm(
+                                                                    let var"#anon9" = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                                                                        var"#anon9" ~ (
+                                                                            ones(
+                                                                                2
+                                                                            ) where {
+                                                                                anonymous = true,
+                                                                                created_by = (
+                                                                                    y .~ Normal(
+                                                                                        mean = x .* b .+ a,
+                                                                                        var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
+                                                                                    )
+                                                                                ),
+                                                                            }
+                                                                        )
+                                                                    end
+                                                                ) where {
+                                                                    anonymous = true,
+                                                                    created_by = (
+                                                                        y .~ Normal(
+                                                                            mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
+                                                                        )
+                                                                    ),
+                                                                }
+                                                            )
                                                         end
                                                     ) where {
                                                         anonymous = true,
                                                         created_by = (
-                                                            y .~ Normal(
-                                                                mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
-                                                            )
-                                                        )
-                                                    })
-                                                end + let var"#anon8" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                                                    var"#anon8" ~ (diagm(
-                                                        let var"#anon9" = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                                                            var"#anon9" ~ (ones(
-                                                                2
-                                                            ) where {
-                                                                anonymous = true,
-                                                                created_by = (
-                                                                    y .~ Normal(
-                                                                        mean = x .* b .+ a,
-                                                                        var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
-                                                                    )
-                                                                )
-                                                            })
-                                                        end
-                                                    ) where {
-                                                        anonymous = true,
-                                                        created_by = (
-                                                            y .~ Normal(
-                                                                mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)
-                                                            )
-                                                        )
-                                                    })
-                                                end
-                                            ) where {
-                                                anonymous = true,
-                                                created_by = (
-                                                    y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))
+                                                            y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))
+                                                        ),
+                                                    }
                                                 )
-                                            }
-                                        )
-                                    end / 2
-                                ) where {
-                                    anonymous = true,
-                                    created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)))
-                                }
-                            )
-                        end
-                    ) where {
-                        anonymous = true,
-                        created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2)))
-                    })
-                end
-            ) where {(created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))))})
+                                            end / 2
+                                        ) where {
+                                            anonymous = true,
+                                            created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))),
+                                        }
+                                    )
+                                end
+                            ) where {
+                                anonymous = true,
+                                created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))),
+                            }
+                        )
+                    end
+                ) where {(created_by = (y .~ Normal(mean = x .* b .+ a, var = det((diagm(ones(2)) .+ diagm(ones(2))) ./ 2))))}
+            )
         )
     end
     @test_expression_generating apply_pipeline(input, convert_anonymous_variables) output
@@ -1289,7 +1303,7 @@ end
     end
     @test_expression_generating apply_pipeline(input, add_get_or_create_expression) output
 
-    #Test 2: test vector variable 
+    #Test 2: test vector variable
     input = quote
         x[1] ~ Normal(0, 1) where {created_by = (x[1] ~ Normal(0, 1))}
     end
@@ -1551,7 +1565,7 @@ end
                 GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
                 (
                     GraphPPL.proxy_label(:anonymous, 0, nothing, GraphPPL.False()),
-                    GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False())
+                    GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
                 )
             )
             var"#var"
@@ -1568,12 +1582,12 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ sum(μ = 0, σ = 1)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ sum(μ = 0, σ = 1)))),
                 sum,
                 GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
                 (
                     μ = GraphPPL.proxy_label(:anonymous, 0, nothing, GraphPPL.False()),
-                    σ = GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False())
+                    σ = GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
                 )
             )
             var"#var"
@@ -1602,12 +1616,14 @@ end
 
     # Test 4: Test node creation with anonymous variable
     input = quote
-        z ~ (Normal(
-            let anon_1 = GraphPPL.create_anonymous_variable!(__model__, __context__)
-                anon_1 ~ ((x + 1) where {anonymous = true, created_by = :(z ~ Normal(x + 1, y))})
-            end,
-            y
-        ) where {(created_by = :(z ~ Normal(x + 1, y)))})
+        z ~ (
+            Normal(
+                let anon_1 = GraphPPL.create_anonymous_variable!(__model__, __context__)
+                    anon_1 ~ ((x + 1) where {anonymous = true, created_by = :(z ~ Normal(x + 1, y))})
+                end,
+                y
+            ) where {(created_by = :(z ~ Normal(x + 1, y)))}
+        )
     end
     output = quote
         begin
@@ -1630,7 +1646,7 @@ end
                                     GraphPPL.proxy_label(:anon_1, anon_1, nothing, GraphPPL.True()),
                                     (
                                         GraphPPL.proxy_label(:x, x, nothing, GraphPPL.False()),
-                                        GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False())
+                                        GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
                                     )
                                 )
                                 var"#var2"
@@ -1639,7 +1655,7 @@ end
                         nothing,
                         GraphPPL.False()
                     ),
-                    GraphPPL.proxy_label(:y, y, nothing, GraphPPL.False())
+                    GraphPPL.proxy_label(:y, y, nothing, GraphPPL.False()),
                 )
             )
             var"#var"
@@ -1722,11 +1738,11 @@ end
                 GraphPPL.MixedArguments(
                     (
                         GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
-                        GraphPPL.proxy_label(:anonymous, 2, nothing, GraphPPL.False())
+                        GraphPPL.proxy_label(:anonymous, 2, nothing, GraphPPL.False()),
                     ),
                     (
                         σ = GraphPPL.proxy_label(:anonymous, 1, nothing, GraphPPL.False()),
-                        μ = GraphPPL.proxy_label(:anonymous, 2, nothing, GraphPPL.False())
+                        μ = GraphPPL.proxy_label(:anonymous, 2, nothing, GraphPPL.False()),
                     )
                 )
             )
@@ -1763,7 +1779,7 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.FactorNodeCreationOptions((; created_by = :(y ~ Normal(μ = x, σ = σ)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(y ~ Normal(μ = x, σ = σ)))),
                 Normal,
                 GraphPPL.proxy_label(:y, y, nothing, GraphPPL.True()),
                 (μ = GraphPPL.proxy_label(:x, x, nothing, GraphPPL.False()), σ = GraphPPL.proxy_label(:σ, σ, nothing, GraphPPL.False()))
@@ -1781,7 +1797,7 @@ end
             var"#node", var"#var" = GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.FactorNodeCreationOptions((; created_by = :(y ~ prior()),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(y ~ prior()))),
                 prior,
                 GraphPPL.proxy_label(:y, y, nothing, GraphPPL.True()),
                 ()
@@ -1806,7 +1822,7 @@ end
             return GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.FactorNodeCreationOptions((; created_by = :(a .~ Normal(μ, σ)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(a .~ Normal(μ, σ)))),
                 Normal,
                 ilhs,
                 GraphPPL.proxy_label(:anonymous, args, nothing, GraphPPL.False())
@@ -1831,7 +1847,7 @@ end
             return GraphPPL.make_node!(
                 __model__,
                 __context__,
-                GraphPPL.FactorNodeCreationOptions((; created_by = :(a .~ Normal(μ = μ, σ = σ)),)),
+                GraphPPL.FactorNodeCreationOptions((; created_by = :(a .~ Normal(μ = μ, σ = σ)))),
                 Normal,
                 ilhs,
                 GraphPPL.proxy_label(:anonymous, NamedTuple{$(:μ, :σ)}(args), nothing, GraphPPL.False())
@@ -1865,11 +1881,11 @@ end
                 GraphPPL.MixedArguments(
                     (
                         GraphPPL.proxy_label(:args, args, (1,), GraphPPL.False()),
-                        GraphPPL.proxy_label(:args, args, (2,), GraphPPL.False())
+                        GraphPPL.proxy_label(:args, args, (2,), GraphPPL.False()),
                     ),
                     (
                         μ = GraphPPL.proxy_label(:args, args, (3,), GraphPPL.False()),
-                        σ = GraphPPL.proxy_label(:args, args, (4,), GraphPPL.False())
+                        σ = GraphPPL.proxy_label(:args, args, (4,), GraphPPL.False()),
                     )
                 )
             )
@@ -1886,7 +1902,7 @@ end
         var"#node", var"#var" = GraphPPL.make_node!(
             __model__,
             __context__,
-            GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ Normal(v...)),)),
+            GraphPPL.FactorNodeCreationOptions((; created_by = :(x ~ Normal(v...)))),
             Normal,
             GraphPPL.proxy_label(:x, x, nothing, GraphPPL.True()),
             (GraphPPL.proxy_label(:v, GraphPPL.Splat(v), nothing, GraphPPL.False())...,)
@@ -1914,14 +1930,14 @@ end
 
     # Test 3: Test with factorized input on rhs
     input = [:(q = q(y_mean)q(y_var)q(y))]
-    output = :((; q = q(y_mean)q(y_var)q(y),))
+    output = :((; q = q(y_mean)q(y_var)q(y)))
     @test options_vector_to_named_tuple(input) == output
 
-    # Test 4. Test invalid options spec 
+    # Test 4. Test invalid options spec
     input = [:a]
     @test_throws ErrorException options_vector_to_named_tuple(input)
 
-    # Test 5. Test invalid options spec 
+    # Test 5. Test invalid options spec
     input = [:("hello")]
     @test_throws ErrorException options_vector_to_named_tuple(input)
 end
@@ -2030,8 +2046,8 @@ end
             properties = GraphPPL.get_variable_data(model, v)
             return GraphPPL.is_constant(properties) && (
                 (GraphPPL.get_value(properties) isa Diagonal && GraphPPL.get_value(properties) == Diagonal(ones(4))) ||
-                (GraphPPL.get_value(properties) isa Vector && GraphPPL.get_value(properties) == ones(4)) ||
-                (GraphPPL.get_value(properties) isa Number && GraphPPL.get_value(properties) == 4)
+                    (GraphPPL.get_value(properties) isa Vector && GraphPPL.get_value(properties) == ones(4)) ||
+                    (GraphPPL.get_value(properties) isa Number && GraphPPL.get_value(properties) == 4)
             )
         end
     )
@@ -2152,9 +2168,11 @@ end
 
     # Keyword arguments used to be parsed and then silently dropped with only a warning, so the body
     # never saw them and the user's only signal was a later `UndefVarError`
-    kwargs_spec = :(function model_with_kwargs(x; a = 1, b = 2)
-        y ~ Normal(x, a)
-    end)
+    kwargs_spec = :(
+        function model_with_kwargs(x; a = 1, b = 2)
+            y ~ Normal(x, a)
+        end
+    )
 
     @test_throws "does not support keyword arguments in the model signature" model_macro_interior(
         TestUtils.TestGraphPPLStrategy, kwargs_spec
@@ -2164,8 +2182,10 @@ end
     @test_throws "model_with_kwargs(x)" model_macro_interior(TestUtils.TestGraphPPLStrategy, kwargs_spec)
 
     # positional-only signatures are unaffected
-    positional_spec = :(function model_without_kwargs(x, a)
-        y ~ Normal(x, a)
-    end)
+    positional_spec = :(
+        function model_without_kwargs(x, a)
+            y ~ Normal(x, a)
+        end
+    )
     @test model_macro_interior(TestUtils.TestGraphPPLStrategy, positional_spec) isa Expr
 end

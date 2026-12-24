@@ -10,7 +10,7 @@ Base.show(io::IO, m::FactorMetaDescriptor{Nothing}) = print(io, m.fform)
 
 function Base.show(io::IO, m::FactorMetaDescriptor{<:Tuple})
     print(io, m.fform)
-    print(io, "(", join(m.fargs, ", "), ")")
+    return print(io, "(", join(m.fargs, ", "), ")")
 end
 
 struct VariableMetaDescriptor
@@ -28,7 +28,7 @@ end
 function Base.show(io::IO, m::MetaObject)
     print(io, m.node_descriptor)
     print(io, " -> ")
-    print(io, m.meta_object)
+    return print(io, m.meta_object)
 end
 
 get_node_descriptor(m::MetaObject) = m.node_descriptor
@@ -58,6 +58,7 @@ function Base.show(io::IO, c::MetaSpecification)
         print(io, submodel)
         print(io, "\n")
     end
+    return
 end
 
 get_meta_objects(m::MetaSpecification) = m.meta_objects
@@ -100,7 +101,7 @@ get_key(m::GeneralSubModelMeta) = get_submodel(m)
 const SubModelMeta = Union{GeneralSubModelMeta, SpecificSubModelMeta}
 
 function Base.show(io::IO, constraint::SubModelMeta)
-    print(
+    return print(
         IOContext(io, (:indent => get(io, :indent, 0) + 2), (:head => false)),
         "Meta for submodel ",
         get_submodel(constraint),
@@ -116,7 +117,7 @@ Base.push!(m::MetaSpecification, o::MetaObject) = push!(m.meta_objects, o)
 Base.push!(m::MetaSpecification, o::SubModelMeta) = push!(m.submodel_meta, o)
 
 function apply_meta!(model::Model, meta::MetaSpecification)
-    apply_meta!(model, GraphPPL.get_principal_submodel(model), meta)
+    return apply_meta!(model, GraphPPL.get_principal_submodel(model), meta)
 end
 
 function apply_meta!(model::Model, context::Context, meta::MetaSpecification)
@@ -130,11 +131,12 @@ function apply_meta!(model::Model, context::Context, meta::MetaSpecification)
             apply_meta!(model, child, get_meta_objects(submodel))
         end
     end
+    return
 end
 
 function apply_meta!(model::Model, context::Context, meta::MetaObject{S, T} where {S <: VariableMetaDescriptor, T})
     nodes = unroll(get_variable(context, get_node_descriptor(meta).node_descriptor))
-    apply_meta!(model, context, meta, nodes)
+    return apply_meta!(model, context, meta, nodes)
 end
 
 apply_meta!(model::Model, context::Context, meta::MetaObject{S, T} where {S <: VariableMetaDescriptor, T}, node::VariableNodeLabel) =
@@ -144,6 +146,7 @@ function apply_meta!(model::Model, context::Context, meta::MetaObject{S, T} wher
     for node in nodes
         save_meta!(model, node, meta)
     end
+    return
 end
 
 # The context's own factor nodes, those the descriptor's function names: a pass over the context,
@@ -165,6 +168,7 @@ function apply_meta!(model::Model, context::Context, meta::MetaObject{S, T} wher
             save_meta!(model, node, meta)
         end
     end
+    return
 end
 
 function apply_meta!(model::Model, context::Context, meta::MetaObject{S, T} where {S <: FactorMetaDescriptor{Nothing}, T})
@@ -172,6 +176,7 @@ function apply_meta!(model::Model, context::Context, meta::MetaObject{S, T} wher
     for node in applicable_nodes
         save_meta!(model, node, meta)
     end
+    return
 end
 
 const MetaExtraKey = NodeDataExtraKey{:meta, Any}()
@@ -191,7 +196,7 @@ end
 
 function Base.showerror(io::IO, e::UndeclaredMetaKeyError)
     print(io, "The meta object `", e.meta, "` has the key `", e.key, "`, but no plugin in the model declares the extra field `", e.key, "`. ")
-    print(io, "The `MetaPlugin` declares only `meta`. Declare `", e.key, "` in a plugin with `GraphPPL.variable_fields` or `GraphPPL.factor_fields`.")
+    return print(io, "The `MetaPlugin` declares only `meta`. Declare `", e.key, "` in a plugin with `GraphPPL.variable_fields` or `GraphPPL.factor_fields`.")
 end
 
 # A `NamedTuple` meta object writes each of its keys (4.9). A key other than `meta` must be declared by a plugin
@@ -208,11 +213,12 @@ function save_meta!(model::Model, node, meta::MetaObject{S, T} where {S, T <: Na
             set_extra!(nodedata, key, data[key])
         end
     end
+    return
 end
 
 function save_meta!(model::Model, node, meta::MetaObject{S, T} where {S, T})
     nodedata = meta_node_data(model, node)
-    if !has_extra(nodedata, MetaExtraKey)
+    return if !has_extra(nodedata, MetaExtraKey)
         set_extra!(nodedata, MetaExtraKey, get_meta_info(meta))
     end
 end

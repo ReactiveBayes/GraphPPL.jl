@@ -24,8 +24,8 @@ Make an empty model with a new storage of kind `S`. The node data types come fro
 The root context gets the functional form `fform`, the model function.
 """
 function Model(
-    ::Type{S}, strategy::T, plugins::P, source::X, fform::Function = identity
-) where {S <: AbstractGraphStorage, T <: AbstractStrategy, P <: PluginsCollection, X}
+        ::Type{S}, strategy::T, plugins::P, source::X, fform::Function = identity
+    ) where {S <: AbstractGraphStorage, T <: AbstractStrategy, P <: PluginsCollection, X}
     V, F, E = node_data_types(plugin_types(P))
     storage = create_storage(S, V, F, E)
     return Model(storage, Context(fform), strategy, plugins, source)
@@ -230,5 +230,5 @@ get_node_type(model::Model, fform) = get_node_type(model.strategy, fform)
 get_node_behaviour(model::Model, fform) = get_node_behaviour(model.strategy, fform)
 
 function Base.show(io::IO, model::Model)
-    print(io, "Model(", num_variables(model), " variables, ", num_factors(model), " factors, ", num_edges(model), " edges)")
+    return print(io, "Model(", num_variables(model), " variables, ", num_factors(model), " factors, ", num_edges(model), " edges)")
 end

@@ -72,8 +72,8 @@ end
 const VariableKinds = (VariableKindRandom, VariableKindData, VariableKindConstant, VariableKindUnknown)
 
 function VariableNodeData{X}(;
-    name::Symbol, index = nothing, kind::Symbol = VariableKindRandom, link = nothing, value = nothing, context::Context
-) where {X}
+        name::Symbol, index = nothing, kind::Symbol = VariableKindRandom, link = nothing, value = nothing, context::Context
+    ) where {X}
     if !(kind in VariableKinds)
         throw(ArgumentError(lazy"The kind of the variable `$(name)` is `:$(kind)`. The kind must be one of `:random`, `:data`, `:constant`, or `:unknown`."))
     end
@@ -213,7 +213,7 @@ get_extra(data::NodeDataRecord, key::NodeDataExtraKey, default) = throw(MethodEr
 function Base.show(io::IO, data::VariableNodeData)
     print(io, "VariableNodeData(", data.name)
     data.index === nothing || print(io, "[", data.index, "]")
-    print(io, ", ", data.kind, ")")
+    return print(io, ", ", data.kind, ")")
 end
 
 Base.show(io::IO, data::FactorNodeData) = print(io, "FactorNodeData(", data.functional_form, ")")
@@ -221,5 +221,5 @@ Base.show(io::IO, data::FactorNodeData) = print(io, "FactorNodeData(", data.func
 function Base.show(io::IO, data::EdgeData)
     print(io, "EdgeData(", data.name)
     data.index === nothing || print(io, "[", data.index, "]")
-    print(io, ")")
+    return print(io, ")")
 end

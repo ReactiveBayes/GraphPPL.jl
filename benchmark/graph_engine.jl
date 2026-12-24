@@ -60,9 +60,9 @@ function benchmark_variable_node_creation()
     # This SUITE benchmarks how long it takes to create a single variable node
     SUITE["get_or_create! (individual)"] = @benchmarkable GraphPPL.get_or_create!(model, ctx, :x, nothing) evals = 1 setup =
         begin
-            model = GraphPPL.Model(GraphPPL.BipartiteStorage, GraphPPL.DefaultStrategy(), GraphPPL.PluginsCollection(), nothing)
-            ctx = GraphPPL.get_context(model)
-        end
+        model = GraphPPL.Model(GraphPPL.BipartiteStorage, GraphPPL.DefaultStrategy(), GraphPPL.PluginsCollection(), nothing)
+        ctx = GraphPPL.get_context(model)
+    end
 
     # This SUITE benchmarks how long it takes to add `n` individual variable nodes
     for n in Int.(exp10.(0:4))

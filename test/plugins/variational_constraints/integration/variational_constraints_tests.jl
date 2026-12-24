@@ -65,7 +65,7 @@ end
             no_factorization_constraint_5,
             no_factorization_constraint_6,
             no_factorization_constraint_7,
-            no_factorization_constraint_8
+            no_factorization_constraint_8,
         ]
 
         for constraint in no_factorization_constraints
@@ -111,7 +111,7 @@ end
             structured_factorization_1_3,
             structured_factorization_1_4,
             structured_factorization_1_5,
-            structured_factorization_1_6
+            structured_factorization_1_6,
         ]
 
         for constraint in constraints
@@ -157,7 +157,7 @@ end
             structured_factorization_1_3,
             structured_factorization_1_4,
             structured_factorization_1_5,
-            structured_factorization_1_6
+            structured_factorization_1_6,
         ]
 
         for constraint in constraints
@@ -203,7 +203,7 @@ end
             structured_factorization_1_3,
             structured_factorization_1_4,
             structured_factorization_1_5,
-            structured_factorization_1_6
+            structured_factorization_1_6,
         ]
 
         for constraint in constraints
@@ -269,7 +269,7 @@ end
             structured_factorization_1_7,
             structured_factorization_1_8,
             structured_factorization_1_9,
-            structured_factorization_1_10
+            structured_factorization_1_10,
         ]
 
         for constraint in constraints
@@ -304,7 +304,7 @@ end
         a ~ Normal(μ = x, τ = 1)
     end
 
-    # Here we don't even need to specify anything, because 
+    # Here we don't even need to specify anything, because
     # everything should be factorized out by default
 
     constraints = @constraints begin end
@@ -322,13 +322,13 @@ end
             interfaces = TestUtils.edge_names(model, node)
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
             return Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)) ===
-                   (map(interface -> (interface,), 1:length(interfaces))...,)
+                (map(interface -> (interface,), 1:length(interfaces))...,)
         end
     end
 end
 
 @testitem "state space model @model + mean field @constraints + anonymous variable linked through a deterministic relation" setup = [
-    TestUtils
+    TestUtils,
 ] begin
     using Distributions
     using GraphPPL:
@@ -406,7 +406,7 @@ end
 
             @test all(GraphPPL.filter_nodes(as_node(TestUtils.NormalMeanPrecision) | as_node(TestUtils.NormalMeanVariance), model)) do node
                 # The test tests that the factorization constraint around the node `x[i] ~ Normal(a * x[i - 1] + b, 1)`
-                # is correctly resolved to mean-field, because `a * x[i - 1] + b` is deterministically linked to `x[i - 1]`, thus 
+                # is correctly resolved to mean-field, because `a * x[i - 1] + b` is deterministically linked to `x[i - 1]`, thus
                 # the interfaces must be factorized out
                 # The reset are factorized out just because of the implicit constraint for conststs and datavars
                 interfaces = TestUtils.edge_names(model, node)
@@ -418,7 +418,7 @@ end
 end
 
 @testitem "simple @model + structured @constraints + anonymous variable linked through a deterministic relation with constants/datavars" setup = [
-    TestUtils
+    TestUtils,
 ] begin
     using Distributions, LinearAlgebra
     using GraphPPL:
@@ -447,7 +447,7 @@ end
         end
     end
 
-    # Here we don't even need to specify anything, because 
+    # Here we don't even need to specify anything, because
     # everything should be factorized out by default
 
     constraints = @constraints begin
@@ -467,9 +467,9 @@ end
 
         @test all(GraphPPL.filter_factors(as_node(MvNormal), model)) do node
             @test has_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)
-            # desired constraints 
+            # desired constraints
             desired = Set([(1, 2), (3,)])
-            # actual constraints 
+            # actual constraints
             actual = Set(Tuple.(get_extra(TestUtils.node_data(model, node), :factorization_constraint_indices)))
             return isequal(desired, actual)
         end
@@ -568,9 +568,9 @@ end
         @test all(GraphPPL.filter_factors(as_node(Normal), model)) do gnode
             @test has_extra(TestUtils.node_data(model, gnode), :factorization_constraint_indices)
             # The test tests that the factorization constraint around the node `x[i] ~ Normal(a * x[i - 1] + b, 1)`
-            # is correctly resolved to mean-field, because `a * x[i - 1] + b` is deterministically linked to `x[i - 1]`, thus 
+            # is correctly resolved to mean-field, because `a * x[i - 1] + b` is deterministically linked to `x[i - 1]`, thus
             # the interfaces must be factorized out
-            # Note that in this particular test we simply test all Gaussian nodes because 
+            # Note that in this particular test we simply test all Gaussian nodes because
             # other Gaussians are also mean-field due to other (implicit) constraints
             interfaces = TestUtils.edge_names(model, gnode)
             return Tuple.(get_extra(TestUtils.node_data(model, gnode), :factorization_constraint_indices)) === ((1,), (2,), (3,))
@@ -827,7 +827,7 @@ end
         r ~ Gamma(1, 1)
         u ~ Beta(1, 1)
         # In the test we impose the mean-field factorization
-        # So the exact model structure is not really important 
+        # So the exact model structure is not really important
         # and the result should be the same for all cases
         if case === 1
             o ~ submodel_1(y = r, z = u, submodel_2 = submodel_2, submodel_3 = submodel_3)
@@ -853,8 +853,8 @@ end
     constraints = [constraints_1, constraints_2, constraints_3]
 
     for constraint in constraints,
-        case in [1, 2, 3], submodel_1 in [submodel_1_1, submodel_1_2], submodel_2 in [submodel_2_1, submodel_2_2],
-        submodel_3 in [submodel_3_1, submodel_3_2]
+            case in [1, 2, 3], submodel_1 in [submodel_1_1, submodel_1_2], submodel_2 in [submodel_2_1, submodel_2_2],
+            submodel_3 in [submodel_3_1, submodel_3_2]
 
         model = create_model(
             with_plugins(
@@ -873,8 +873,8 @@ end
 
     # Double check for the full factorization to make sure that the mean-field was not the default one
     for case in [1, 2, 3],
-        submodel_1 in [submodel_1_1, submodel_1_2], submodel_2 in [submodel_2_1, submodel_2_2],
-        submodel_3 in [submodel_3_1, submodel_3_2]
+            submodel_1 in [submodel_1_1, submodel_1_2], submodel_2 in [submodel_2_1, submodel_2_2],
+            submodel_3 in [submodel_3_1, submodel_3_2]
 
         model = create_model(
             with_plugins(
@@ -1154,7 +1154,7 @@ end
 
     @model function inline_constraints_function_outer()
         x ~ Normal(0.0, 1.0)
-        y ~ inline_constraints_inner(x = x) where { constraints = make_inline_constraints() }
+        y ~ inline_constraints_inner(x = x) where {constraints = make_inline_constraints()}
     end
 
     @model function nested_inline_constraints_outer()

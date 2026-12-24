@@ -14,11 +14,17 @@ function add_constraints_construction(e::Expr)
     c_body_string = string(MacroTools.unblock(MacroTools.prewalk(MacroTools.rmlines, e)))
     c_body_string_symbol = gensym(:constraints_source_code)
 
-    if @capture(e, (function c_name_(c_args__; c_kwargs__)
-        c_body_
-    end) | (function c_name_(c_args__)
-        c_body_
-    end))
+    if @capture(
+            e, (
+                function c_name_(c_args__; c_kwargs__)
+                    c_body_
+                end
+            ) | (
+                function c_name_(c_args__)
+                    c_body_
+                end
+            )
+        )
         c_kwargs = c_kwargs === nothing ? [] : c_kwargs
         return quote
             $(c_body_string_symbol)::String = $(c_body_string)
@@ -40,11 +46,13 @@ function add_constraints_construction(e::Expr)
 end
 
 function create_submodel_constraints(e::Expr)
-    if @capture(e, (
-        for q in submodel_
-            body__
-        end
-    ))
+    if @capture(
+            e, (
+                for q in submodel_
+                    body__
+                end
+            )
+        )
         if @capture(submodel, (name_, index_))
             submodel_constructor = :(GraphPPL.SpecificSubModelConstraints(GraphPPL.FactorID($name, $index)))
         else
