@@ -5,10 +5,14 @@ using Static
 using Dictionaries
 using Graphs: Graphs, savegraph, loadgraph
 using BitSetTuples
+using PrecompileTools: @recompile_invalidations
 
 import Base: haskey, getindex, setindex!, vec, iterate, showerror
 
 export as_node, as_variable, as_context, savegraph, loadgraph
+
+# Public without an export, because the name is common in other packages. Julia 1.10 cannot parse `public visualize`.
+VERSION >= v"1.11" && eval(Expr(:public, :visualize))
 
 # The sequence of the includes follows the layers (architecture/05-building-blocks/README.md).
 # `Model` holds a `Context`, and `Context` needs some core types. Thus, the core files that use `Model`

@@ -90,10 +90,10 @@ add_link!(view, :θ, :b, "params(q(θ))")
 add_mark!(view, :θ, "The posterior is the next prior"; severity = :info)
 ```
 
-[`GraphPPL.visualize`](@ref) is the function to extend. A package adds a method with its own arguments, and returns the view:
+A package can define its own function that starts from [`GraphPPL.visualize`](@ref), adds its information, and returns the view:
 
 ```julia
-function GraphPPL.visualize(model::MyModel, updates::MyUpdates)
+function visualize_model(model::MyModel, updates::MyUpdates)
     view = GraphPPL.visualize(model.graph)
     for update in updates
         GraphPPL.add_link!(view, update.from, update.to, update.text)
@@ -102,7 +102,7 @@ function GraphPPL.visualize(model::MyModel, updates::MyUpdates)
 end
 ```
 
-RxInfer uses this for the automatic updates of a streaming model.
+RxInfer has such a function, `visualize_model`, for the automatic updates of a streaming model.
 
 ## Export
 

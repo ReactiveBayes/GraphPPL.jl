@@ -37,7 +37,7 @@ Each edge connects a variable node to an interface of a factor node.
 2. Make model creation and each read from a model type stable.
 3. Keep all functionality of GraphPPL 4.9.
 4. Make the code easy to change: each part has one documented contract and one test for that contract.
-5. Help the user to correct a model: clear errors, `check(model)`, and a useful picture of the model (decisions 0017 and 0019). `check(model)` is in RxInfer.
+5. Help the user to correct a model: clear errors, `check_model(model)`, and a useful picture of the model (decisions 0017 and 0019). `check_model(model)` is in RxInfer.
 
 ## Quality goals (design principles)
 

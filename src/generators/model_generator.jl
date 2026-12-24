@@ -188,10 +188,11 @@ end
     visualize(model::Model)
     visualize(generator::ModelGenerator; data...)
 
-The picture of a model, a [`ModelView`](@ref). An inference package can add methods with more arguments, which add their own
-information to the picture. For example, RxInfer adds the automatic updates of a streaming model: `visualize(model, autoupdates)`.
+The picture of a model, a [`ModelView`](@ref). The function is public and not exported: use `GraphPPL.visualize`.
+
+An inference package can start from this picture and add its own information with [`add_link!`](@ref) and [`add_mark!`](@ref). For
+example, `visualize_model` of RxInfer adds the automatic updates of a streaming model.
 """
-function visualize end
 visualize(model::Model) = model_view(model)
 visualize(generator::ModelGenerator; data...) = model_view(generator; data...)
 

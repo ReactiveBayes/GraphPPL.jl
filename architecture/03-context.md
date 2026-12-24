@@ -29,7 +29,7 @@ flowchart LR
 
 ## Out of scope
 
-- Knowledge of rules and conjugate priors. RxInfer has it, and also `check` and `check_loops` (decision 0017).
+- Knowledge of rules and conjugate priors. RxInfer has it, and also `check_model` and `check_loops` (decision 0017).
 - Inference. RxInfer and ReactiveMP do it.
 - The meaning of a distribution or a factor. The strategy of the downstream package gives it.
 

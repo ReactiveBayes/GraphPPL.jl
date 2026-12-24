@@ -8,7 +8,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 |---|---|
 | GraphPPL: pull request #336, branch `interface_disentanglement` | Draft. It has the refactor of Wouter, 4.10, and all the work of this page. |
 | RxInfer: pull request ReactiveBayes/RxInfer.jl#717, branch `graphppl-5` | Draft, on top of 6.3.0. `[sources]` points to the branch of #336. |
-| RxInferExamples.jl: pull request ReactiveBayes/RxInferExamples.jl#120, branch `model-structure` | Draft. It needs a release of RxInfer with `visualize`. |
+| RxInferExamples.jl: pull request ReactiveBayes/RxInferExamples.jl#120, branch `model-structure` | Draft. It needs a release of RxInfer with `visualize_model`. |
 | Integration workflow of GraphPPL | Tests the branch `graphppl-5` of RxInfer. It fails if the tests of RxInfer do not run. |
 
 ## Agreed direction
@@ -29,7 +29,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 | Pictures: interactive HTML with a dark mode and a download button, SVG, Mermaid, and text. The GraphViz and GraphPlot extensions are removed. | 0019 |
 | `visualize`, `add_link!`, and `add_mark!` for other packages. RxInfer draws its automatic updates with them. | 0019 |
 | `ModelError` for mistakes in the code of a model | 0017 |
-| RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, `check`, `check_loops` | 0017 |
+| RxInfer: `NonConjugatePriorError`, `MissingFactorizationError`, `MissingInitializationError`, `check_model`, `check_loops` | 0017 |
 | The port of RxInfer to 5.0 | 0005 |
 | The examples in the documentation of GraphPPL and RxInfer show their models | 0019 |
 | The pictures work in a live Pluto notebook and in JupyterLab, also in a notebook that is not trusted | 0019 |
@@ -58,10 +58,10 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 
 `infer` shows only its summary. The structure has its own functions:
 
-- `visualize(model | data)`, without inference
-- `visualize(model | data, autoupdates)`, with an arrow for each automatic update
+- `visualize_model(model | data)`, without inference
+- `visualize_model(model | data, autoupdates)`, with an arrow for each automatic update
 - `result.model.structure`, after inference
-- `visualize(engine)`, after streaming inference, with the automatic updates
+- `visualize_model(engine)`, after streaming inference, with the automatic updates
 
 The repository has 63 notebooks (state of `fee58d2`). One of them says only that the example moved. The branch `model-structure` adds a cell with the picture for each model of the other 62, and replaces GraphViz in "Bayesian Networks".
 Weave shows a picture as a static SVG. `examples/make.jl` now writes the interactive HTML in the page.
@@ -98,7 +98,7 @@ The behavior of RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experimen
 
 ## Open questions
 
-- `==(::VariableRef, ::Any)` explains a mistake such as `x == 1`, but it invalidates about 1,080 compiled methods of Base and the standard library, of about 3,170 for `using GraphPPL`. An earlier version of this page gave a delay of 0.45 s for the first tab completion. That did not reproduce: it takes 0.01 s with and without GraphPPL (Julia 1.13, three runs). With a limit to numbers, text, and arrays these invalidations are gone, but `x == nothing` gives `false` without an error. A check in `@model` can cover that case.
-- `visualize` is a common name, and other packages export it too (Oscar, PDBTools). RxInfer can use a more specific name, or declare it public without an export.
+- How can a picture show the constraints? Each factor stores its clusters, so the data is available. A sketch on four models has five drawings: an area around the variables that stay joint, a factor cut into its clusters, only the variables of the posterior, the inputs of one message, and a list for the terminal. A cluster that differs between the steps of a loop does not fit in one box yet.
+- `==(::VariableRef, ::Any)` explains a mistake such as `x == 1`, but it invalidates about 1,080 compiled methods of Base and the standard library, of about 3,170 for `using GraphPPL`. The method stays. `@recompile_invalidations` compiles these methods again during precompilation: a set of calls that use them (`Pkg.status`, a completion, `show`, a backtrace) takes 1.27 s after `using GraphPPL`, against 1.55 s without the macro (Julia 1.13, five runs). A limit to numbers, text, and arrays removes the invalidations, but then `x == nothing` gives `false` without an error.
 - Can `@model` show a sketch of the structure immediately, from its statements and without data? The number of nodes and the branches of an `if` depend on the data, so it is only a sketch.
 - Is an option of `@model` necessary to disable the picture, or is the environment variable sufficient?

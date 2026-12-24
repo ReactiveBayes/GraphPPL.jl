@@ -29,19 +29,23 @@ end
 Base.:(==)(left::VariableRef, right::VariableRef) =
     left.model == right.model && left.context == right.context && left.name == right.name && left.index == right.index
 
-function Base.:(==)(left::VariableRef, right)
-    error(
-        "Comparing Factor Graph variable `$left` with a value. This is not possible as the value of `$left` is not known at model construction time. " *
-        "A condition such as `if $left > 0` cannot be a part of a model: use only data and constants in it, or use a mixture or a switch variable."
-    )
-end
-Base.:(==)(left, right::VariableRef) = right == left
+# Methods for a value of any type invalidate compiled code of Base and the standard library. The macro compiles that code again
+# during precompilation and stores it in the cache of GraphPPL, so a session does not compile it.
+@recompile_invalidations begin
+    function Base.:(==)(left::VariableRef, right)
+        error(
+            "Comparing Factor Graph variable `$left` with a value. This is not possible as the value of `$left` is not known at model construction time. " *
+            "A condition such as `if $left > 0` cannot be a part of a model: use only data and constants in it, or use a mixture or a switch variable."
+        )
+    end
+    Base.:(==)(left, right::VariableRef) = right == left
 
-# `>` and `>=` fall back to `<` and `<=` in Base, so methods for them are not necessary (main 9364f7c).
-Base.:(<)(left::VariableRef, right) = left == right
-Base.:(<)(left, right::VariableRef) = left == right
-Base.:(<=)(left::VariableRef, right) = left == right
-Base.:(<=)(left, right::VariableRef) = left == right
+    # `>` and `>=` fall back to `<` and `<=` in Base, so methods for them are not necessary (main 9364f7c).
+    Base.:(<)(left::VariableRef, right) = left == right
+    Base.:(<)(left, right::VariableRef) = left == right
+    Base.:(<=)(left::VariableRef, right) = left == right
+    Base.:(<=)(left, right::VariableRef) = left == right
+end
 
 is_proxied(::Type{T}) where {T <: VariableRef} = True()
 

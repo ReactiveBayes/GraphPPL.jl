@@ -215,4 +215,4 @@ The code names are in `code` font. They are the 5.0 names (see decisions 0009 an
   Do not confuse it with `get_link` of a variable node.
 
 **Mark**
-: A sign on a node of a view, with a severity and a text. `add_mark!` makes it. `check` in RxInfer uses marks to show problems.
+: A sign on a node of a view, with a severity and a text. `add_mark!` makes it. `check_model` in RxInfer uses marks to show problems.

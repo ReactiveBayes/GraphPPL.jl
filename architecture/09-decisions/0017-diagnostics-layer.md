@@ -1,4 +1,4 @@
-# 0017: Diagnostics: errors that explain themselves, and `check(model)`
+# 0017: Diagnostics: errors that explain themselves, and `check_model(model)`
 
 - Status: accepted, done. The section "Open" lists the rest.
 - Date: 2026-12-11, revised 2026-12-23
@@ -62,12 +62,12 @@ A model can fail for three reasons, one after the other. An error must name the 
    The clusters of each factor are in the extra `factorization_constraint_indices`. The advice is `MeanField()`, or the smallest constraint that separates the variables. `MissingFactorizationError` reports it (done).
 3. **Initialization.** The constraints or a loop of the graph need values to start from. The advice is `FromPriors()`, or `check_loops`. `MissingInitializationError` reports it (done).
 
-### `check(model)` and `check_loops(model)` (RxInfer)
+### `check_model(model)` and `check_loops(model)` (RxInfer)
 
 Both functions are in RxInfer, because they need the rules, the constraints, and the initialization. They use the public API of GraphPPL. They do not run inference, and they never change the model.
 They take the keyword arguments of `infer`, because the constraints, the data, and the initialization change the result. They also take a created model. `infer` runs these checks only after an error, so a correct model has no cost.
 
-- `check(model = ..., data = ...)` gives a short list of issues, by the three barriers. Each issue has a kind, a severity, the nodes, the statement, a message, and advice. An assignment can test the list in code.
+- `check_model(model = ..., data = ...)` gives a short list of issues, by the three barriers. Each issue has a kind, a severity, the nodes, the statement, a message, and advice. An assignment can test the list in code.
 - `check_loops(model = ..., data = ...)` gives the loops of the dependencies (see below), the variables of each loop, and which variables can start it, with an example of `@initialization`.
 - The result shows itself as the picture of the model with the nodes of the issues or the loops marked, and as text in the terminal.
 - An error about initialization names `check_loops`.
@@ -91,16 +91,16 @@ ReactiveMP gives the inputs of each message with `resolve_dependencies`, the sam
 
 | Issue | Reported by | State |
 |---|---|---|
-| A prior that is not conjugate, without a fallback | `check` | Done |
-| Unknown variables of a statement that stay joint | `check` | Done |
-| A loop without an initialization | `check`, `check_loops` | Done |
+| A prior that is not conjugate, without a fallback | `check_model` | Done |
+| Unknown variables of a statement that stay joint | `check_model` | Done |
+| A loop without an initialization | `check_model`, `check_loops` | Done |
 | A name in the model, or a data name, that does not exist | `ModelError` | Done |
 | A constraint that names a variable that does not exist | A warning with the most similar name | Done |
 | A variable that no statement uses, or an argument that the model does not use | - | Open |
-| A cluster without a rule | - | Open. An empty result of `check` does not guarantee that inference works. |
+| A cluster without a rule | - | Open. An empty result of `check_model` does not guarantee that inference works. |
 
 `visualize`, `add_link!`, and `add_mark!` of GraphPPL draw the results (decision 0019).
-The documentation of RxInfer has one page for `check` and `check_loops`, and one page for each of the first two barriers.
+The documentation of RxInfer has one page for `check_model` and `check_loops`, and one page for each of the first two barriers.
 
 ## Open
 

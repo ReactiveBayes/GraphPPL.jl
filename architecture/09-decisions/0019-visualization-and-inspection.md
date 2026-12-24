@@ -16,12 +16,12 @@ A drawing of each node is not useful for a model with 1000 observations. The mai
 - `model_view(model)` puts the nodes of one statement together. The size of the view depends on the number of statements, not on the size of the model. A state space model with 100 000 steps is drawn in 0.44 s.
 - A loop is drawn as one step. A first version had one node `x[1:100]`, and the recursion of a state space model was not visible. Now `x[1]`, `x[t - 1]`, and `x[t]` are different nodes. An input is of an earlier step if it closes a cycle of the groups, and an earlier pass of the loop made the variable. This also works for `x[t + 1] ~ f(x[t])`, for a second-order recursion, for two variables in one recursion, and through submodels.
 - Time goes from the left to the right, and the generative model goes from the top to the bottom.
-- `visualize(model)` gives the view, and other packages extend it. `add_link!` adds an arrow that is not an edge of the graph, and `add_mark!` marks a node and gives it a text.
-  All renderers show both, and they do not change the layout of the model. RxInfer uses them for the automatic updates and for the results of `check` and `check_loops`.
+- `GraphPPL.visualize(model)` gives the view. It is public and not exported. `visualize_model` of RxInfer starts from it. `add_link!` adds an arrow that is not an edge of the graph, and `add_mark!` marks a node and gives it a text.
+  All renderers show both, and they do not change the layout of the model. RxInfer uses them for the automatic updates and for the results of `check_model` and `check_loops`.
 - The code has one shared structure and one file for each step: `model_view.jl` (the view), `layout.jl` (positions, without a format), and the renderers `svg.jl`, `mermaid.jl`, and `text.jl`. `display.jl` connects them to `show`.
 - SVG is the main renderer. It needs no JavaScript and no network connection. `html.jl` puts the same SVG in a window with zoom, move, and highlight of the connections of a node, for Pluto, Jupyter, and Documenter. The window can download the complete picture as an SVG file, and it follows the light or dark mode of the page. Its script has no dependency. Without scripts, the page shows the plain picture. Mermaid is an export for Markdown pages.
 - A constant of a factor is a short text. A large array shows its size, for example `1000×1000 matrix`, and never its numbers.
-- The picture is the default in notebooks. `GRAPHPPL_DISPLAY_MODEL=false` disables it. `infer` of RxInfer does not show a picture: `visualize` and `result.model.structure` do.
+- The picture is the default in notebooks. `GRAPHPPL_DISPLAY_MODEL=false` disables it. `infer` of RxInfer does not show a picture: `visualize_model` and `result.model.structure` do.
 
 ### Renderers
 
