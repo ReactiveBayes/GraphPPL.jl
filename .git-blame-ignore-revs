@@ -1,0 +1,5 @@
+# Commits that only change the format of the code. GitHub uses this file. For a local `git blame`:
+#     git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the code with Runic
+fa02d266ce1b9245c795898179e280a8f51279d8
