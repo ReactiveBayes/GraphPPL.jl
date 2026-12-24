@@ -91,19 +91,19 @@ GraphPPL makes an explicit distinction between random variables and parameters, 
 using GraphPPL, Distributions, Test #hide
 import GraphPPL: @model #hide
 
-@model function recursive_model(depth, y)
+@model function recursive_model(depth, x, y)
     if depth == 0
-        y ~ Normal(0, 1)
+        y ~ Normal(x, 1)
     else
-        x ~ Normal(0, 1)
-        y ~ recursive_model(depth = depth - 1)
+        z ~ Normal(x, 1)
+        y ~ recursive_model(depth = depth - 1, x = z)
     end
 end
 
-GraphPPL.visualize(recursive_model(depth = 2); y = 1.0)
+GraphPPL.visualize(recursive_model(depth = 2, x = 0); y = 1.0)
 ```
 
-Here, we use `depth` as a parameter: It defines the control flow of the model construction, and defines the amount of `recursive_model` submodels we create. `y` is a random variable: It is present in the factor graph and is not known during model construction. Therefore, we can never use statements like `if y > 0` in the model definition, since `y` is not known during model construction. Conversely, we cannot infer a distribution over `depth`, since it is a parameter and not a random variable.
+Here, we use `depth` as a parameter: It defines the control flow of the model construction, and defines the amount of `recursive_model` submodels we create. With `depth = 2`, two of the levels create a `z`, which is the `x` of the next level, and the last level creates the statement for `y`. `y` is a random variable: It is present in the factor graph and is not known during model construction. Therefore, we can never use statements like `if y > 0` in the model definition, since `y` is not known during model construction. Conversely, we cannot infer a distribution over `depth`, since it is a parameter and not a random variable.
 
 ## `local` keyword
 As is customary in Julia, a `for` loop opens a local scope. This means that variables defined inside the `for` loop are not accessible outside of the loop. This can be problematic when defining random variables inside a loop. In similar fashion to Julia, we can define a variable with the `local` keyword and make it accessible outside of the loop, while setting priors inside the loop. The following example demonstrates the use of the `local` keyword:
@@ -302,9 +302,8 @@ end
 
 @model function array_example()
     x1 ~ Normal(0, 1)
-    x2 ~ Normal(0, 1)
-    x3 ~ Normal(0, 1)
-    x = GraphPPL.ResizableArray([x1, x2, x3])
+    x2 ~ Gamma(1, 1)
+    x = GraphPPL.ResizableArray([x1, x2])
     y ~ some_submodel(in = x)
 end
 
