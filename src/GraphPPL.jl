@@ -66,6 +66,7 @@ include("operations/model_filtering.jl")
 
 # Visualization (decision 0019)
 include("visualization/model_view.jl")
+include("visualization/clusters.jl")
 include("visualization/text.jl")
 include("visualization/mermaid.jl")
 include("visualization/layout.jl")

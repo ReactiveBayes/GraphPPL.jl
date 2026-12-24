@@ -123,6 +123,22 @@ end
 GraphPPL.visualize(local_keyword_example())
 ```
 
+A `local` in front of `~` or `.~` does the opposite: the statement creates new variables each time it runs. Here each `y[i]` has its own `x` and its own two weights `w`, and none of them exist after the loop:
+
+```@example local_keyword
+@model function local_statement_example(y)
+    for i in eachindex(y)
+        local x ~ Normal(0, 1)
+        local w .~ Normal(zeros(2), 1)
+        y[i] ~ Normal(x, w[1] + w[2])
+    end
+end
+
+GraphPPL.visualize(local_statement_example(); y = rand(3))
+```
+
+A variable with the same name outside of the loop is another variable, and the loop does not change it. The left side of `local x .~ ...` is a name without an index.
+
 ## The `new` function
 GraphPPL explicitly handles the `~` operator with a single random variable on the left hand side, and predefined random variables as arguments on the right hand side. However, sometimes we want to simultaneously create multiple random variables from the same submodel. One of the situations in which this occurs is in state-space models, where we want to create a datapoint as well as the state of the system at the next timestep as new random variables when invoking a time-slice of the model as a submodel. For this purpose, we introduce the `new` function. The `new` function can wrap random variables on the right hand side of the `~` operator to indicate to `GraphPPL` that the random variable should be created anew. The following example demonstrates the use of the `new` function:
 

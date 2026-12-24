@@ -42,7 +42,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 1. Make `resolve_dependencies` public in ReactiveMP ([#696](https://github.com/ReactiveBayes/ReactiveMP.jl/pull/696), draft).
 2. Change the version to 5.0.0. Then RxInfer changes its `[compat]` entry to `"5"` and removes `[sources]`. RxInfer does not precompile with 4.10 any more.
 3. Decide about this folder. The migration guide in `docs/src/` links to it.
-4. Merge and release GraphPPL, then RxInfer, then RxInferExamples.jl.
+4. Merge and release GraphPPL, then RxInfer, then RxInferExamples.jl. Use a squash merge for RxInferExamples.jl: its branch has 8.4 MB of replaced GIFs in the history.
 
 ## Later, each in its own pull request
 
@@ -59,7 +59,7 @@ This page is the starting point to continue the work. Last update: 2026-12-23.
 `infer` shows only its summary. The structure has its own functions:
 
 - `visualize_model(model | data)`, without inference
-- `visualize_model(model | data, autoupdates)`, with an arrow for each automatic update
+- `visualize_model(model | data; constraints, autoupdates)`, with an arrow for each automatic update
 - `result.model.structure`, after inference
 - `visualize_model(engine)`, after streaming inference, with the automatic updates
 
@@ -98,7 +98,7 @@ The behavior of RxInfer 6.3.0 with GraphPPL 4.10. The scripts are in [`experimen
 
 ## Open questions
 
-- How can a picture show the constraints? Each factor stores its clusters, so the data is available. A sketch on four models has five drawings: an area around the variables that stay joint, a factor cut into its clusters, only the variables of the posterior, the inputs of one message, and a list for the terminal. A cluster that differs between the steps of a loop does not fit in one box yet.
+- The picture shows the constraints as areas and as factors that are cut (decision 0019). A statement whose clusters differ between the steps of a loop has no areas, only a mark and a list. For example, `q(z_0, z) = q(z_0)q(z)` in the filter of the course (PP4): the first step uses `z_0`, and the others `z[k - 1]`, in an expression without a name. Several boxes for one loop, for example `2:50`, `51`, and `52:100`, could show it. Form constraints, such as `q(x) :: PointMassFormConstraint()`, have no sign in the picture yet.
 - `==(::VariableRef, ::Any)` explains a mistake such as `x == 1`, but it invalidates about 1,080 compiled methods of Base and the standard library, of about 3,170 for `using GraphPPL`. The method stays. `@recompile_invalidations` compiles these methods again during precompilation: a set of calls that use them (`Pkg.status`, a completion, `show`, a backtrace) takes 1.27 s after `using GraphPPL`, against 1.55 s without the macro (Julia 1.13, five runs). A limit to numbers, text, and arrays removes the invalidations, but then `x == nothing` gives `false` without an error.
 - Can `@model` show a sketch of the structure immediately, from its statements and without data? The number of nodes and the branches of an `if` depend on the data, so it is only a sketch.
 - Is an option of `@model` necessary to disable the picture, or is the environment variable sufficient?

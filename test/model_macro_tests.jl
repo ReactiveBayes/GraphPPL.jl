@@ -448,7 +448,7 @@ end
         local x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
     output = quote
-        x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
+        local x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output
@@ -459,9 +459,9 @@ end
         local y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
     output = quote
-        x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
+        local x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
-        y = GraphPPL.add_local_variable_node!(__model__, __context__, :y)
+        local y = GraphPPL.add_local_variable_node!(__model__, __context__, :y)
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output
@@ -473,7 +473,7 @@ end
     end
     output = quote
         x ~ Normal(0, 1) where {created_by = (x ~ Normal(0, 1))}
-        y = GraphPPL.add_local_variable_node!(__model__, __context__, :y)
+        local y = GraphPPL.add_local_variable_node!(__model__, __context__, :y)
         y ~ Normal(0, 1) where {created_by = (y ~ Normal(0, 1))}
     end
 
@@ -483,7 +483,7 @@ end
         local x ~ Normal(a, b) where {q = q(x)q(a)q(b), created_by = (x ~ Normal(a, b) where {q = q(x)q(a)q(b)})}
     end
     output = quote
-        x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
+        local x = GraphPPL.add_local_variable_node!(__model__, __context__, :x)
         x ~ Normal(a, b) where {q = q(x)q(a)q(b), created_by = (x ~ Normal(a, b) where {q = q(x)q(a)q(b)})}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output
@@ -493,9 +493,15 @@ end
         local x .~ Normal(μ, σ) where {created_by = (x .~ Normal(μ, σ))}
     end
     output = quote
-        x .~ Normal(μ, σ) where {created_by = (x .~ Normal(μ, σ))}
+        x .~ Normal(μ, σ) where {created_by = (x .~ Normal(μ, σ)), is_local = true}
     end
     @test_expression_generating apply_pipeline(input, convert_local_statement) output
+
+    # Test 6: a local broadcasting statement needs a name without an index
+    input = quote
+        local x[1:2] .~ Normal(μ, σ) where {created_by = (x[1:2] .~ Normal(μ, σ))}
+    end
+    @test_throws "It must be a name without an index" apply_pipeline(input, convert_local_statement)
 end
 
 @testitem "is_kwargs_expression(::AbstractArray)" setup = [TestUtils] begin

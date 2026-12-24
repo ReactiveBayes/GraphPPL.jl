@@ -867,11 +867,33 @@ function is_decoupled_one_linked(links, unlinked::VariableNodeData, constraint::
     else
         # Perhaps, this is possible to resolve automatically, but that would required 
         # quite some difficult graph traversal logic, so for now we just throw an error
-        throw(UnresolvableFactorizationConstraintError(lazy"""
-        Cannot resolve factorization constraint $(constraint) for an anonymous variable connected to variables $(join(links, ',')).
-            As a workaround specify the name and the factorization constraint for the anonymous variable explicitly.
-        """))
+        throw(UnresolvableFactorizationConstraintError(unnamed_expression_text(links, constraint)))
     end
+end
+
+function unnamed_expression_text(links, constraint::ResolvedFactorizationConstraint)
+    names = unique!(named_links!(String[], links))
+    clusters = map(entry -> join(unique(map(get_name, entry.variables)), ", "), rhs(constraint))
+    left = join(unique(map(get_name, get_variables(lhs(constraint)))), ", ")
+    constraint_text = "q($left) = " * join(map(cluster -> "q($cluster)", clusters))
+    return """
+    The constraint `$constraint_text` does not say to which cluster an expression without a name belongs. The expression depends on $(join(map(name -> "`$name`", names), ", ", " and ")), and the constraint does not treat them in the same way.
+
+      What to try:
+        • give the expression a name in the model, for example `m := A * x + B * u` in place of `A * x + B * u` inside another statement
+        • add this name to one of the clusters in the constraint, for example `q(x, m, u) = q(x, m)q(u)`"""
+end
+
+# The names of the variables in `links`. An expression inside another expression has no name, so its own links take its place.
+function named_links!(names, links)
+    for link in links
+        if is_anonymous(link) && !isnothing(get_link(link))
+            named_links!(names, get_link(link))
+        elseif !is_constant(link)
+            push!(names, describe_variable(link))
+        end
+    end
+    return names
 end
 
 __is_splitted_range(::ResolvedIndexedVariable{<:SplittedRange}) = true

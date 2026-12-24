@@ -280,7 +280,7 @@ function layout(view::ModelView, node_size, rows, boxes)
     for (l, us) in enumerate(layers)
         height = maximum((sizes[v][2] for u in us if u <= nunits for v in units[u]); init = 0.0)
         foreach(u -> Y[u] = at + height / 2, us)
-        at += height + VIEW_LAYER_GAP + (l in arcs ? 20 : 0)
+        at += height + VIEW_LAYER_GAP + (isempty(view.clusters) ? 0 : 20) + (l in arcs ? 20 : 0) # the areas need space
     end
     foreach(v -> y[v] = Y[unit[v]], 1:n)
 

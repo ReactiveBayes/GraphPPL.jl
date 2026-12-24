@@ -2209,6 +2209,66 @@ end
     end
 end
 
+@testitem "A `local x .~ ...` statement creates new variables each time" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model, get_context, has_variable, factor_neighbors
+
+    # Before, the statement lost its `local`, so each step added one more prior to the same `x`
+    TestUtils.@model function local_broadcast_once()
+        for i in 1:3
+            local x .~ Normal(mean = zeros(2), var = 1)
+            y[i] ~ Normal(x[1], x[2])
+        end
+    end
+
+    model = create_model(local_broadcast_once())
+    locals = collect(GraphPPL.filter_variables(as_variable(:x), model))
+    @test length(unique(locals)) == 6
+    @test !has_variable(get_context(model), :x)
+    @test length(collect(GraphPPL.get_factors(model))) == 9
+    # one prior and one `y[i]`
+    for x in locals
+        @test length(collect(factor_neighbors(model, x))) == 2
+    end
+
+    # The variable of the same name outside of the loop is another variable
+    TestUtils.@model function local_broadcast_and_outer()
+        x .~ Normal(zeros(2), 1)
+        for i in 1:3
+            local x .~ Normal(zeros(2), 1)
+            y[i] ~ Normal(x[1], x[2])
+        end
+    end
+    model = create_model(local_broadcast_and_outer())
+    @test length(unique(collect(GraphPPL.filter_variables(as_variable(:x), model)))) == 8
+
+    # After the loop `x` is the outer variable again, for both forms of the statement
+    TestUtils.@model function outer_after_loop()
+        x .~ Normal(zeros(2), 1)
+        w ~ Normal(0, 1)
+        for i in 1:3
+            local x .~ Normal(zeros(2), 1)
+            local w ~ Normal(0, 1)
+            y[i] ~ Normal(x[1], w)
+        end
+        z ~ Normal(x[1], w)
+    end
+    model = create_model(outer_after_loop())
+    ctx = get_context(model)
+    @test has_variable(ctx, :x) && has_variable(ctx, :w)
+    # the prior and `z`
+    @test length(collect(factor_neighbors(model, GraphPPL.get_variable(ctx, :x)[1]))) == 2
+    @test length(collect(factor_neighbors(model, GraphPPL.get_variable(ctx, :x)[2]))) == 1
+    @test length(collect(factor_neighbors(model, GraphPPL.get_variable(ctx, :w)))) == 2
+
+    # Scalars have no axes
+    TestUtils.@model function local_broadcast_scalar()
+        local x .~ Normal(0, 1)
+        y ~ Normal(x, 1)
+    end
+    @test_throws "Cannot broadcast scalar inputs" create_model(local_broadcast_scalar())
+end
+
 @testitem "A number on the left side of `~` gives a clear error" setup = [TestUtils] begin
     using Distributions
     import GraphPPL: create_model, data_label, VariableNodeCreationOptions

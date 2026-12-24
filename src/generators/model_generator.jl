@@ -186,18 +186,20 @@ end
 
 """
     visualize(model::Model)
-    visualize(generator::ModelGenerator; data...)
+    visualize(generator::ModelGenerator; constraints = nothing, data...)
 
 The picture of a model, a [`ModelView`](@ref). The function is public and not exported: use `GraphPPL.visualize`.
 
 An inference package can start from this picture and add its own information with [`add_link!`](@ref) and [`add_mark!`](@ref). For
 example, `visualize_model` of RxInfer adds the automatic updates of a streaming model.
+
+With `constraints`, for example from `@constraints` or `MeanField()`, the picture also shows which variables stay joint.
 """
 visualize(model::Model) = model_view(model)
 visualize(generator::ModelGenerator; data...) = model_view(generator; data...)
 
 """
-    model_view(generator::ModelGenerator; data...)
+    model_view(generator::ModelGenerator; constraints = nothing, data...)
 
 Makes the model of `generator` and gives its [`ModelView`](@ref), without inference. The keyword arguments are the data of the model:
 
@@ -205,9 +207,11 @@ Makes the model of `generator` and gives its [`ModelView`](@ref), without infere
 GraphPPL.model_view(coin(); y = [1, 0, 1])
 ```
 """
-function model_view(generator::ModelGenerator; data...)
+function model_view(generator::ModelGenerator; constraints = nothing, data...)
+    isnothing(constraints) || (generator = with_plugins(generator, PluginsCollection(VariationalConstraintsPlugin(constraints))))
     model = create_model(with_statements(generator)) do model, context
-        options = VariableNodeCreationOptions(kind = VariableKindData)
+        # An observed value is always apart from the other variables of the posterior
+        options = VariableNodeCreationOptions(kind = VariableKindData, factorized = true)
         return NamedTuple(name => data_label(model, context, options, name, value) for (name, value) in data)
     end
     return model_view(model)

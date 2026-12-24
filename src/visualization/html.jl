@@ -42,6 +42,18 @@ const HTML_VIEW_STYLE = """
 .gppl-dark svg [fill=\"#8250df\"]{fill:#ab7df8}
 .gppl-dark svg [stroke=\"#1a7f37\"]{stroke:#3fb950}
 .gppl-dark svg [fill=\"#1a7f37\"]{fill:#3fb950}
+.gppl-dark svg [fill=\"#0a5cff\"]{fill:#5b93ff}
+.gppl-dark svg [stroke=\"#0a5cff\"]{stroke:#5b93ff}
+.gppl-dark svg [fill=\"#e6261f\"]{fill:#ff6a61}
+.gppl-dark svg [stroke=\"#e6261f\"]{stroke:#ff6a61}
+.gppl-dark svg [fill=\"#00915a\"]{fill:#35c488}
+.gppl-dark svg [stroke=\"#00915a\"]{stroke:#35c488}
+.gppl-dark svg [fill=\"#c47f00\"]{fill:#ffb400}
+.gppl-dark svg [stroke=\"#c47f00\"]{stroke:#ffb400}
+.gppl-dark svg [fill=\"#8a3ffc\"]{fill:#b58cff}
+.gppl-dark svg [stroke=\"#8a3ffc\"]{stroke:#b58cff}
+.gppl-dark svg [fill=\"#00889e\"]{fill:#3cc7dd}
+.gppl-dark svg [stroke=\"#00889e\"]{stroke:#3cc7dd}
 """
 
 # `ID` is the id of the window. The view box of the SVG is the only state.
@@ -55,8 +67,12 @@ const svg=document.importNode(parsed.documentElement,true);
 svg.querySelectorAll("marker").forEach(m=>{const id=m.id,own=id+"-ID";m.id=own;svg.querySelectorAll(`[marker-end="url(#${id})"]`).forEach(e=>e.setAttribute("marker-end",`url(#${own})`))});
 svg.setAttribute("role","group");svg.setAttribute("aria-label",img.alt+". Arrow keys move the picture, + and - zoom, 0 shows the complete model.");svg.setAttribute("tabindex","0");
 img.replaceWith(svg);
+// The two drawings of the constraints: areas around the variables that stay joint, or factors that are cut into their clusters
+const parts=[...svg.querySelectorAll("[data-constraints]")],splitTitle="Cut each factor into the clusters of the constraints";let cutted=false;
+const split=()=>{cutted=!cutted;parts.forEach(e=>{if((e.dataset.constraints==="clusters")===cutted)e.removeAttribute("display");else e.setAttribute("display","none")});
+const e=root.querySelector("[data-act=split]");e.textContent=cutted?"Areas":"Clusters";e.title=cutted?"Show the variables that stay joint as areas":splitTitle;e.setAttribute("aria-label",e.title);bar()};
 const tools=document.createElement("div");tools.className="gppl-tools";root.appendChild(tools);
-[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"]].forEach(([act,text,title])=>{
+[["in","+","Zoom in (Ctrl or ⌘ and scroll)"],["out","−","Zoom out"],["fit","Fit","Show the complete model"],["save","↓ SVG","Download the complete picture as an SVG file"],...(parts.length?[["split","Clusters",splitTitle]]:[])].forEach(([act,text,title])=>{
 const e=document.createElement("button");e.dataset.act=act;e.textContent=text;e.title=title;e.setAttribute("aria-label",title);tools.appendChild(e)});
 const b=svg.viewBox.baseVal;const home={x:b.x,y:b.y,w:b.width,h:b.height};let v={...home};
 const height=Math.min(home.h,560);root.style.height=height+"px";root.classList.add("gppl-live");
@@ -83,7 +99,7 @@ const save=()=>{const s=svg.cloneNode(true);s.setAttribute("viewBox",[home.x,hom
 s.style.background="#fff";s.querySelectorAll(".gppl-on").forEach(e=>e.classList.remove("gppl-on"));
 const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}));
 const a=document.createElement("a");a.href=url;a.download="model.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save};
+const act={in:()=>zoom(1/1.3,center()),out:()=>zoom(1.3,center()),fit:()=>{v={...home};draw()},save:save,split:split};
 root.querySelectorAll("button").forEach(e=>e.addEventListener("click",()=>act[e.dataset.act]()));
 svg.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*0.01),point(e.clientX,e.clientY))},{passive:false});
 svg.addEventListener("dblclick",e=>{e.preventDefault();zoom(e.shiftKey?1.6:1/1.6,point(e.clientX,e.clientY))});

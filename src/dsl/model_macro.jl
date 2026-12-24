@@ -128,16 +128,19 @@ what_walk(::typeof(convert_deterministic_statement)) = walk_until_occurrence(:(l
 """
     convert_local_statement(expr::Expr)
 
-Converts a statement with the `local` keyword to the creation of an additional variable and the inclusion of thie variable in the subsequent tilde expression.
+Converts a statement with the `local` keyword to the creation of an additional variable and the inclusion of this variable in the subsequent tilde expression.
+A `local x .~ ...` statement gets the option `is_local = true`, because the number of its variables is known only in `convert_tilde_expression`.
+The assignment is `local` too, so a variable of the same name outside of the loop stays the same.
 """
 function convert_local_statement(e::Expr)
     if @capture(e, (local lhs_ ~ rhs_ where {options__}))
         return quote
-            $lhs = GraphPPL.add_local_variable_node!(__model__, __context__, $(QuoteNode(lhs)))
+            local $lhs = GraphPPL.add_local_variable_node!(__model__, __context__, $(QuoteNode(lhs)))
             $lhs ~ $rhs where {$(options...)}
         end
     elseif @capture(e, (local lhs_ .~ rhs_ where {options__}))
-        return :($lhs .~ $rhs where {$(options...)})
+        lhs isa Symbol || error("Invalid left-hand side in `local $(lhs) .~ ...`. It must be a name without an index, such as `local x .~ ...`.")
+        return :($lhs .~ $rhs where {$(options...), is_local = true})
     else
         return e
     end
@@ -695,11 +698,16 @@ function convert_tilde_expression(e::Expr)
         end
     elseif @capture(e, (lhs_ .~ fform_(args__; kwargs__) where {options__}) | (lhs_ .~ fform_(args__) where {options__}))
         parsed_args = GraphPPL.proxy_args(combine_broadcast_args(args, kwargs))
-        options = GraphPPL.options_vector_to_named_tuple(options)
+        is_local = any(option -> option == :(is_local = true), options)
+        options = GraphPPL.options_vector_to_named_tuple(filter(option -> option != :(is_local = true), options))
         combinable_args = kwargs === nothing ? args : vcat(args, [kwarg.args[2] for kwarg in kwargs])
         @capture(lhs, (var_[index__]) | (var_)) || error("Invalid left-hand side $(lhs). Must be in a `var` or `var[index]` form.")
         combinablesym = gensym()
-        getorcreate_lhs = generate_get_or_create(var, :(GraphPPL.__combine_axes($combinablesym...)), :(($fform)()))
+        getorcreate_lhs = if is_local
+            :(local $var = GraphPPL.add_local_variable_nodes!(__model__, __context__, $(QuoteNode(var)), GraphPPL.__combine_axes($combinablesym...)))
+        else
+            generate_get_or_create(var, :(GraphPPL.__combine_axes($combinablesym...)), :(($fform)()))
+        end
         returnvalsym = gensym()
         return quote
             $combinablesym = ($(combinable_args...),)

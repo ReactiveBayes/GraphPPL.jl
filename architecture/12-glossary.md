@@ -165,8 +165,8 @@ The code names are in `code` font. They are the 5.0 names (see decisions 0009 an
 **`new(x[i])`**
 : Syntax that forces the creation of a new variable for `x[i]`.
 
-**`local x ~ ...`**
-: Syntax that creates a variable that is local to one loop iteration.
+**`local x ~ ...`, `local x .~ ...`**
+: Syntax that creates a variable, or an array of variables, that is local to one loop iteration.
 
 ## Configuration
 

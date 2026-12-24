@@ -850,3 +850,52 @@ end
         @test get_extra(TestUtils.node_data(model, node), VariationalConstraintsMessagesFormConstraintKey) == FirstArbitraryFormConstraint()
     end
 end
+
+@testitem "The error for an expression without a name says what to do" begin
+    using Distributions
+    import GraphPPL: @model, @constraints, create_model, with_plugins, PluginsCollection, VariationalConstraintsPlugin, UnresolvableFactorizationConstraintError
+
+    @model function unnamed()
+        x[1] ~ Normal(0, 1)
+        for k in 2:3
+            u[k] ~ Normal(0, 1)
+            x[k] ~ Normal(2 * x[k - 1] + 3 * u[k], 1)
+        end
+    end
+    @model function named()
+        x[1] ~ Normal(0, 1)
+        for k in 2:3
+            u[k] ~ Normal(0, 1)
+            m[k] := 2 * x[k - 1] + 3 * u[k]
+            x[k] ~ Normal(m[k], 1)
+        end
+    end
+    build(model, constraints) = create_model(with_plugins(model(), PluginsCollection(VariationalConstraintsPlugin(constraints))))
+
+    separate = @constraints begin
+        q(x, u) = q(x)q(u)
+    end
+    err = try
+        build(unnamed, separate)
+    catch e
+        e
+    end
+    @test err isa UnresolvableFactorizationConstraintError
+    text = sprint(showerror, err)
+    @test occursin("`q(x, u) = q(x)q(u)`", text)
+    @test occursin(r"`x\[\d\]` and `u\[\d\]`", text)
+    @test occursin("m := ", text)
+    @test !occursin("GraphPPL.", text) # no internal types
+
+    # The constraint can also omit a variable of the expression
+    omitted = @constraints begin
+        q(x[1], x[2:3]) = q(x[1])q(x[2:3])
+    end
+    @test_throws "does not treat them in the same way" build(unnamed, omitted)
+
+    # The advice of the error works
+    with_name = @constraints begin
+        q(x, m, u) = q(x, m)q(u)
+    end
+    @test build(named, with_name) isa GraphPPL.Model
+end

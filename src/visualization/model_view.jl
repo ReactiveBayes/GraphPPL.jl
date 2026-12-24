@@ -35,6 +35,77 @@ struct ViewMark
     text::String
 end
 
+# A variable in a cluster: the nodes of the view that it can be, and its interface. It is more than one node if the first step
+# of a loop has another input, for example `x0` in place of `x[t - 1]`.
+struct ClusterMember
+    nodes::Vector{Int}
+    interface::Symbol
+end
+Base.:(==)(a::ClusterMember, b::ClusterMember) = a.nodes == b.nodes && a.interface === b.interface
+Base.hash(m::ClusterMember, h::UInt) = hash(m.nodes, hash(m.interface, h))
+
+# The members with their counts, and the number of equal clusters: `m[1]` and `m[2]` can be one cluster with the count 2,
+# or two clusters with the count 1
+struct ViewCluster
+    members::Vector{Pair{ClusterMember, Int}}
+    count::Int
+end
+
+# One case of a statement with different clusters: the number of factors and the indices of their variables on the left side
+struct ClusterCase
+    clusters::Vector{ViewCluster}
+    count::Int
+    indices::Vector{Any}
+end
+
+struct FactorClusters
+    clusters::Vector{ViewCluster}   # empty if the clusters are not the same in each step
+    cases::Vector{ClusterCase}      # empty if the clusters are the same in each step
+end
+
+# Finds the distinct clusters while `model_view` reads the factors. A large model has many factors and few distinct clusters, so
+# each variable (its group, its interface, its name, and its step) gets a number, and the clusters of a factor are a short vector
+# of numbers: the group of the factor, and then the number and the cluster of each variable.
+mutable struct RecordedPattern
+    count::Int
+    const indices::Vector{Any}
+end
+struct ClusterRecorder
+    numbers::Dict{Tuple{Int, Symbol, Symbol, Any}, Int}
+    variables::Vector{Tuple{Int, Symbol, Symbol, Any}}
+    members::Vector{Tuple{Int, Int}}            # the position in the factor and the number, for the current factor
+    code::Vector{Int}
+    patterns::Dict{Vector{Int}, RecordedPattern}
+end
+ClusterRecorder() = ClusterRecorder(Dict(), [], [], [], Dict())
+
+function add_member!(r::ClusterRecorder, position::Int, variable)
+    number = get!(r.numbers, variable) do
+        push!(r.variables, variable)
+        length(r.variables)
+    end
+    push!(r.members, (position, number))
+    return nothing
+end
+
+function record!(r::ClusterRecorder, group::Int, clusters::Tuple, index)
+    push!(empty!(r.code), group)
+    for (position, number) in r.members
+        push!(r.code, number, something(findfirst(cluster -> position in cluster, clusters), 0))
+    end
+    found = get(r.patterns, r.code, nothing)
+    isnothing(found) && (found = r.patterns[copy(r.code)] = RecordedPattern(0, []))
+    found.count += 1
+    isnothing(index) || push!(found.indices, index)
+    return nothing
+end
+
+# The clusters of a code, in the sequence of their first variable
+function decode(r::ClusterRecorder, code::Vector{Int})
+    members = [(r.variables[code[i]], code[i + 1]) for i in 2:2:length(code)]
+    return [[v for (v, c) in members if c == cluster] for cluster in unique(last.(members))]
+end
+
 """
     ModelView
 
@@ -48,6 +119,7 @@ struct ModelView
     marks::Vector{Pair{Int, ViewMark}}
     variables::Vector{Int}      # the view node of each variable of the model, 0 for a constant
     factors::Vector{Int}        # the view node of each factor of the model
+    clusters::Dict{Int, FactorClusters} # the `FactorClusters` of each factor node, empty if the constraints split nothing
 end
 
 """
@@ -345,6 +417,8 @@ function model_view(model::Model)
     outputs = Set{Tuple{Int, Int, Symbol}}()
     inputs = Dict{Tuple{Int, Symbol, Symbol}, Set{Tuple{Int, Any}}}()
     sequence = Tuple{Int, Symbol, Symbol}[]
+    # The distinct clusters of the factors of each group
+    recorder = ClusterRecorder()
     reference_cache = Dict{Tuple{Int, Symbol}, Vector{Pair{Any, String}}}()
     references_of(g, name) = get!(() -> input_references(statements[g], name), reference_cache, (g, name))
     for factor in get_factors(model)
@@ -352,6 +426,9 @@ function model_view(model::Model)
         g, ordinal = factor_group[node_number(factor)], factor_step[node_number(factor)]
         looped = !isempty(nodes[g].loops)
         left = looped ? get_index(statement_output(factor)) : nothing
+        factor_data = get_factor_data(model, factor)
+        constrained = has_extra(factor_data, VariationalConstraintsFactorizationIndicesKey)
+        empty!(recorder.members)
         for (k, variable) in enumerate(variable_neighbors(model, factor))
             interface = get_name(get_edge_data(model, variable, factor))
             data = get_variable_data(model, variable)
@@ -366,14 +443,18 @@ function model_view(model::Model)
                 end
             elseif k == 1
                 push!(outputs, (g, v, interface))
+                constrained && is_random(data) && add_member!(recorder, k, (v, interface, get_name(data), nothing))
             else
                 maker, made = producer[node_number(variable)]
                 input = (g, interface, get_name(data))
                 sources = get!(() -> (push!(sequence, input); Set{Tuple{Int, Any}}()), inputs, input)
                 references = looped && !is_anonymous(data) ? references_of(g, get_name(data)) : Pair{Any, String}[]
-                push!(sources, (v, input_step(references, model_offset(get_index(data), left), maker == 0 ? nothing : ordinal - made)))
+                step = input_step(references, model_offset(get_index(data), left), maker == 0 ? nothing : ordinal - made)
+                push!(sources, (v, step))
+                constrained && is_random(data) && add_member!(recorder, k, (v, interface, get_name(data), step))
             end
         end
+        isempty(recorder.members) || record!(recorder, g, get_extra(factor_data, VariationalConstraintsFactorizationIndicesKey), left)
     end
 
     # An input is of another step of the loop if the code states it (`x[t - 1]`), or if it closes a cycle of the groups.
@@ -383,6 +464,7 @@ function model_view(model::Model)
     component = components(links)
     edges = append!([ViewEdge(e..., false) for e in sort!(collect(outputs))], calls)
     add_edge(edge) = edge in edges || push!(edges, edge)
+    drawn = Dict{Any, Int}() # the node of the view for each input and its step
     for input in sequence
         g, interface, name = input
         sources = sort!(collect(inputs[input]); by = s -> (first(s), string(last(s))))
@@ -391,6 +473,7 @@ function model_view(model::Model)
         for (v, step) in sources
             label = step isa Union{Nothing, String} ? step : step in unstated ? step_label(name, unstated, references_of(g, name), statements[g]) : nothing
             if isnothing(label)
+                drawn[(input, v, step)] = v
                 add_edge(ViewEdge(v, g, interface, false))
                 continue
             end
@@ -398,6 +481,7 @@ function model_view(model::Model)
                 push!(nodes, ViewNode(:earlier, label, original.submodel, nodes[g].loops, "", nodes[g].count, [], []))
                 length(nodes)
             end
+            drawn[(input, v, step)] = earlier
             add_edge(ViewEdge(earlier, g, interface, false))
             add_edge(ViewEdge(v, earlier, :earlier, true))
         end
@@ -411,7 +495,26 @@ function model_view(model::Model)
             length(found) == 1 && (nodes[g].label = string(only(found)); break)
         end
     end
-    return ModelView(nodes, edges, ViewLink[], Pair{Int, ViewMark}[], variable_group, factor_group)
+
+    # The clusters of each factor group. If the constraints split nothing, the view has no clusters.
+    # Many recorded patterns can have the same nodes: the distance of a parameter to the step is different in each step.
+    patterns = Dict{Int, Dict{ClusterPattern, RecordedPattern}}()
+    for (code, found) in recorder.patterns
+        g = first(code)
+        place_of((v, interface, name, step)) = (get(drawn, ((g, interface, name), v, step), v)::Int, interface)
+        pattern = ClusterPattern([map(place_of, cluster) for cluster in decode(recorder, code)])
+        merged = get!(() -> RecordedPattern(0, []), get!(() -> Dict{ClusterPattern, RecordedPattern}(), patterns, g), pattern)
+        merged.count += found.count
+        append!(merged.indices, found.indices)
+    end
+    clusters = Dict{Int, FactorClusters}()
+    for (g, found) in patterns
+        list = Tuple{ClusterPattern, Int, Vector{Any}}[(pattern, p.count, p.indices) for (pattern, p) in found]
+        clusters[g] = factor_clusters(sort!(list; by = p -> (-p[2], string(p[1]))))
+    end
+    any(is_cut, values(clusters)) || empty!(clusters)
+    marks = Pair{Int, ViewMark}[g => ViewMark(:info, MIXED_CLUSTERS_TEXT) for g in sort!(collect(keys(clusters))) if is_mixed(clusters[g])]
+    return ModelView(nodes, edges, ViewLink[], marks, variable_group, factor_group, clusters)
 end
 
 is_data_call(data) = is_anonymous(data) && is_data(data) && get_value(data) isa Tuple{Any, Any}

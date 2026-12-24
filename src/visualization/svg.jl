@@ -30,6 +30,9 @@ function svg_text(io, x, y, text, size, color; anchor = "middle", halo = false)
     print(io, ">", svg_escape(text), "</text>")
 end
 
+# The colors of the areas of the constraints
+const AREA_COLORS = ("#0a5cff", "#e6261f", "#00915a", "#c47f00", "#8a3ffc", "#00889e")
+
 const SVG_LINK_COLOR = "#1a7f37"
 const SVG_MARK_COLOR = (error = "#cf222e", warning = "#bf8700", info = "#0969da")
 
@@ -125,23 +128,30 @@ function svg_edge_label(io, edge::LayoutEdge)
     svg_text(io, x, y, edge.edge.interface, 10.0, "#57606a"; halo = true)
 end
 
-function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed)
+function svg_node(io, i, node::ViewNode, (width, height), x, y, boxed, color, pieces)
     fill, stroke, dash = SVG_NODE_STYLE[node.kind]
+    isempty(color) || (stroke = color)
     n = svg_number
     radius = node.kind === :factor ? 4 : height / 2
     function shape(d, opacity)
-        print(io, """<rect x="$(n(x - width / 2 + d))" y="$(n(y - height / 2 - d))" width="$(n(width))" height="$(n(height))" rx="$(n(radius))" fill="$fill" stroke="$stroke" opacity="$opacity\"""")
+        print(io, """<rect x="$(n(x - width / 2 + d))" y="$(n(y - height / 2 - d))" width="$(n(width))" height="$(n(height))" rx="$(n(radius))" fill="$fill" stroke="$stroke"$(isempty(color) ? "" : " stroke-width=\"2\"") opacity="$opacity\"""")
         print(io, isempty(dash) ? "/>" : """ stroke-dasharray="$dash"/>""")
     end
     tooltip = isempty(node.code) ? title(node) : node.code
     print(io, "<g data-node=\"", i, "\"><title>", svg_escape(isempty(node.submodel) ? tooltip : string(tooltip, " in ", node.submodel)), "</title>")
     node.count > 1 && !boxed && node.kind !== :anonymous && (shape(5, 0.45); shape(2.5, 0.7))
     shape(0, 1)
-    if node.kind !== :anonymous
+    function texts(halo)
         lines = view_lines(node, boxed)
         for (r, (text, role)) in enumerate(lines)
-            svg_text(io, x, y + 4 + 14 * (r - (length(lines) + 1) / 2), text, SVG_TEXT_STYLE[role]...)
+            svg_text(io, x, y + 4 + 14 * (r - (length(lines) + 1) / 2), text, SVG_TEXT_STYLE[role]...; halo)
         end
+    end
+    node.kind === :anonymous || texts(false)
+    if !isempty(pieces)
+        print(io, """<g data-constraints="clusters" display="none">""", pieces)
+        texts(true)
+        print(io, "</g>")
     end
     print(io, "</g>")
 end
@@ -151,14 +161,17 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     (; sizes, x, y) = plan
     n = svg_number
     samples = map(edge_samples, plan.edges)
+    area, colors = view_areas(view)
+    color_of(i) = area[i] == 0 ? "" : colors[area[i]]
     boxes = [svg_box_title(box_bounds(x, y, sizes, last(box), box_title(view, box)), box_title(view, box), samples) for box in plan.boxes]
     points = [p for e in plan.edges for p in e.points]
+    margin = isempty(colors) ? 12 : 22
     # The picture starts at its content. An empty view has a small empty picture.
     lefts, rights = [x .- first.(sizes) ./ 2; [b.bounds[1] for b in boxes]; first.(points)], [x .+ first.(sizes) ./ 2; [b.bounds[3] for b in boxes]; first.(points)]
     tops = [y .- last.(sizes) ./ 2; [b.bounds[2] for b in boxes]]
     bottoms = [y .+ last.(sizes) ./ 2; [b.bounds[4] for b in boxes]; [last(e.points[1]) + VIEW_ARC for e in plan.edges if e.shape === :arc]]
-    left, right = isempty(lefts) ? (0.0, 0.0) : (minimum(lefts) - 12, maximum(rights) + 14)
-    top, bottom = isempty(tops) ? (0.0, 0.0) : (minimum(tops) - 12, maximum(bottoms) + 12)
+    left, right = isempty(lefts) ? (0.0, 0.0) : (minimum(lefts) - margin, maximum(rights) + margin + 2)
+    top, bottom = isempty(tops) ? (0.0, 0.0) : (minimum(tops) - margin, maximum(bottoms) + margin)
     links = svg_links(view, plan, left, right)
     heights = svg_link_texts(links)
     # The texts are outside all the links of their side
@@ -173,16 +186,25 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
     print(io, """<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height" viewBox="$(n(left)) $(n(top)) $width $height" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">""")
     print(io, """<rect x="$(n(left))" y="$(n(top))" width="$width" height="$height" fill="#ffffff"/>""")
     print(io, "<defs>")
-    for (id, color) in (("gppl-arrow", "#6e7781"), ("gppl-earlier", "#8250df"), ("gppl-link", SVG_LINK_COLOR))
-        print(io, """<marker id="$id" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" fill="$color"/></marker>""")
+    area_arrows = [("gppl-area-$(chop(color; head = 1, tail = 0))", color) for color in unique(colors)]
+    for (id, color) in [("gppl-arrow", "#6e7781"); ("gppl-earlier", "#8250df"); ("gppl-link", SVG_LINK_COLOR); area_arrows]
+        size = startswith(id, "gppl-area") ? 3.4 : 7 # the size is relative to the width of the line
+        print(io, """<marker id="$id" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="$size" markerHeight="$size" orient="auto"><path d="M0,0L8,4L0,8z" fill="$color"/></marker>""")
     end
     print(io, "</defs>")
     for (l, t, r, b) in (box.bounds for box in boxes)
         print(io, """<rect x="$(n(l))" y="$(n(t))" width="$(n(r - l))" height="$(n(b - t))" rx="8" fill="#8250df" fill-opacity="0.05" stroke="#8250df" stroke-opacity="0.5"/>""")
     end
+    isempty(colors) || svg_areas(io, view, plan, area, colors)
     for edge in plan.edges
-        style = edge.edge.earlier ? """stroke="#8250df" stroke-dasharray="5 4" marker-end="url(#gppl-earlier)\"""" : """stroke="#6e7781" marker-end="url(#gppl-arrow)\""""
+        color, cut = edge_cluster(view, edge.edge, color_of)
+        style = !isempty(color) ? """stroke="$color" stroke-width="2.4"$(cut ? " stroke-dasharray=\"7 5\"" : "") marker-end="url(#gppl-area-$(chop(color; head = 1, tail = 0)))\"""" :
+            edge.edge.earlier ? """stroke="#8250df" stroke-dasharray="5 4" marker-end="url(#gppl-earlier)\"""" : """stroke="#6e7781" marker-end="url(#gppl-arrow)\""""
         print(io, """<path data-from="$(edge.edge.from)" data-to="$(edge.edge.to)" d="$(svg_path(edge))" fill="none" $style/>""")
+    end
+    for (edge, points) in zip(plan.edges, samples)
+        color, cut = edge_cluster(view, edge.edge, color_of)
+        cut && svg_cut(io, edge.edge, view.nodes[edge.edge.to].kind === :factor ? reverse(points) : points, color)
     end
     for edge in plan.edges # the name of each input
         edge.edge.earlier || view.nodes[edge.edge.to].kind !== :factor || svg_edge_label(io, edge)
@@ -191,7 +213,7 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
         svg_text(io, box.x, box.y, box.label, 10.0, "#8250df"; anchor = "start", halo = true)
     end
     boxed = Set(i for (_, box) in plan.boxes for i in box)
-    foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed), enumerate(view.nodes))
+    foreach(((i, node),) -> svg_node(io, i, node, sizes[i], x[i], y[i], i in boxed, color_of(i), svg_pieces(view, plan, i, color_of)), enumerate(view.nodes))
     for (link, height) in zip(links, heights)
         print(io, """<path data-from="$(link.link.from)" data-to="$(link.link.to)" d="$(link.path)" fill="none" stroke="$SVG_LINK_COLOR" stroke-width="1.4" stroke-dasharray="7 3" marker-end="url(#gppl-link)"/>""")
         isempty(link.text) || svg_text(io, outside[link.side] + 6 * link.side, height + 3, link.text, 10.5, SVG_LINK_COLOR; anchor = link.side == 1 ? "start" : "end", halo = true)
@@ -202,6 +224,101 @@ function Base.show(io::IO, ::MIME"image/svg+xml", view::ModelView)
         svg_mark(io, SVG_MARK_COLOR[severity], join((mark.text for mark in marks), "\n"), sizes[i], x[i], y[i], view.nodes[i].kind === :factor)
     end
     print(io, "</svg>")
+end
+
+# The color of an edge with its cluster, and whether the variable is alone in its cluster while the factor has other clusters
+function edge_cluster(view::ModelView, edge::ViewEdge, color_of)
+    edge.earlier && return "", false
+    (factor, variable) = view.nodes[edge.to].kind === :factor ? (edge.to, edge.from) : (edge.from, edge.to)
+    haskey(view.clusters, factor) || return "", false
+    c = view.clusters[factor]
+    alone(k) = !in_cluster(k, variable, edge.interface) || cluster_size(k) == 1
+    cut = is_cut(c) && (is_mixed(c) ? all(case -> all(alone, case.clusters), c.cases) : all(alone, c.clusters))
+    return color_of(variable), cut && !isempty(color_of(variable))
+end
+
+# The areas: one shape behind the variables, the factors, and the edges that a cluster keeps together
+function svg_areas(io, view::ModelView, plan::ViewLayout, area, colors)
+    n = svg_number
+    shapes = [IOBuffer() for _ in colors]
+    line(a, edge) = print(shapes[a], """<path d="$(svg_path(edge))"/>""")
+    function block(a, i, pad, radius)
+        (w, h) = plan.sizes[i]
+        print(shapes[a], """<rect x="$(n(plan.x[i] - w / 2 - pad))" y="$(n(plan.y[i] - h / 2 - pad))" width="$(n(w + 2pad))" height="$(n(h + 2pad))" rx="$(n(radius))" fill="$(colors[a])" stroke="none"/>""")
+    end
+    foreach(((i, a),) -> a == 0 || block(a, i, 10.0, min(24.0, plan.sizes[i][2] / 2 + 10)), enumerate(area))
+    for (factor, c) in view.clusters, k in c.clusters
+        cluster_size(k) > 1 || continue
+        a = area[first(cluster_nodes(k))]
+        a == 0 && continue
+        block(a, factor, 3.0, 8.0)
+        for e in plan.edges
+            variable = e.edge.from == factor ? e.edge.to : e.edge.to == factor ? e.edge.from : 0
+            variable != 0 && in_cluster(k, variable, e.edge.interface) && line(a, e)
+        end
+    end
+    for e in plan.edges
+        e.edge.earlier && area[e.edge.from] == area[e.edge.to] != 0 && line(area[e.edge.to], e)
+    end
+    for (color, shape) in zip(colors, shapes)
+        print(io, """<g data-constraints="areas" opacity="0.2" fill="none" stroke="$color" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">""", String(take!(shape)), "</g>")
+    end
+end
+
+# A short line across the arrow, near the factor: the first of `points` is at the factor
+function svg_cut(io, edge::ViewEdge, points, color)
+    n = svg_number
+    far(p) = hypot(p[1] - points[1][1], p[2] - points[1][2])
+    at = something(findfirst(p -> far(p) >= 27, points), max(2, length(points) ÷ 2))
+    (x, y), (a, b) = points[at], points[at - 1]
+    d = max(hypot(x - a, y - b), 1.0e-6)
+    (u, v) = ((x - a) / d, (y - b) / d)
+    # Across the arrow, with a small angle
+    (s, t) = (-v + 0.35u, u + 0.35v) .* 8
+    path = string("M", n(x - s), ",", n(y - t), "L", n(x + s), ",", n(y + t))
+    print(io, """<path data-from="$(edge.from)" data-to="$(edge.to)" d="$path" stroke="#ffffff" stroke-width="8"/>""")
+    print(io, """<path data-from="$(edge.from)" data-to="$(edge.to)" d="$path" stroke="$color" stroke-width="2.8" stroke-linecap="round"/>""")
+end
+
+# A factor that is cut into its clusters. The pieces have the sequence of the arrows. If a cluster has arrows on both sides of
+# another one, it is the complete box, and the other cluster is a notch in it.
+function svg_pieces(view::ModelView, plan::ViewLayout, factor, color_of)
+    haskey(view.clusters, factor) || return ""
+    c = view.clusters[factor]
+    (is_mixed(c) || !is_cut(c)) && return ""
+    n = svg_number
+    (w, h) = plan.sizes[factor]
+    left, top = plan.x[factor] - w / 2, plan.y[factor] - h / 2
+    items = Tuple{Float64, Bool, Tuple{Int, Int}}[] # the x of the arrow, whether it is at the top, and the cluster with its copy
+    for (i, k) in enumerate(c.clusters), e in plan.edges
+        variable = e.edge.from == factor ? e.edge.to : e.edge.to == factor ? e.edge.from : 0
+        variable != 0 && !e.edge.earlier && in_cluster(k, variable, e.edge.interface) || continue
+        (x, y) = e.edge.from == factor ? first(e.points) : last(e.points)
+        foreach(copy -> push!(items, (clamp(x, left, left + w) + copy, y < plan.y[factor], (i, copy))), 1:min(k.count, 3))
+    end
+    sort!(items)
+    sequence = map(last, items)
+    io = IOBuffer()
+    color((i, _)) = (found = color_of(first(cluster_nodes(c.clusters[i]))); isempty(found) ? "#6e7781" : found)
+    white(x, y, w, h) = print(io, """<rect x="$(n(x))" y="$(n(y))" width="$(n(w))" height="$(n(h))" fill="#ffffff"/>""")
+    piece(x, y, w, h, k) = print(io, """<rect x="$(n(x))" y="$(n(y))" width="$(n(w))" height="$(n(h))" rx="4" fill="$(color(k))" fill-opacity="0.25" stroke="$(color(k))" stroke-width="2"/>""")
+    white(left - 2, top - 2, w + 4, h + 4)
+    around = findfirst(k -> any(!=(k), sequence[findfirst(==(k), sequence):findlast(==(k), sequence)]), sequence)
+    if !isnothing(around)
+        base = sequence[around]
+        piece(left, top, w, h, base)
+        for (x, above, k) in items
+            k == base && continue
+            y = above ? top - 3 : top + h - 7
+            white(x - 13, y - 2, 26, 14)
+            piece(x - 11, y, 22, 10, k)
+        end
+    else
+        pieces = unique(sequence)
+        width = (w - 6 * (length(pieces) - 1)) / length(pieces)
+        foreach(((j, k),) -> piece(left + (j - 1) * (width + 6), top, width, h, k), enumerate(pieces))
+    end
+    return String(take!(io))
 end
 
 # A frame around a marked node, with a badge. The text shows when the mouse is on the badge.

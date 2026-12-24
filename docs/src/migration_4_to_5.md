@@ -19,6 +19,8 @@ lists each change with the file and line in RxInfer. The contracts of the 5.x AP
   Define `GraphPPL.get_pretty_name(::Type{MyNode}) = "..."` for the name in pictures.
 - An index on a single variable in `@constraints` or `@meta`, such as `q(x[3])` for `x ~ ...`, is an error. In 4.x, the index had no effect.
 - A nested call of data with keyword arguments, such as `gap(to = b, from = a)`, gets its arguments by their names. In 4.x, the names were lost and the arguments kept their order.
+- `local x .~ ...` creates new variables each time the statement runs. In 4.x it lost its `local` without a warning: each step of a loop
+  added one more prior to the same `x`, so the posterior was wrong.
 - A variable of a `local x ~ ...` statement has a key such as `x#12` in the context. The name of the variable is still `x`.
 
 ## Exports

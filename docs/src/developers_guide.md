@@ -327,6 +327,7 @@ GraphPPL.create_child_context
 GraphPPL.get_if_created
 GraphPPL.get_principal_submodel
 GraphPPL.add_local_variable_node!
+GraphPPL.add_local_variable_nodes!
 GraphPPL.get_tensor_variable
 GraphPPL.KeywordCall
 GraphPPL.partition_clusters

@@ -66,7 +66,64 @@ end
 GraphPPL.create_model(GraphPPL.with_statements(coin(a = 1, b = 2)))
 ```
 
+## [Constraints](@id visualization-constraints)
+
+With `constraints`, the picture also shows which variables stay joint. Here the states `x` stay together, and `τ` is apart:
+
+```@example visualization
+import GraphPPL: @constraints
+
+@model function random_walk(y)
+    τ ~ Gamma(1.0, 1.0)
+    x[1] ~ Normal(0.0, 100.0)
+    y[1] ~ Normal(x[1], 1.0)
+    for t in 2:length(y)
+        x[t] ~ Normal(x[t - 1], τ)
+        y[t] ~ Normal(x[t], 1.0)
+    end
+end
+
+structured = @constraints begin
+    q(x, τ) = q(x)q(τ)
+end
+
+visualize(random_walk(); constraints = structured, y = rand(100))
+```
+
+- A colored area holds the variables that stay joint. Areas of the same variable have the same color.
+- A dashed arrow with a cut goes to a variable that is alone in its cluster, while the factor has other clusters.
+- The button "Clusters" cuts each factor into its clusters. "Areas" goes back.
+
+With `MeanField()`, also the states are apart from each other:
+
+```@example visualization
+visualize(random_walk(); constraints = MeanField(), y = rand(100))
+```
+
+The text lists the clusters under each statement:
+
+```@example visualization
+show(stdout, MIME"text/plain"(), visualize(random_walk(); constraints = structured, y = rand(100)))
+```
+
+A model from `create_model` shows its constraints if it has the [`GraphPPL.VariationalConstraintsPlugin`](@ref). If the constraints separate nothing, the picture is the plain structure.
+
+One box stands for all steps of a loop, so the picture has areas only if the clusters are the same in each step. Otherwise it marks the statement and draws no areas for its variables, and the text lists each case with its steps:
+
+```@example visualization
+halves = @constraints begin
+    q(x, τ) = q(x[1:50])q(x[51:100])q(τ)
+end
+
+view = visualize(random_walk(); constraints = halves, y = rand(100))
+show(stdout, MIME"text/plain"(), view)
+```
+
+The Mermaid export does not show constraints.
+
 ## Options
+
+- The keyword `constraints` of `visualize` is not a data argument. For a model with an argument of this name, use `create_model`.
 
 - The picture is shown only for a model with at most 1 000 000 edges and 80 groups of nodes. `GraphPPL.visualize(model)` has no limit.
 - Set the environment variable `GRAPHPPL_DISPLAY_MODEL` to `false` to show only text.

@@ -215,6 +215,14 @@ function add_local_variable_node!(model::Model, context::Context, name::Symbol)
     return label
 end
 
+"""
+    add_local_variable_nodes!(model, context, name, axes)
+
+New variables for a `local name .~ ...` statement, one for each index in `axes`. See [`GraphPPL.add_local_variable_node!`](@ref).
+"""
+add_local_variable_nodes!(model::Model, context::Context, name::Symbol, axes) =
+    map(_ -> add_local_variable_node!(model, context, name), CartesianIndices(axes))
+
 add_variable_node!(model::Model, context::Context, name::Symbol, index) =
     add_variable_node!(model, context, EmptyVariableNodeCreationOptions, name, index)
 
