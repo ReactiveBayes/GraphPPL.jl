@@ -5,8 +5,7 @@
 
 ## Context
 
-In 4.9, `savegraph(file, model)` and `loadgraph(file, Model)` write a model to a file and read it back. They use JLD2.
-The branch added JLD2 as a hard dependency, but `load_model` has no implementation.
+In 4.9, `savegraph(file, model)` and `loadgraph(file, Model)` write a model to a file and read it back. They use JLD2, which every user of GraphPPL loads for this.
 RxInfer does not use these functions. They are still 4.9 functionality (principle 2 in `01-goals.md`).
 
 ## Decision

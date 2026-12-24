@@ -1,12 +1,12 @@
 # 0021: A storage can number variables and factors separately
 
-- Status: accepted, done
+- Status: accepted
 - Date: 2026-12-23
 - Supersedes: 0014, points 3 and 5 (invariant S13)
 
 ## Context
 
-Decision 0014 says that one counter numbers all nodes. Thus the numbers also give the sequence of creation of variables and factors together.
+Decision 0014 said that one counter numbers all nodes. Thus the numbers also give the sequence of creation of variables and factors together.
 With separate counters, variables have the numbers 1, 2, 3, ..., and factors also have the numbers 1, 2, 3, .... The labels stay different, because they have different types.
 
 Who needs the shared counter:
@@ -39,5 +39,5 @@ The lean storage gives the largest part of the gain. Separate counters save 8 to
 
 - The sequence of a mixed result changes from 4.9. The migration guide says so.
 - `node_number` is unique only for one kind of node.
-- The compact storage of the branch `codex/compiled-backend` can conform.
+- A compact storage that numbers variables and factors separately can conform.
 - GraphPPL does not depend on BipartiteFactorGraphs.jl anymore. This changes point 4 of decision 0001 and point 3 of decision 0011.

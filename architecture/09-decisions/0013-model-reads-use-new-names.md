@@ -45,6 +45,6 @@ The oracle tests of `main` use these names about 270 times. RxInfer uses `getpro
 
 - The model has one vocabulary for reads. The name of each read function tells if it returns variables or factors.
 - The return type of each read function is concrete. In 4.9, `model[label]` returned a `NodeData` for both kinds.
-- The code of users and of RxInfer must change. `migration-rxinfer.md` lists the changes.
-- After this change, GraphPPL possibly does not need Graphs.jl. A later step checks this. Checked in decision 0015: Graphs.jl stays.
+- The code of downstream packages must change. `migration-rxinfer.md` lists the changes.
+- GraphPPL uses Graphs.jl only for the names `savegraph` and `loadgraph` (decision 0015).
 - The constraints plugin has a private helper `factor_neighbor_data(model, factor)` (the node data of the neighbors of a factor). It is not a read function of the model and not public (decision 0020).

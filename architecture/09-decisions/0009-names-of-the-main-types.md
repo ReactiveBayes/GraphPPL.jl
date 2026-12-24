@@ -6,7 +6,7 @@
 ## Context
 
 4.9 uses the concrete type `Model` and the word "backend".
-The branch uses `FactorGraphModelInterface` and `FactorNodeStrategy`.
+An early version of 5.0 used `FactorGraphModelInterface` and `FactorNodeStrategy`.
 The names must be short, and they must follow Julia conventions.
 
 ## Decision

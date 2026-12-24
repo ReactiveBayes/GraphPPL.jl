@@ -1,12 +1,12 @@
 # 0019: A new visualization, built from the ground up
 
-- Status: accepted, done. The section "Open" lists the rest.
+- Status: accepted
 - Date: 2026-12-11, revised 2026-12-24
 
 ## Context
 
-GraphPPL 4.x has two extensions, for GraphViz and for GraphPlot. They draw each node of the graph.
-Of the 63 notebooks in RxInferExamples.jl, one uses GraphViz. The course lists it only as a dependency.
+GraphPPL 4.x had two extensions, for GraphViz and for GraphPlot. They drew each node of the graph.
+Of the 63 notebooks in RxInferExamples.jl, one used GraphViz.
 
 A drawing of each node is not useful for a model with 1000 observations. The main problem is what to draw, not which package draws it.
 
@@ -32,22 +32,15 @@ A drawing of each node is not useful for a model with 1000 observations. The mai
 |---|---|---|
 | Mermaid text | No Julia dependency. GitHub shows it. Subgraphs and styles exist. | Needs JavaScript in the notebook. Default limits: 50 000 characters of text, 5000 edges (version 13). Little control of the layout. |
 | GraphMakie | Native Julia. Own layout positions, marker shapes, hover and drag. | A heavy dependency for students. Interaction needs GLMakie. |
-| Own SVG or HTML | Full control, small, good in Pluto. | We must write and maintain a layout. |
-| GraphViz | Good layered layouts. | The present state, which we want to leave. |
+| Own SVG or HTML | Full control, small, good in Pluto. | GraphPPL maintains its own layout. |
+| GraphViz | Good layered layouts. | A binary dependency, and no knowledge of loops and time. |
 
 The choice is our own SVG, with Mermaid as an export.
 A renderer knows nothing about `Model`. Thus another renderer, for example a GraphMakie extension for experts, does not change the view.
 
-## Open
+## Limits
 
-- A model without data, for example `coin()`, has no graph. Can it show a sketch of its statements only?
-- A submodel is in the tooltip and the text. It has no box that opens and closes.
-- A filter predicate, or the neighborhood of a node, could select a part of the model.
-- A form constraint on a range (`q(x[1:2]) :: …`) or on more than one variable (`q(x, y) :: …`) is not supported. The error gives the alternative.
-- A statement whose clusters differ between the steps of a loop has a mark and a list in the text, but no areas.
-- Text for the inspection of a model: `summary(model)` with the tree of the submodels, and a function that gives all extras of a node (4.x has `getextra(nodedata)`).
-- An option of `@model` to disable the picture.
-- The picture was tested in Chrome and in Documenter pages, but not in a live Pluto or Jupyter notebook.
+Section 11 lists the limits of the pictures, and section 13 has ideas for them. `GRAPHPPL_DISPLAY_MODEL` is the only switch for the automatic picture. `@model` has no option for it.
 
 ## Consequences
 

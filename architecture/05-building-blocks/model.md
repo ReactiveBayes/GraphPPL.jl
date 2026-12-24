@@ -52,7 +52,7 @@ end
 | `create_model(callback, g)` | `Model` | Makes the model. `callback(model, context)` returns a `NamedTuple` of more arguments for `f`. |
 | `Model(S, strategy, plugins, source, fform = identity)` | `Model` | Steps 1 to 3 below: an empty model. The root context gets the functional form `fform`. The model-construction tests use it. |
 
-`with_backend` and `get_model_type` go away (decisions 0003 and 0009).
+`with_strategy` replaces the 4.9 `with_backend` (decision 0009). The strategy does not choose the storage (decision 0003).
 
 ## Model creation
 
@@ -114,7 +114,3 @@ Decision 0013 maps each of them to a read function of the storage contract.
 `savegraph(file, m)` and `loadgraph(file, Model)` are in the JLD2 extension (decision 0008). These are the 4.9 names.
 As in 4.9, the file holds the complete model: the storage, the context, the strategy, the plugins, and the source code.
 A loaded model is equal to the saved model (decision 0008, point 3).
-
-## Open points
-
-- None at this time. The hooks are in decision 0010 (revised).

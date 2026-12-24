@@ -14,7 +14,7 @@
 | Constraint | Reason |
 |---|---|
 | The behavior of 4.9 is the reference | Decision 0005 and decision 0006. |
-| A matching RxInfer pull request is necessary before the release of 5.0 | RxInfer is the main user of GraphPPL (decision 0005). |
+| A breaking release of GraphPPL has a matching release of RxInfer | RxInfer is the main user of GraphPPL (decision 0005). |
 
 ## Conventions
 
@@ -22,5 +22,5 @@
 |---|---|
 | Code format | `.JuliaFormatter.toml`, `make format` |
 | Tests | ReTestItems `@testitem`, `make test` (decision 0006) |
-| Architecture documents | This folder, in ASD-STE100 Simplified Technical English, with Mermaid diagrams |
+| Architecture documents | This folder, in sync with the code (see `README.md`), in ASD-STE100 Simplified Technical English, with Mermaid diagrams |
 | Decision records | `09-decisions/NNNN-title.md`, one decision for each file |

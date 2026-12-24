@@ -125,7 +125,7 @@ Decision 0013 removed `getindex` from the model. The context follows the same ru
 ## Implementation notes
 
 - The dictionaries are `UnorderedDictionary` from Dictionaries.jl, as in 4.9.
-- The branch type `Index{D}` and `ContextInterface` are removed (decision 0002, points 1 and 3). Dispatch on `nothing`, `Integer`, and `Tuple` is direct.
+- There is no `Index{D}` type and no `ContextInterface` (decision 0002, points 1 and 3). Dispatch on `nothing`, `Integer`, and `Tuple` is direct.
 - A label is `isbits` (one `Int`). An empty slot of a `Vector` of an `isbits` type holds a random value, and `isassigned` is true for it.
   Thus `ResizableArray` fills new empty slots with `unassigned_value(T)`, and its `isassigned` checks for that value. For the labels, the value is label 0. The storage gives labels from 1.
   In 4.9, `NodeLabel` was not `isbits`, so this problem did not occur.

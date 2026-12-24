@@ -17,40 +17,22 @@ This section tells how to check the quality goals of section 1.
 | ID | Requirement | Check |
 |---|---|---|
 | F1 | All oracle tests of decision 0006 pass. | `make test` |
-| F2 | The RxInfer integration test passes with the RxInfer pull request for 5.0. | `.github/workflows/IntegrationTest.yml` tests the RxInfer branch `graphppl-5`. The RxInfer pull request for 5.0 must use this branch name. If the branch does not exist, the workflow uses the default branch and shows a warning. |
+| F2 | The tests of RxInfer pass with GraphPPL. | `.github/workflows/IntegrationTest.yml` runs them. The field `ref` of the workflow names the branch of RxInfer that supports this major version (`graphppl-5` for 5.0). If the branch does not exist, the workflow uses the default branch and shows a warning. |
 | F3 | Each 4.9 name that 5.0 removes or changes has a line in the migration guide. | Review |
 
 ## Performance
 
 | ID | Requirement | Check |
 |---|---|---|
-| P1 | The time for model creation is not more than the time of 4.9 for the same model. | `benchmark/compare_with_4_9.jl` on 4.9 and 5.0 (usage in the file). Baseline below. |
-| P2 | The compile time of the first model creation is not more than 1.1 times the time of 4.9. | The same script: the `_ttfm` rows (a fresh process). Baseline below. |
+| P1 | The time for model creation is not more than the time of 4.9 for the same model. | `benchmark/compare_with_4_9.jl` on both versions (usage in the file) |
+| P2 | The compile time of the first model creation is not more than 1.1 times the time of 4.9. | The same script: the `_ttfm` rows (a fresh process) |
 
-### Baseline (2026-12-11)
+### Measurements (2026-12-23)
 
-These numbers are from before decision 0021. The next section has the comparison with 4.10.
-`benchmark/compare_with_4_9.jl`, `main` (4.9.0) against the branch of PR #336, Julia 1.13.3, Apple M-series, the better median of two
-alternated runs. All 23 cases build graphs of the same size on both versions. 5.0 takes 0.56 to 0.93 times the time of 4.9
-(geometric mean 0.74), and it uses less memory and fewer allocations in each case. Run-to-run noise: median 4 to 6 %.
+The numbers show what the design gives, and they are a reference for a later comparison. They are from one computer, so compare ratios and not times.
+"4.10" is GraphPPL 4.10 with RxInfer 6.3.0. "5.0" is GraphPPL 5.0 with the matching RxInfer. Julia 1.13, Apple M-series. The minimum of 24 runs in 3 alternated processes. All 17 cases of the benchmark are faster: 2.8 to 5.4 times for GraphPPL alone, 1.2 to 1.4 times for model creation in RxInfer, and 1.15 to 1.2 times for `infer` (2.2 times for streaming).
 
-| Model | 4.9 | 5.0 | Ratio | Memory 4.9 → 5.0 |
-|---|---|---|---|---|
-| State space, 10 000 | 10.13 ms | 6.47 ms | 0.64 | 28.7 → 16.9 MiB |
-| State space, 10 000, mean field | 42.47 ms | 27.44 ms | 0.65 | 57.4 → 51.9 MiB |
-| Hierarchical, 1000 | 5.69 ms | 3.96 ms | 0.70 | 16.6 → 11.6 MiB |
-| Hierarchical, 1000, mean field | 20.60 ms | 11.48 ms | 0.56 | 29.4 → 24.5 MiB |
-| Recursive, 100, `MeanField()` | 0.57 ms | 0.43 ms | 0.75 | 1.66 → 1.28 MiB |
-| Neural net, hidden size 32 | 14.27 ms | 10.36 ms | 0.73 | 24.1 → 15.3 MiB |
-| Package load | 0.85 s | 0.49 s | 0.58 | |
-| First model, no constraints (P2) | 0.85 s | 0.90 s | 1.05 | |
-| First model, mean field (P2) | 2.66 s | 2.55 s | 0.96 | |
-
-### Comparison with the released versions (2026-12-23)
-
-Released is GraphPPL 4.10 with RxInfer 6.3.0. Julia 1.13, Apple M-series. The minimum of 24 runs in 3 alternated processes. All 17 cases of the benchmark are faster: 2.8 to 5.4 times for GraphPPL alone, 1.2 to 1.4 times for model creation in RxInfer, and 1.15 to 1.2 times for `infer` (2.2 times for streaming).
-
-| Case | Released | This work | Allocations |
+| Case | 4.10 | 5.0 | Allocations |
 |---|---|---|---|
 | GraphPPL: independent observations, 10 000 | 13.3 ms | 3.8 ms | 598k → 281k |
 | GraphPPL: state space, 10 000 steps | 7.4 ms | 2.2 ms | 396k → 127k |
@@ -63,7 +45,7 @@ Released is GraphPPL 4.10 with RxInfer 6.3.0. Julia 1.13, Apple M-series. The mi
 | RxInfer: `infer`, mixture, 500 observations, 3 iterations | 26.4 ms | 21.9 ms | 736k → 631k |
 | RxInfer: streaming, 1000 observations, 2 iterations | 11.9 ms | 5.4 ms | 167k → 115k |
 
-| First use in a fresh process | Released | This work |
+| First use in a fresh process | 4.10 | 5.0 |
 |---|---|---|
 | `using RxInfer` | 2.16 s | 2.07 s |
 | RxInfer: first `@model` | 1.37 s | 0.18 s |
@@ -72,11 +54,11 @@ Released is GraphPPL 4.10 with RxInfer 6.3.0. Julia 1.13, Apple M-series. The mi
 | GraphPPL: first `@model` | 1.89 s | 0.07 s |
 | GraphPPL: first `create_model` | 1.12 s | 0.56 s |
 
-The median of 3 fresh processes. The precompile workload of RxInfer has models of these kinds. Models of other kinds gain less, measured before the last merge: a Gaussian mixture 7.1 → 4.8 s, a hidden Markov model 8.5 → 6.6 s, a nonlinear node 2.7 → 2.3 s.
+The median of 3 fresh processes. The precompile workload of RxInfer has models of these kinds. Models of other kinds gain less: a Gaussian mixture 7.1 → 4.8 s, a hidden Markov model 8.5 → 6.6 s, a nonlinear node 2.7 → 2.3 s.
 
 The cost: 17 s more to precompile both packages, 50 MB more cache, and 11 µs more for each call of `infer`.
 
-What remains, from a sampled profile: 73 to 83 % of the allocations of RxInfer are in ReactiveMP and Rocket. The activation of the nodes in ReactiveMP is 40 to 50 % of the time of model creation (estimate).
+Where the rest of the time goes, from a sampled profile: 73 to 83 % of the allocations of RxInfer are in ReactiveMP and Rocket. The activation of the nodes in ReactiveMP is 40 to 50 % of the time of model creation (estimate).
 
 ## Maintainability (principles 3 and 4)
 

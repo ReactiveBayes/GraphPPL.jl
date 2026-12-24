@@ -14,7 +14,7 @@ flowchart TB
     storage{{"AbstractGraphStorage<br/><i>storage interface</i>"}}
     strategy{{"AbstractStrategy<br/><i>strategy interface</i>"}}
     plugin{{"Plugin hooks<br/><i>AbstractPlugin is optional</i>"}}
-    bip["BipartiteStorage<br/><i>other storages later</i>"]
+    bip["BipartiteStorage<br/><i>other storages are possible</i>"]
     defs["DefaultStrategy<br/>RxInfer strategy"]
     plugs["constraints, meta, node ID,<br/>node tag, created-by, statement, RxInfer plugins"]
     data["Node data<br/>variable, factor, edge data,<br/>labels, typed extras"]
@@ -40,7 +40,7 @@ A hexagon is an abstract type.
 | Model and generator | `Model` holds the storage, the root context, the strategy, the plugins, and the source code. `ModelGenerator` keeps the model call and its configuration. `create_model` starts model creation. | GraphPPL | [`model.md`](model.md) |
 | Model construction | Applies the semantics of `~`, `:=`, indices, submodels, and data. Decides which nodes to create. | GraphPPL | [`model-construction.md`](model-construction.md) |
 | Context | Keeps the names and the hierarchy of each model and submodel call. | GraphPPL (one concrete type) | [`context.md`](context.md) |
-| Graph storage | Keeps the nodes, the edges, and their data. Answers queries about the graph. | `BipartiteStorage`, and other implementations later | [`graph-storage.md`](graph-storage.md) |
+| Graph storage | Keeps the nodes, the edges, and their data. Answers queries about the graph. | `BipartiteStorage`. Another package can add its own. | [`graph-storage.md`](graph-storage.md) |
 | Strategy | Tells how to interpret a functional form: atomic or composite, stochastic or deterministic, interfaces, aliases. | `DefaultStrategy`, and downstream packages (RxInfer) | [`strategy.md`](strategy.md) |
 | Plugins | Declare the extra fields that they need. Add data to nodes and edges, and process the complete model. | Built-in plugins, and downstream packages | [`plugins.md`](plugins.md) |
 | Node data | Records for variables, factors, and edges. Each record has a typed store for extra data. The plugins declare the keys of that store. | GraphPPL | [`node-data.md`](node-data.md) |

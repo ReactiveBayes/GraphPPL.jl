@@ -71,12 +71,12 @@ Thus, some fields keep an abstract type:
 For these fields, the compiler knows the declared type, but not the concrete type.
 A downstream package should narrow its declared types where possible.
 A hot loop over many nodes should use a function barrier.
-To remove these limits completely, the storage must keep different node types in separate collections. That is a possible later decision. It is not part of 5.0.
+Only a storage with separate collections for different node types removes these limits completely (see `13-ideas.md`).
 
 ## Consequences
 
 - The model type depends on the set of plugins. Each new combination of plugins compiles new methods. This is the same as in 4.x, because the plugins are already a type parameter.
 - A plugin must declare its fields before it can use them. A missing declaration gives an error at the first write.
-- RxInfer must declare its fields in its plugins. This is part of the RxInfer pull request for 5.0 (see decision 0005).
+- RxInfer declares its fields in its plugins.
 - A probe showed that a typed store of `Ref` slots, one slot for each key, gives reads and writes with zero allocations, and that each read returns the declared type.
   The implementation uses a small mutable struct for each slot, not a `Ref`, so that the slot keeps its declared type (see `05-building-blocks/node-data.md`, "Implementation notes"). The tests confirm zero allocations.

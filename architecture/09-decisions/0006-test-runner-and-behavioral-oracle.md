@@ -8,9 +8,7 @@
 On `main`, the tests use ReTestItems. `make test` runs them, and `make test test_args="folder:file"` runs a part of them.
 Each test item includes `testutils.jl`.
 
-The branch changed the runner to TestItemRunner, with `@testmodule TestUtils` and `setup = [TestUtils]`.
-The branch also rewrote many tests at the same time as the code.
-Thus, no fixed set of tests shows that the behavior stays the same.
+The change to 5.0 touches most of the code. If the tests change at the same time as the code, no fixed set of tests shows that the behavior stays the same.
 
 ## Decision
 
@@ -31,6 +29,6 @@ Thus, no fixed set of tests shows that the behavior stays the same.
 
 ## Consequences
 
-- The work has a clear end state: all oracle tests pass on 5.0.
+- The oracle tests define what "the same behavior" means.
 - When a test changes, the reviewer checks that the test still checks the same behavior.
 - Tests that call internal functions of 4.9 (for example `graph_engine_tests.jl`) are not oracle tests. They are replaced by unit tests and conformance tests.

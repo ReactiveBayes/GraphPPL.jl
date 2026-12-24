@@ -1,12 +1,11 @@
-# 0020: Clarifications after the review of PR #336
+# 0020: Clarifications of the contracts
 
 - Status: accepted
 - Date: 2026-12-11
 
 ## Context
 
-The review of pull request #336 found places where the code and the architecture documents did not agree, and
-places where the documents did not decide. This record states the decisions. Decisions 0012, 0013, and 0015 refer to it.
+A review of the code against these documents found places where the documents did not decide. This record states the decisions.
 
 ## Decision
 

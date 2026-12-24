@@ -1,45 +1,43 @@
 # RxInfer migration guide: GraphPPL 4.9 to 5.0
 
-This guide is for a person or an agent that ports RxInfer to GraphPPL 5.0.
-Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that use it.
+This guide shows how the API for inference packages changed from GraphPPL 4.9 to 5.0. RxInfer is the example, and another inference package can follow the same steps.
+Each section gives the 4.9 API, the 5.0 API, and the RxInfer files that used it.
 
-- Reference commit of RxInfer: `123c0d81` for the line numbers. The names were checked again against RxInfer 6.3.0 (`82e5b71f`); sections 26 and 27 are new since the reference commit. Find the uses again with the `grep` command in each section.
-- Status column: **done** means that GraphPPL 5.0 has the code. At this time, all rows are done. The port of RxInfer is in the draft pull request ReactiveBayes/RxInfer.jl#717.
-- The general guide for users is `docs/src/migration_4_to_5.md` (decision 0005). This file is only for RxInfer.
-- Add one entry to this file for each change that RxInfer must follow.
+- The file names and line numbers are those of RxInfer at commit `123c0d81`, before the change to 5.0. Sections 26 and 27 are about names that RxInfer 6.3.0 added. Find the uses in another version with the `grep` command in each section.
+- The general guide for users is `docs/src/migration_4_to_5.md` (decision 0005).
 
 ## Summary
 
-| # | 4.9 | 5.0 | Status | Decision |
-|---|---|---|---|---|
-| 1 | `plugin_type(plugin)` and the traits `FactorNodePlugin`, `VariableNodePlugin`, `FactorAndVariableNodesPlugin` | Remove. Define only the hooks that the plugin needs. | done | 0010 |
-| 2 | `preprocess_plugin(plugin, model, context, label, nodedata, options)` for a variable node | `on_variable!(plugin, model, label::VariableNodeLabel, options)` | done | 0010 |
-| 3 | `preprocess_plugin(plugin, model, context, label, nodedata, options)` for a factor node | `on_factor!(plugin, model, label::FactorNodeLabel, options)` | done | 0010 |
-| 4 | (no edge hook) | `on_edge!(plugin, model, variable, factor)`, optional | done | 0010 |
-| 5 | `postprocess_plugin(plugin, model)` | `on_model!(plugin, model)` | done | 0010 |
-| 6 | Extras keys are not declared. Any key can be written. | Each plugin declares its keys with `variable_fields`, `factor_fields`, `edge_fields`. A write to an undeclared key is an error. A read of an undeclared key acts as in 4.9: `has_extra` is false, and `get_extra` with a default gives the default. | done | 0004 |
-| 7 | `GraphPPL.with_backend(generator, backend)` | `GraphPPL.with_strategy(generator, strategy)` | done | 0003, 0009 |
-| 8 | `GraphPPL.get_model_type(backend)` and similar backend functions | Remove. The caller chooses the storage with `with_storage`. The default is `BipartiteStorage`. | done | 0003 |
-| 9 | `GraphPPL.Model` (one concrete type over MetaGraphsNext) | `GraphPPL.Model{S, T, P, X}`. Dispatch on `GraphPPL.Model` without parameters still works. | done | 0011 |
-| 10 | `NodeLabel`, `NodeData`, `VariableNodeProperties`, `FactorNodeProperties` | `VariableNodeLabel`, `FactorNodeLabel`, `VariableNodeData{X}`, `FactorNodeData{X}`, `EdgeData{X}` | done | 0004 |
-| 11 | `prune!` | Remove. RxInfer does not use it. | done | 0007 |
-| 12 | `getproperties(nodedata)`, then `getname`, `fform`, `is_random`, and others on the properties | The accessors directly on the node data, with the names of row 15: `get_name(nodedata)`, `get_functional_form(nodedata)`, `is_random(nodedata)`. `getproperties` goes away. | done | 0004, 0012 |
-| 13 | `neighbors(::FactorNodeProperties)`: a list of (label, edge label, data) | `variable_neighbors(model, label)` and `get_edge_data(model, variable, factor)`. Same order as in 4.9. | done | 0011 |
-| 14 | `is_factor(nodedata)`, `is_variable(nodedata)` | Dispatch on `FactorNodeData` and `VariableNodeData`. | done | 0004 |
-| 15 | Function names with joined words | Function names with an underscore between the words. See the section "15: renamed functions". | done | 0012 |
-| 16 | A hook returns new node data | Not possible. A hook changes the extras in place. See the section "16: plugins cannot replace node data". | done | 0010 |
-| 17 | `model[label]`, `nv`, `ne`, `degree(model, label)`, `neighbors(model, label)`, `labels(model)` | `get_variable_data`, `get_factor_data`, `num_variables`, `num_factors`, `num_edges`, `variable_neighbors`, `factor_neighbors`, `get_variables`, `get_factors`. See the table in decision 0013. | done | 0013 |
-| 18 | `NodeCreationOptions` | `VariableNodeCreationOptions` for variables, `FactorNodeCreationOptions` for factors. See the section "18: two types of node creation options". | done | 0010 |
-| 19 | `context[name]`, `context[fform, index]`, `haskey(context, ...)`, `fform(context)`, `context_options(context)`, `returnval(context)` | Named functions: `get_variable`, `get_child`, `get_factor_node`, `has_variable`, `get_functional_form`, `get_options`, `get_return_value`. See the section "19: context functions". | done | 0002, 0013 |
-| 20 | `aliases`, `interfaces`, `factor_alias`, `interface_aliases`, `default_parametrization`, `NodeType`, `NodeBehaviour` | `get_aliases`, `get_interfaces`, `get_factor_alias`, `get_interface_aliases`, `get_default_parametrization`, `get_node_type`, `get_node_behaviour`. See the section "20 and 21: the strategy". | done | 0009, 0012 |
-| 21 | A backend can be any type | A strategy must be a subtype of `GraphPPL.AbstractStrategy`. | done | 0009 |
-| 22 | `getmodel`, `getkwargs`, `getbackend` | `get_model`, `get_kwargs`, `get_strategy` (row 15) | done | 0012 |
-| 23 | `EdgeLabel` | `EdgeData{X}`. See the section "23: edge data". | done | 0004 |
-| 24 | `variable_nodes(model) do label, data`, `factor_nodes(model) do label, data` | A loop over `get_variables(model)` or `get_factors(model)`. See the section "24: loops over the nodes". | done | 0013 |
-| 25 | `__evaluate_fform` | `__evaluate_functional_form` | done | 0012 |
-| 26 | `warnings_enabled(backend)` (4.10) | `warnings_enabled(strategy)`, same name. See the section "26: warnings". | done | 0009 |
-| 27 | The extra `from_priors` (RxInfer 6.3) | Must be declared by the plugin that writes it. See the section "27: the `from_priors` extra". | done | 0004 |
-| 28 | `filter(predicate, model)` | `filter_variables`, `filter_factors`, `filter_nodes`. RxInfer uses it only in tests. | done | 0021 |
+| # | 4.9 | 5.0 | Decision |
+|---|---|---|---|
+| 1 | `plugin_type(plugin)` and the traits `FactorNodePlugin`, `VariableNodePlugin`, `FactorAndVariableNodesPlugin` | Remove. Define only the hooks that the plugin needs. | 0010 |
+| 2 | `preprocess_plugin(plugin, model, context, label, nodedata, options)` for a variable node | `on_variable!(plugin, model, label::VariableNodeLabel, options)` | 0010 |
+| 3 | `preprocess_plugin(plugin, model, context, label, nodedata, options)` for a factor node | `on_factor!(plugin, model, label::FactorNodeLabel, options)` | 0010 |
+| 4 | (no edge hook) | `on_edge!(plugin, model, variable, factor)`, optional | 0010 |
+| 5 | `postprocess_plugin(plugin, model)` | `on_model!(plugin, model)` | 0010 |
+| 6 | Extras keys are not declared. Any key can be written. | Each plugin declares its keys with `variable_fields`, `factor_fields`, `edge_fields`. A write to an undeclared key is an error. A read of an undeclared key acts as in 4.9: `has_extra` is false, and `get_extra` with a default gives the default. | 0004 |
+| 7 | `GraphPPL.with_backend(generator, backend)` | `GraphPPL.with_strategy(generator, strategy)` | 0003, 0009 |
+| 8 | (one storage for all models) | The caller can choose the storage with `with_storage`. The default is `BipartiteStorage`. | 0003 |
+| 9 | `GraphPPL.Model` (one concrete type over MetaGraphsNext) | `GraphPPL.Model{S, T, P, X}`. Dispatch on `GraphPPL.Model` without parameters still works. | 0011 |
+| 10 | `NodeLabel`, `NodeData`, `VariableNodeProperties`, `FactorNodeProperties` | `VariableNodeLabel`, `FactorNodeLabel`, `VariableNodeData{X}`, `FactorNodeData{X}`, `EdgeData{X}` | 0004 |
+| 11 | `prune!` | Remove. RxInfer does not use it. | 0007 |
+| 12 | `getproperties(nodedata)`, then `getname`, `fform`, `is_random`, and others on the properties | The accessors directly on the node data, with the names of row 15: `get_name(nodedata)`, `get_functional_form(nodedata)`, `is_random(nodedata)`. `getproperties` goes away. | 0004, 0012 |
+| 13 | `neighbors(::FactorNodeProperties)`: a list of (label, edge label, data) | `variable_neighbors(model, label)` and `get_edge_data(model, variable, factor)`. Same order as in 4.9. | 0011 |
+| 14 | `is_factor(nodedata)`, `is_variable(nodedata)` | Dispatch on `FactorNodeData` and `VariableNodeData`. | 0004 |
+| 15 | Function names with joined words | Function names with an underscore between the words. See the section "15: renamed functions". | 0012 |
+| 16 | A hook returns new node data | Not possible. A hook changes the extras in place. See the section "16: plugins cannot replace node data". | 0010 |
+| 17 | `model[label]`, `nv`, `ne`, `degree(model, label)`, `neighbors(model, label)`, `labels(model)` | `get_variable_data`, `get_factor_data`, `num_variables`, `num_factors`, `num_edges`, `variable_neighbors`, `factor_neighbors`, `get_variables`, `get_factors`. See the table in decision 0013. | 0013 |
+| 18 | `NodeCreationOptions` | `VariableNodeCreationOptions` for variables, `FactorNodeCreationOptions` for factors. See the section "18: two types of node creation options". | 0010 |
+| 19 | `context[name]`, `context[fform, index]`, `haskey(context, ...)`, `fform(context)`, `context_options(context)`, `returnval(context)` | Named functions: `get_variable`, `get_child`, `get_factor_node`, `has_variable`, `get_functional_form`, `get_options`, `get_return_value`. See the section "19: context functions". | 0002, 0013 |
+| 20 | `aliases`, `interfaces`, `factor_alias`, `interface_aliases`, `default_parametrization`, `NodeType`, `NodeBehaviour` | `get_aliases`, `get_interfaces`, `get_factor_alias`, `get_interface_aliases`, `get_default_parametrization`, `get_node_type`, `get_node_behaviour`. See the section "20 and 21: the strategy". | 0009, 0012 |
+| 21 | A backend can be any type | A strategy must be a subtype of `GraphPPL.AbstractStrategy`. | 0009 |
+| 22 | `getmodel`, `getkwargs`, `getbackend` | `get_model`, `get_kwargs`, `get_strategy` (row 15) | 0012 |
+| 23 | `EdgeLabel` | `EdgeData{X}`. See the section "23: edge data". | 0004 |
+| 24 | `variable_nodes(model) do label, data`, `factor_nodes(model) do label, data` | A loop over `get_variables(model)` or `get_factors(model)`. See the section "24: loops over the nodes". | 0013 |
+| 25 | `__evaluate_fform` | `__evaluate_functional_form` | 0012 |
+| 26 | `warnings_enabled(backend)` (4.10) | `warnings_enabled(strategy)`, same name. See the section "26: warnings". | 0009 |
+| 27 | The extra `from_priors` (RxInfer 6.3) | Must be declared by the plugin that writes it. See the section "27: the `from_priors` extra". | 0004 |
+| 28 | `filter(predicate, model)` | `filter_variables`, `filter_factors`, `filter_nodes`. RxInfer uses it only in tests. | 0021 |
 
 The names of the backend type in RxInfer (`ReactiveMPGraphPPLBackend`) are RxInfer names. RxInfer can keep them or rename them to "strategy". But the type must be a subtype of `GraphPPL.AbstractStrategy` (row 21).
 
@@ -115,7 +113,7 @@ GraphPPL.factor_fields(::Type{<:ReactiveMPInferencePlugin}) =
 ## 7 and 8: strategy and storage
 
 ```sh
-grep -rn "with_backend\|default_backend\|get_model_type" src
+grep -rn "with_backend\|default_backend" src
 ```
 
 At the reference commit, `src/inference/streaming.jl` calls `GraphPPL.with_backend`. Replace it with `GraphPPL.with_strategy`.
@@ -146,41 +144,40 @@ At the reference commit, these calls are in `src/model/plugins/reactivemp_infere
 ## 15: renamed functions
 
 Decision 0012: each GraphPPL function name splits its words with an underscore. The 4.9 names are not kept as aliases.
-This table grows when a layer of GraphPPL gets the new names. Status "done" means that GraphPPL 5.0 has the new name.
 
-| 4.9 | 5.0 | Status |
-|---|---|---|
-| `hasextra` | `has_extra` | done |
-| `getextra` | `get_extra` | done |
-| `setextra!` | `set_extra!` | done |
-| `add_edge!(model, factor, variable, interface[, index])` | `connect_interface!` (RxInfer does not call it) | done |
-| `getkey(::NodeDataExtraKey)` | `get_key` | done |
-| `getname(properties)` | `get_name(nodedata)` | done |
-| `index(properties)` | `get_index(nodedata)` | done |
-| `getlink(properties)` | `get_link(nodedata)` | done |
-| `value(properties)` | `get_value(nodedata)` | done |
-| `properties.kind` | `get_kind(nodedata)` | done |
-| `getcontext(nodedata)` | `get_context(nodedata)` | done |
-| `fform(properties)` | `get_functional_form(nodedata)` | done |
-| `getcontext(model)` | `get_context(model)` | done |
-| `getbackend(model)`, `getbackend(generator)` | `get_strategy(model)`, `get_strategy(generator)` | done |
-| `getplugins`, `getmodel`, `getkwargs` | `get_plugins`, `get_model`, `get_kwargs` | done |
-| `getsource(generator)` | `get_source(generator)` | done |
-| `getorcreate!` | `get_or_create!` | done |
-| `getifcreated` | `get_if_created` | done |
-| `makevarref` | `make_variable_ref` | done |
-| `datalabel` | `data_label` | done |
-| `proxylabel` | `proxy_label` | done |
-| `is_nodelabel`, `contains_nodelabel` | `is_node_label`, `contains_node_label` | done |
-| `by_nodetag` | `by_node_tag` | done |
-| `getname`, `index` on `IndexedVariable` and `ProxyLabel` | `get_name`, `get_index` | done |
-| `returnval(context)`, `returnval!(context, value)` | `get_return_value`, `set_return_value!` | done |
-| `prettyname(fform)` | `get_pretty_name(fform)`, or `get_pretty_name(strategy, fform)` for a strategy. Both are optional. | done |
-| `withopts`, `withoutopts` (node creation options) | `with_options`, `without_options` | done |
-| `firstwithindex`, `lastwithindex` | `first_with_index`, `last_with_index` | done |
-| `unroll_nocreate`, `set_maycreate` | `unroll_no_create`, `set_may_create` | done |
-| Constraints plugin: `getconstraint`, `getconstraints`, `getindices`, `getname`, `getnames`, `getsubmodel`, `getvariable`, `getvariables`, `index`, `fform` | `get_constraint`, `get_constraints`, `get_indices`, `get_name`, `get_names`, `get_submodel`, `get_variable`, `get_variables`, `get_index`, `get_functional_form` | done |
-| Meta plugin: `getmetainfo`, `getmetaobjects`, `getnodedescriptor`, `getsubmodel`, `getsubmodelmeta`, `getgeneralsubmodelmeta`, `getspecificsubmodelmeta`, `getkey`, `fform`, `fargs` | `get_meta_info`, `get_meta_objects`, `get_node_descriptor`, `get_submodel`, `get_submodel_meta`, `get_general_submodel_meta`, `get_specific_submodel_meta`, `get_key`, `get_functional_form`, `get_arguments` | done |
+| 4.9 | 5.0 |
+|---|---|
+| `hasextra` | `has_extra` |
+| `getextra` | `get_extra` |
+| `setextra!` | `set_extra!` |
+| `add_edge!(model, factor, variable, interface[, index])` | `connect_interface!` (RxInfer does not call it) |
+| `getkey(::NodeDataExtraKey)` | `get_key` |
+| `getname(properties)` | `get_name(nodedata)` |
+| `index(properties)` | `get_index(nodedata)` |
+| `getlink(properties)` | `get_link(nodedata)` |
+| `value(properties)` | `get_value(nodedata)` |
+| `properties.kind` | `get_kind(nodedata)` |
+| `getcontext(nodedata)` | `get_context(nodedata)` |
+| `fform(properties)` | `get_functional_form(nodedata)` |
+| `getcontext(model)` | `get_context(model)` |
+| `getbackend(model)`, `getbackend(generator)` | `get_strategy(model)`, `get_strategy(generator)` |
+| `getplugins`, `getmodel`, `getkwargs` | `get_plugins`, `get_model`, `get_kwargs` |
+| `getsource(generator)` | `get_source(generator)` |
+| `getorcreate!` | `get_or_create!` |
+| `getifcreated` | `get_if_created` |
+| `makevarref` | `make_variable_ref` |
+| `datalabel` | `data_label` |
+| `proxylabel` | `proxy_label` |
+| `is_nodelabel`, `contains_nodelabel` | `is_node_label`, `contains_node_label` |
+| `by_nodetag` | `by_node_tag` |
+| `getname`, `index` on `IndexedVariable` and `ProxyLabel` | `get_name`, `get_index` |
+| `returnval(context)`, `returnval!(context, value)` | `get_return_value`, `set_return_value!` |
+| `prettyname(fform)` | `get_pretty_name(fform)`, or `get_pretty_name(strategy, fform)` for a strategy. Both are optional. |
+| `withopts`, `withoutopts` (node creation options) | `with_options`, `without_options` |
+| `firstwithindex`, `lastwithindex` | `first_with_index`, `last_with_index` |
+| `unroll_nocreate`, `set_maycreate` | `unroll_no_create`, `set_may_create` |
+| Constraints plugin: `getconstraint`, `getconstraints`, `getindices`, `getname`, `getnames`, `getsubmodel`, `getvariable`, `getvariables`, `index`, `fform` | `get_constraint`, `get_constraints`, `get_indices`, `get_name`, `get_names`, `get_submodel`, `get_variable`, `get_variables`, `get_index`, `get_functional_form` |
+| Meta plugin: `getmetainfo`, `getmetaobjects`, `getnodedescriptor`, `getsubmodel`, `getsubmodelmeta`, `getgeneralsubmodelmeta`, `getspecificsubmodelmeta`, `getkey`, `fform`, `fargs` | `get_meta_info`, `get_meta_objects`, `get_node_descriptor`, `get_submodel`, `get_submodel_meta`, `get_general_submodel_meta`, `get_specific_submodel_meta`, `get_key`, `get_functional_form`, `get_arguments` |
 
 Names of Base and of other packages keep their style (`haskey`, `getindex`, `isassigned`). The common Julia abbreviations `args`, `kwargs`, `typeof`, and `eltype` stay in GraphPPL names.
 
@@ -332,7 +329,7 @@ GraphPPL.variable_fields(::Type{<:InitializationPlugin}) = @NamedTuple{from_prio
 The same file calls `GraphPPL.Graphs.neighbors(model, label)` on a variable (now `factor_neighbors(model, label)`) and `GraphPPL.neighbors(getproperties(model[factor]))` (sections 12 to 14).
 `src/report/approximations.jl` dispatches on `VariableNodeProperties` and reads `getname`, `index`, and `value` (sections 12 to 15).
 
-## Notes from the port (2026-12-23)
+## Notes for an inference package
 
 - `node_algorithm` and `node_interface_key` in `reactivemp_inference.jl` need the model and the label of the factor, because the factor data does not know its neighbors.
 - A label has no name. `getname(ref::GraphVariableRef)` reads it from the variable data, and the errors for half-edges and unused variables use `variable_display(data)`.

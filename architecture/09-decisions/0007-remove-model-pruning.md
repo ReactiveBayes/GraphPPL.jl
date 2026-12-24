@@ -6,7 +6,6 @@
 ## Context
 
 In 4.9, `prune!(model)` removes all nodes that have no edges.
-The branch removed this function (commit `f3cea07`).
 RxInfer does not use it.
 A removal of nodes makes the labels of a storage less stable, and each storage implementation must then support it.
 

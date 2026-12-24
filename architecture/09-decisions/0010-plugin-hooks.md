@@ -9,11 +9,11 @@ In 4.9, a plugin hook gets the label and the data of a new node, and returns a l
 Thus, a plugin can replace them.
 The plugin type trait (`FactorNodePlugin`, `VariableNodePlugin`, `FactorAndVariableNodesPlugin`) tells which nodes a plugin processes.
 
-The branch changes this:
+An early version of 5.0 changed this:
 
-- A hook gets the data and returns data of the same type.
-- Three functions (`is_factor_plugin`, `is_variable_plugin`, `is_edge_plugin`) replace the trait.
-- Edges have a hook.
+- A hook got the data and returned data of the same type.
+- Three functions (`is_factor_plugin`, `is_variable_plugin`, `is_edge_plugin`) replaced the trait.
+- Edges had a hook.
 
 A replacement of the data with a different type breaks type stability (principle 1 in `01-goals.md`).
 RxInfer does not replace labels or data.

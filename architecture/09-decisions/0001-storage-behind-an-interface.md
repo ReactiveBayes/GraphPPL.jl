@@ -11,8 +11,8 @@ All code (model construction, plugins, extensions, and RxInfer) uses the fields 
 
 There is a need for more than one storage:
 
-- The 5.0 work uses `BipartiteFactorGraphs.jl`. This package knows that the graph is bipartite.
-- The branch `codex/compiled-backend` adds a compact graph storage. It must change `graph_engine.jl` to do this.
+- A storage can use the fact that the graph is bipartite.
+- A compact storage can use less memory for a large model.
 
 A change of storage must not change the model-construction code.
 

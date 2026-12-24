@@ -1,13 +1,12 @@
 # 0016: Model patches for model discovery
 
-- Status: deferred to a separate effort after 5.0. The hard part is scope: which `mu` a patch changes if a submodel also has a `mu`, and if the patch itself is a submodel with a `mu`.
+- Status: idea. GraphPPL does not have patches. This record keeps the reasoning (see `13-ideas.md`).
 - Date: 2026-12-11, revised 2026-12-23
-- Partly supersedes: 0007 (point 2), only if in-place editing (part 2) is accepted
 
 ## Context
 
 Model discovery changes a model step by step: it replaces a prior, removes a factor, or adds a variable, and then it runs inference again.
-In 5.0 the graph is append-only (decision 0007).
+The graph is append-only (decision 0007), so a user changes the model code and creates the model again.
 
 There are three places where a change can occur:
 
@@ -17,7 +16,7 @@ There are three places where a change can occur:
 | A created model, into a new model | The old model stays valid. | Must copy contexts, extras, and the state of the inference package. |
 | A created model, in place | No rebuild. | Needs removal in the storage, and an incremental protocol for each plugin. |
 
-## Proposal
+## Idea
 
 Part 1, patches on the generator:
 
@@ -27,7 +26,7 @@ Part 1, patches on the generator:
 4. A rule that matches no statement is an error, with the nearest names in the message (decision 0017).
 5. Each new node keeps its patch in the `created_by` extra.
 
-Syntax sketch (not decided):
+A sketch of the syntax:
 
 ```julia
 wider_prior = @patch begin
@@ -41,16 +40,16 @@ end
 infer(model = patch(coin(), wider_prior), data = data)
 ```
 
-Part 2, in-place editing: later, and only if a use case shows that the rebuild is too slow.
+Part 2, in-place editing, is useful only if the rebuild is too slow for a use case. It changes point 2 of decision 0007.
 It needs a storage trait `supports_removal(S)`, removal functions on the write path, hooks for removed nodes, and an incremental form of `on_model!`.
 
-## Open questions
+## What is difficult
 
+- **Scope.** Which `mu` does a patch change if a submodel also has a `mu`? And if the patch itself is a submodel with a `mu`?
 - What does a rule match when more than one statement defines the name, for example `x[1]` and `x[i]`?
 - What happens to a variable that no statement uses after `delete`?
-- Is `@patch` or `@model_patch` the better name? The working names are `@patch` and `patch`.
 
-## Consequences
+## What it would change
 
 - Part 1 changes no storage contract. It changes `model-construction.md`, `dsl.md`, and `public-api.md`.
-- Tests compare a patched model with the same model written by hand.
+- A test can compare a patched model with the same model written by hand.

@@ -17,10 +17,10 @@ It is possible to keep the old names with aliases. But aliases keep the old conc
 2. The 5.0 release must keep all functionality of 4.9. Each feature of 4.9 must have a way to do the same thing in 5.0.
 3. `05-building-blocks/public-api.md` lists the public API of 5.0. It is the list of names that downstream packages can use.
 4. A migration guide (`docs/src/migration_4_to_5.md`) maps each removed or changed 4.9 name to its 5.0 replacement.
-5. The 5.0 release needs a matching RxInfer pull request. The RxInfer integration test on `main` must pass against that pull request before the release.
+5. A breaking release of GraphPPL has a matching release of RxInfer. The integration workflow runs the tests of RxInfer against GraphPPL.
 
 ## Consequences
 
 - The names in the code can follow `12-glossary.md` directly.
-- The RxInfer pull request is part of the work. It is not an extra step after the release.
-- The migration guide grows during the work. Each rename adds one line to it.
+- A change that breaks RxInfer is visible before a release, not after it.
+- Each rename has one line in the migration guide.

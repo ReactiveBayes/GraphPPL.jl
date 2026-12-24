@@ -23,8 +23,8 @@ The `@model` macro converts each statement to calls of this layer (`dsl.md`).
 | `x ~ f(args...) where { k = v, ... }` | The same, with node creation options. The plugins read them in `on_factor!`. |
 | `x := f(args...)` | A deterministic statement. The macro converts it to `x ~ f(args...) where { is_deterministic = true }`. GraphPPL does not read `is_deterministic`. A plugin can read it. |
 | `x .~ f(args...)` | Broadcast: one `make_node!` call for each element. See the scenario "broadcast statement". |
-| `local x ~ f(args...)` | Make a new variable for each run of the statement (also in a loop). Its name in the context is `x_1`, `x_2`, ..., the first name that the context does not have (`local_variable_name`). |
-| `local x .~ f(args...)` | The macro removes `local`. The statement is a normal `.~` statement. |
+| `local x ~ f(args...)` | Make a new variable for each run of the statement (also in a loop). The name of the variable is `x`. The context keeps it under a key with the number of its label, for example `x#12`, which is not a valid name in the code of a model. A variable `x` outside the loop does not change. |
+| `local x .~ f(args...)` | The same, with new variables for each element. The left side must be a name without an index. |
 | `x[i] ~ ...`, `x[i, j] ~ ...` | The left side is an element of a vector variable or a tensor variable. |
 | `f(new(x[i]))` | On the right side: the use of `x[i]` can create the variable `x[i]`. See "`new`". |
 | `(a, b) ~ m(x = x)` | A multi-output submodel call, by position. |
@@ -160,7 +160,7 @@ For a multi-output call, the number of left sides must equal the number of inter
 | MC6 | **Constants per use.** Each constant value on the right side becomes a new constant variable node. Two constant variables never share a context key. | `test/graph_construction_tests.jl`, "Multiple anonymous variables in one context should not collapse to a single key" |
 | MC7 | **Submodels make contexts, not factors.** A composite call makes one child context and no factor node. The proxies of the child are the `ProxyLabel` arguments of the call. | `test/graph_construction_tests.jl`, "Nested model structure"; `test/model/model_operations_tests.jl`, "make_node!(::Composite)" |
 | MC8 | **Lazy references.** A `VariableRef` creates its variables in its own context, with the shape of the first use. | `test/model/graph/indexing_refs_tests.jl`, "`VariableRef` in combination with `ProxyLabel` should create variables in the model" |
-| MC9 | **Local names.** Each run of `local x ~ ...` creates a new variable `x_k`. | `test/graph_construction_tests.jl`, "A `local x ~ ...` statement creates a new variable each time" |
+| MC9 | **Local names.** Each run of `local x ~ ...` or `local x .~ ...` creates new variables, and does not change another `x`. | `test/graph_construction_tests.jl`, "A `local x ~ ...` statement creates a new variable each time" and "A `local x .~ ...` statement creates new variables each time"; `test/nested_arguments_tests.jl`, "`local x ~ ...` never merges with another variable" |
 | MC10 | **Distinct priors.** Two equal distribution objects on the right side make two factor nodes (factor key, `context.md`). | `test/graph_construction_tests.jl`, "Equal distribution objects as priors make distinct nodes" |
 
 ## Scenarios

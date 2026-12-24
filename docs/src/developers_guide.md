@@ -1,5 +1,7 @@
 # Developers guide
 
+The [architecture documents](https://github.com/ReactiveBayes/GraphPPL.jl/tree/main/architecture) describe the design of `GraphPPL`: its scope, the contract of each part, the reasons for the decisions, and the known limitations. They change together with the code. If a change of the code affects the design, update the document in the same pull request.
+
 This page is aimed at developers of inference packages who aim to integrate `GraphPPL` into their packages. `GraphPPL` stores a factor graph model in a graph storage, see [`GraphPPL.AbstractGraphStorage`](@ref). In `GraphPPL`, both variables and factors are represented by nodes, and the edges denote the inclusion of variables in factors.
 
 ## Model Creation

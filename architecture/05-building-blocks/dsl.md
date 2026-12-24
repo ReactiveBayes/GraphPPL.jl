@@ -31,7 +31,7 @@ end
 2. If the signature has keyword arguments, throw an error. The interfaces are the positional arguments. The caller gives them by name.
 3. Make the methods for the strategy (`get_boilerplate_functions`): `get_interfaces`, `get_node_type` (`Composite()`), `get_node_behaviour` (`Stochastic()`), `get_aliases`, and `default_strategy(::typeof(name)) = instantiate(strategy_type)`. A type annotation on an argument gives a warning.
 4. Convert the body:
-   - add the option `statement = StatementInfo(...)` to each statement (`annotate_statements`, `src/core/statement.jl`);
+   - add the option `__statement__ = StatementInfo(...)` to each statement (`annotate_statements`, `src/core/statement.jl`);
    - get the passes, `model_macro_interior_pipelines(instantiate(strategy_type))`, and apply them in sequence (`apply_pipeline_collection`);
    - keep only the line numbers of the user's files (`keep_lines_of`).
 5. Make the methods of the model function (`get_make_node_function`):
@@ -56,12 +56,12 @@ The passes of `DefaultStrategy`, in sequence:
 | 1 | `check_reserved_variable_names_model` | Throws an error if the body uses a reserved name. | `postwalk` |
 | 2 | `save_expression_in_tilde` | Adds `created_by = () -> :(statement)` to the `where { ... }` options of each `~`, `.~`, and `:=` statement, also with `local`. Each of these statements then has a `where` block. | `walk_until_occurrence` of the six statement forms, so that a `local` statement is not changed two times |
 | 3 | `convert_deterministic_statement` | `x := f(a) where {...}` becomes `x ~ f(a) where {..., is_deterministic = true}`. | `walk_until_occurrence(:(lhs_ := rhs_ where {options__}))`, so that the `created_by` expression does not change |
-| 4 | `convert_local_statement` | `local x ~ ...` becomes `x = add_variable_node!(__model__, __context__, local_variable_name(__context__, :x), nothing)` and `x ~ ...`. `local x .~ ...` becomes `x .~ ...`. | `postwalk` |
+| 4 | `convert_local_statement` | `local x ~ ...` becomes `local x = add_local_variable_node!(__model__, __context__, :x)` and `x ~ ...`. `local x .~ ...` becomes `x .~ ...` with the option `is_local = true`, because only pass 9 knows the number of variables. `local x[i] .~ ...` is an error. | `postwalk` |
 | 5 | `convert_to_kwargs_expression` | A call with only keyword arguments gets the `f(; ...)` form. A call with positional and keyword arguments (`f(a, b = c)`) gets the `f(a; b = c)` form. | `not_created_by` |
 | 6 | `add_get_or_create_expression` | Before each `~` statement, adds `x = if !@isdefined(x) make_variable_ref(f, __model__, __context__, VariableNodeCreationOptions(), :x, index) else x end` for each variable on the left side. | `not_created_by` |
 | 7 | `convert_anonymous_variables` | A call in an argument (not in an index, not in `new(...)`) becomes `let anon = create_anonymous_variable!(__model__, __context__); anon ~ f(args) where { anonymous = true, created_by = ... } end`. A broadcast call `f.(args)` gives `.~`. | `walk_until_occurrence` of `~` and `.~` with options; the arguments use `not_enter_indexed_walk` |
 | 8 | `replace_begin_end` | `begin` and `end` in an index become `FunctionalIndex{:begin}(firstindex)` and `FunctionalIndex{:end}(lastindex)`. | `postwalk` |
-| 9 | `convert_tilde_expression` | Each `~` statement becomes a `make_node!` call with proxy labels (`proxy_args`). Each `.~` statement becomes a `broadcast` over `make_node!` calls. | `not_created_by` |
+| 9 | `convert_tilde_expression` | Each `~` statement becomes a `make_node!` call with proxy labels (`proxy_args`). Each `.~` statement becomes a `broadcast` over `make_node!` calls. With `is_local = true`, it first creates new variables with `add_local_variable_nodes!`, and it removes the option. | `not_created_by` |
 
 The walks (`src/dsl/macro_utils.jl`):
 
@@ -102,7 +102,7 @@ A change to one of these functions is a change of this contract.
 |---|---|---|
 | `make_node!(model, context, options, fform, lhs, rhs)` | pass 9 | `model-construction.md` |
 | `make_variable_ref(fform, model, context, options, name, index)` | passes 6 and 9 (`.~`) | `model-construction.md` |
-| `add_variable_node!(model, context, name, index)`, `local_variable_name(context, name)` | pass 4 | `model-construction.md` |
+| `add_local_variable_node!(model, context, name)`, `add_local_variable_nodes!(model, context, name, axes)` | pass 4, pass 9 (`.~`) | `model-construction.md` |
 | `create_anonymous_variable!(model, context)` | pass 7 | `model-construction.md` |
 | `proxy_label(name, object, index, maycreate)`, `Splat`, `True()`, `False()` | pass 9 | `model-construction.md` |
 | `MixedArguments(args, kwargs)` | pass 9 | `model-construction.md` |
@@ -111,6 +111,7 @@ A change to one of these functions is a change of this contract.
 | `__combine_axes(args...)`, `__check_vectorized_input(results)` | pass 9 (`.~`) | `model-construction.md` |
 | `prepare_interfaces(model, fform, lhs, rhs)`, `create_child_context(parent, fform, options, interfaces)`, `add_terminated_submodel!(...)`, `set_return_value!(context, value)` | the `make_node!` methods of step 5 | `model-construction.md`, `context.md` |
 | `throw_arguments_error(name, expected, given)` | `add_terminated_submodel!` of step 5, if an interface is missing or the number of interfaces is wrong | Throws the error of invariant D7. |
+| `throw_submodel_arguments_error(name, expected, given)` | the `make_node!` methods of step 5, if a submodel call has other arguments | The same, with the name of the submodel (decision 0017) |
 | `ModelGenerator(fform, kwargs)`, `with_source(generator, source)` | the model function of step 5 | `model.md` |
 | Methods of `get_interfaces`, `get_node_type`, `get_node_behaviour`, `get_aliases`, `default_strategy`; the types `StaticInterfaces`, `StaticInt`, `Composite`, `Stochastic`, `Model`, `Context`, `VariableNodeLabel`, `ProxyLabel`, `VariableRef` | step 3 and step 5 (method definitions and type annotations) | `strategy.md` |
 

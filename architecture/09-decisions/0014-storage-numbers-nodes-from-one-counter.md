@@ -5,10 +5,10 @@
 
 ## Context
 
-The review of PR #336 found three gaps in the storage contract (`graph-storage.md`):
+The first form of the storage contract (`graph-storage.md`) had these gaps:
 
 - `filter(predicate, model)` gave all variables, then all factors. 4.9 gave the nodes in the sequence of creation, variables and factors mixed. Decision 0006 asks for the 4.9 behaviour.
-- The GraphViz and plotting extensions read `label.label` and assumed that variables and factors share one counter. The contract did not say so (S2 only says that two nodes of the same kind never share a label).
+- The GraphViz and plotting extensions of that time (decision 0019 removes them) read `label.label` and assumed that variables and factors share one counter. The contract did not say so (S2 only says that two nodes of the same kind never share a label).
 - `get_variables`, `get_factors`, `variable_neighbors`, and `factor_neighbors` of `BipartiteStorage` returned its internal vectors. A caller could change the storage with `push!` or `sort!`.
 - `ResizableArray` uses label 0 to mark an empty slot. The contract did not say that labels start at 1.
 
@@ -23,6 +23,6 @@ The review of PR #336 found three gaps in the storage contract (`graph-storage.m
 
 ## Consequences
 
-- A storage with separate counters for variables and factors does not conform. Such a storage must map its counters to one sequence.
+- A storage with separate counters for variables and factors did not conform. Decision 0021 permits it.
 - `filter` allocates no list of all labels.
 - A read result is a view. A loop over `get_factors(model)` that adds factors also sees the new factors.
