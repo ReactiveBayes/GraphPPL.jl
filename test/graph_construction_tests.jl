@@ -2331,7 +2331,7 @@ end
     end
 
     model = create_model(axes_of_data()) do model, ctx
-        return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand(2, 3)),)
+        return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand(2, 3)))
     end
     @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 9
 end
