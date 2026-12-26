@@ -2314,3 +2314,24 @@ end
     @test !occursin("VariableNodeLabel", err.message)
     @test !occursin("FactorNodeLabel", err.message)
 end
+
+@testitem "A data argument works with `axes(y, d)` and `lastindex(y, d)`" setup = [TestUtils] begin
+    using Distributions
+    import GraphPPL: create_model, data_label, VariableNodeCreationOptions
+
+    @model function axes_of_data(y)
+        local x
+        for j in axes(y, 2)
+            x[j] ~ Normal(0, 1)
+            y[1, j] ~ Normal(x[j], 1)
+        end
+        for j in 1:lastindex(y, 2)
+            y[2, j] ~ Normal(x[j], 1)
+        end
+    end
+
+    model = create_model(axes_of_data()) do model, ctx
+        return (; y = data_label(model, ctx, VariableNodeCreationOptions(kind = :data), :y, rand(2, 3)),)
+    end
+    @test length(collect(GraphPPL.filter_factors(as_node(Normal), model))) == 9
+end
